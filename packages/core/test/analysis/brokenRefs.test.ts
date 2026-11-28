@@ -1,3 +1,5 @@
+import { linux, win32 } from '../helpers/pathFlavours';
+import type { PathOps } from '../../src/platform';
 import * as assert from 'assert';
 import {
   BrokenRef,
@@ -9,8 +11,8 @@ import {
   proposeFixes,
   refTargetOf,
   toRenames,
-} from '../../editor/brokenRefs';
-import { FileEdit, computeRefEdits } from '../../editor/refRenameEdits';
+} from '../../src/analysis/brokenRefs';
+import { FileEdit, computeRefEdits } from '../../src/analysis/refRenameEdits';
 
 // One rule, two callers: the diagnostics in ditaLanguageFeatures.ts report what
 // this finds, and "Fix Broken References…" repairs what this finds. Every
@@ -24,10 +26,10 @@ const always = () => true;
 function find(
   text: string,
   exists: (p: string) => boolean = never,
-  platform: NodeJS.Platform = 'linux',
+  pathOps: PathOps = linux,
   path = DOC,
 ) {
-  return findBrokenRefs({ file: { path, text }, exists, platform });
+  return findBrokenRefs({ file: { path, text }, exists, pathOps });
 }
 
 describe('brokenRefs — what counts as a broken reference', () => {
@@ -54,12 +56,12 @@ describe('brokenRefs — what counts as a broken reference', () => {
   });
 
   it('reports an href relative to the file that holds it, not the workspace root', () => {
-    const [hit] = find('<image href="../images/x.png"/>', never, 'linux', '/project/topics/sub/b.dita');
+    const [hit] = find('<image href="../images/x.png"/>', never, linux, '/project/topics/sub/b.dita');
     assert.strictEqual(hit.targetPath, '/project/topics/images/x.png');
   });
 
   it('resolves a Windows path with the Windows flavour', () => {
-    const [hit] = find('<image href="../images/x.png"/>', never, 'win32', 'C:\\work\\topics\\a.dita');
+    const [hit] = find('<image href="../images/x.png"/>', never, win32, 'C:\\work\\topics\\a.dita');
     assert.strictEqual(hit.targetPath, 'C:\\work\\images\\x.png');
   });
 
@@ -106,7 +108,7 @@ describe('brokenRefs — what counts as a broken reference', () => {
 
 describe('brokenRefs — refTargetOf', () => {
   it('points a bare fragment at the file that holds it', () => {
-    assert.deepStrictEqual(refTargetOf('#t/x', undefined, DOC, 'linux'), {
+    assert.deepStrictEqual(refTargetOf('#t/x', undefined, DOC, linux), {
       filePart: '',
       fragment: '#t/x',
       targetPath: DOC,
@@ -114,23 +116,23 @@ describe('brokenRefs — refTargetOf', () => {
   });
 
   it('has no target for an empty or external value', () => {
-    assert.strictEqual(refTargetOf('', undefined, DOC, 'linux'), undefined);
-    assert.strictEqual(refTargetOf('https://example.com/x.dita', undefined, DOC, 'linux'), undefined);
-    assert.strictEqual(refTargetOf('C:\\abs\\x.dita', undefined, DOC, 'win32'), undefined);
+    assert.strictEqual(refTargetOf('', undefined, DOC, linux), undefined);
+    assert.strictEqual(refTargetOf('https://example.com/x.dita', undefined, DOC, linux), undefined);
+    assert.strictEqual(refTargetOf('C:\\abs\\x.dita', undefined, DOC, win32), undefined);
   });
 });
 
 // ── Planning ──
 
 function brokenIn(file: string, text: string): BrokenRef[] {
-  return findBrokenRefs({ file: { path: file, text }, exists: never, platform: 'linux' });
+  return findBrokenRefs({ file: { path: file, text }, exists: never, pathOps: linux });
 }
 
 function plan(text: string, index: string[], file = '/ws/topics/a.dita', roots?: string[]) {
   return proposeFixes({
     broken: brokenIn(file, text),
-    index: buildFileIndex(index, 'linux'),
-    platform: 'linux',
+    index: buildFileIndex(index, linux),
+    pathOps: linux,
     roots,
   });
 }
@@ -138,11 +140,11 @@ function plan(text: string, index: string[], file = '/ws/topics/a.dita', roots?:
 /** Applies the edits computeRefEdits returns, so a test can read the result. */
 function rewritten(files: Array<{ path: string; text: string }>, index: string[]): string[] {
   const broken = files.flatMap((f) => brokenIn(f.path, f.text));
-  const fixPlan = proposeFixes({ broken, index: buildFileIndex(index, 'linux'), platform: 'linux' });
+  const fixPlan = proposeFixes({ broken, index: buildFileIndex(index, linux), pathOps: linux });
   const fileEdits = computeRefEdits({
-    renames: toRenames(preselectedFixes(fixPlan)),
+    renames: toRenames(preselectedFixes(fixPlan), linux),
     files,
-    platform: 'linux',
+    pathOps: linux,
   });
   return files.map((f) => {
     const hit = fileEdits.find((e) => e.sourcePath === f.path);
@@ -201,7 +203,7 @@ describe('brokenRefs — one problem per missing target, not per reference', () 
       ...brokenIn('/ws/b.dita', '<xref href="t/x.dita"/><xref href="t/x.dita"/>'),
       ...brokenIn('/ws/c.dita', '<xref href="t/x.dita"/>'),
     ];
-    const p = proposeFixes({ broken, index: buildFileIndex([], 'linux'), platform: 'linux' });
+    const p = proposeFixes({ broken, index: buildFileIndex([], linux), pathOps: linux });
     assert.strictEqual(p.proposals.length, 1);
     assert.strictEqual(p.proposals[0].target.refs.length, 5);
     assert.strictEqual(p.proposals[0].target.files.length, 3);
@@ -267,8 +269,8 @@ describe('brokenRefs — ordering the candidates', () => {
   it('prefers the candidate in the same workspace folder when the tail is equal', () => {
     const p = proposeFixes({
       broken: brokenIn('/ws/a/t.dita', '<xref href="../z/intro.dita"/>'),
-      index: buildFileIndex(['/other/a/intro.dita', '/ws/a/intro.dita'], 'linux'),
-      platform: 'linux',
+      index: buildFileIndex(['/other/a/intro.dita', '/ws/a/intro.dita'], linux),
+      pathOps: linux,
       roots: ['/ws/a'],
     });
     assert.deepStrictEqual(
@@ -280,8 +282,8 @@ describe('brokenRefs — ordering the candidates', () => {
   it('then prefers the candidate nearest the file that references it', () => {
     const p = proposeFixes({
       broken: brokenIn('/ws/x/t.dita', '<xref href="../z/deep/intro.dita"/>'),
-      index: buildFileIndex(['/ws/y/intro.dita', '/ws/x/a/intro.dita'], 'linux'),
-      platform: 'linux',
+      index: buildFileIndex(['/ws/y/intro.dita', '/ws/x/a/intro.dita'], linux),
+      pathOps: linux,
     });
     assert.deepStrictEqual(
       p.proposals[0].candidates.map((c) => c.path),
@@ -342,9 +344,9 @@ describe('brokenRefs — the rewrite is computeRefEdits\u2019s, so every rule co
 
   it('applies a case-only fix as a real change of the written name', () => {
     const fileEdits = computeRefEdits({
-      renames: toRenames([{ targetPath: '/ws/a/Intro.dita', newPath: '/ws/a/intro.dita' }]),
+      renames: toRenames([{ targetPath: '/ws/a/Intro.dita', newPath: '/ws/a/intro.dita' }], linux),
       files: [{ path: map, text: '<map><topicref href="Intro.dita"/></map>' }],
-      platform: 'linux',
+      pathOps: linux,
     });
     assert.strictEqual(applyEdits('<map><topicref href="Intro.dita"/></map>', fileEdits[0].edits), '<map><topicref href="intro.dita"/></map>');
   });
@@ -358,14 +360,14 @@ describe('brokenRefs — toRenames', () => {
 
   it('keeps two missing targets that differ only in case where the file system tells them apart', () => {
     assert.deepStrictEqual(
-      toRenames(fixes, 'linux').map((r) => r.newPath),
+      toRenames(fixes, linux).map((r) => r.newPath),
       ['/ws/x/A.dita', '/ws/y/a.dita'],
     );
   });
 
   it('counts them as one target where the file system does not', () => {
     assert.deepStrictEqual(
-      toRenames(fixes, 'win32').map((r) => r.newPath),
+      toRenames(fixes, win32).map((r) => r.newPath),
       ['/ws/x/A.dita'],
     );
   });
@@ -373,7 +375,7 @@ describe('brokenRefs — toRenames', () => {
   it('keeps one rename for a target chosen twice, the first choice', () => {
     const twice = [fixes[0], { targetPath: '/ws/A.dita', newPath: '/ws/z/A.dita' }];
     assert.deepStrictEqual(
-      toRenames(twice, 'linux').map((r) => r.newPath),
+      toRenames(twice, linux).map((r) => r.newPath),
       ['/ws/x/A.dita'],
     );
   });
@@ -385,8 +387,8 @@ describe('brokenRefs — an index that may be missing files', () => {
   const incomplete = (idx: string[]) =>
     proposeFixes({
       broken: brokenIn('/ws/topics/a.dita', text),
-      index: buildFileIndex(idx, 'linux'),
-      platform: 'linux',
+      index: buildFileIndex(idx, linux),
+      pathOps: linux,
       indexComplete: false,
     });
 
@@ -401,8 +403,8 @@ describe('brokenRefs — an index that may be missing files', () => {
     assert.strictEqual(plan(text, indexed).proposals[0].preselect, '/ws/new/intro.dita');
     const explicit = proposeFixes({
       broken: brokenIn('/ws/topics/a.dita', text),
-      index: buildFileIndex(indexed, 'linux'),
-      platform: 'linux',
+      index: buildFileIndex(indexed, linux),
+      pathOps: linux,
       indexComplete: true,
     });
     assert.strictEqual(explicit.proposals[0].preselect, '/ws/new/intro.dita');
@@ -419,8 +421,8 @@ describe('brokenRefs — an index that may be missing files', () => {
     const t = '<map><topicref href="a.dita"/><topicref href="b.dita"/></map>';
     const p = proposeFixes({
       broken: brokenIn('/ws/topics/m.ditamap', t),
-      index: buildFileIndex(['/ws/new/a.dita', '/ws/new/b.dita'], 'linux'),
-      platform: 'linux',
+      index: buildFileIndex(['/ws/new/a.dita', '/ws/new/b.dita'], linux),
+      pathOps: linux,
       indexComplete: false,
     });
     assert.deepStrictEqual(p.moves, []);

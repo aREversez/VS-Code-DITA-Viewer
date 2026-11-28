@@ -5,8 +5,7 @@
 // and `?` wildcards; excluded folders are not descended into at all.
 
 import { dirname, join, relative, resolve } from 'path';
-import { AnalysisHost, CrawlResult, crawlMaps } from '@dita-viewer/core';
-import { computeUnreferencedFiles } from './mapReferenceTools';
+import { AnalysisHost, CrawlResult, computeUnreferencedFiles, crawlMaps } from '@dita-viewer/core';
 
 export interface UnreferencedFilters {
   includeFiles: string;

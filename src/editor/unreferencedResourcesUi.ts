@@ -32,9 +32,8 @@ import {
   suggestFolders,
   summarizeExtensions,
 } from './unreferencedResources';
-import { CrawlResult, crawlMaps } from '@dita-viewer/core';
+import { CrawlResult, computeUnreferencedFiles, crawlMaps } from '@dita-viewer/core';
 import { clearCompletenessResults } from './completenessCheckUi';
-import { computeUnreferencedFiles } from './mapReferenceTools';
 import {
   MapCheckDeps,
   PickManyItem,

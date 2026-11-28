@@ -10,9 +10,9 @@
 // be case-sensitive -- so that logic lives here once, independent of
 // vscode, and is unit-tested directly rather than through the commands.
 
-import { resolve } from 'path';
-import { comparablePath } from '@dita-viewer/core';
-import { decodeHrefPart } from './ditaRenderUtils';
+import type { PathOps } from '../platform';
+import { decodeHrefPart } from '../editor/refResolvers';
+import { comparablePath } from './pathKey';
 
 /**
  * The absolute on-disk path an href resolves to, or undefined when the href
@@ -24,6 +24,7 @@ import { decodeHrefPart } from './ditaRenderUtils';
  * them.
  */
 export function resolveLocalHrefPath(
+  pathOps: PathOps,
   mapDir: string,
   href: string | undefined,
 ): string | undefined {
@@ -31,37 +32,19 @@ export function resolveLocalHrefPath(
   if (/^[a-z][a-z0-9+.-]*:/i.test(href)) return undefined; // absolute URL / mailto: / etc.
   const filePart = decodeHrefPart(href.split('#')[0]);
   if (!filePart) return undefined; // a bare "#fragment" href, e.g. an internal cross-reference
-  return resolve(mapDir, filePart);
-}
-
-/**
- * Normalizes an absolute path for cross-platform comparison: backslashes to
- * forward slashes so a Windows-style and POSIX-style path to the same file
- * compare equal, lowercased only on win32 (the platform whose default
- * filesystems are case-insensitive -- macOS and Linux are left
- * case-sensitive, matching resolveDitaOtExecutable's own platform split in
- * ditaOtUtils.ts).
- */
-export function normalizePathForCompare(
-  path: string,
-  platform: NodeJS.Platform,
-): string {
-  return comparablePath(path, platform !== 'win32');
+  return pathOps.resolve(mapDir, filePart);
 }
 
 /** Whether a map entry's href resolves to the given absolute target path. */
 export function hrefMatchesTarget(
+  pathOps: PathOps,
   mapDir: string,
   href: string | undefined,
   targetAbsPath: string,
-  platform: NodeJS.Platform,
 ): boolean {
-  const abs = resolveLocalHrefPath(mapDir, href);
+  const abs = resolveLocalHrefPath(pathOps, mapDir, href);
   if (!abs) return false;
-  return (
-    normalizePathForCompare(abs, platform) ===
-    normalizePathForCompare(targetAbsPath, platform)
-  );
+  return comparablePath(abs, pathOps.caseSensitive) === comparablePath(targetAbsPath, pathOps.caseSensitive);
 }
 
 /**

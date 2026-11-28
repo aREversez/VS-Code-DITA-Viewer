@@ -1,76 +1,64 @@
+import { linux, win32 } from '../helpers/pathFlavours';
+import type { PathOps } from '../../src/platform';
 import * as assert from 'assert';
-import { resolve } from 'path';
 import {
   resolveLocalHrefPath,
-  normalizePathForCompare,
   hrefMatchesTarget,
   computeUnreferencedFiles,
-} from '../../editor/mapReferenceTools';
+} from '../../src/analysis/mapReferenceTools';
 
 describe('resolveLocalHrefPath', () => {
   it('resolves a relative href against the map directory', () => {
-    const abs = resolveLocalHrefPath('/repo/maps', 'topics/intro.dita');
-    assert.strictEqual(abs, resolve('/repo/maps', 'topics/intro.dita'));
+    const abs = resolveLocalHrefPath(linux, '/repo/maps', 'topics/intro.dita');
+    assert.strictEqual(abs, linux.resolve('/repo/maps', 'topics/intro.dita'));
   });
 
   it('strips a fragment before resolving', () => {
-    const abs = resolveLocalHrefPath('/repo/maps', 'topics/intro.dita#section2');
-    assert.strictEqual(abs, resolve('/repo/maps', 'topics/intro.dita'));
+    const abs = resolveLocalHrefPath(linux, '/repo/maps', 'topics/intro.dita#section2');
+    assert.strictEqual(abs, linux.resolve('/repo/maps', 'topics/intro.dita'));
   });
 
   it('returns undefined for an absolute URL', () => {
-    assert.strictEqual(resolveLocalHrefPath('/repo/maps', 'https://example.com/x.dita'), undefined);
+    assert.strictEqual(resolveLocalHrefPath(linux, '/repo/maps', 'https://example.com/x.dita'), undefined);
   });
 
   it('returns undefined for a mailto: href', () => {
-    assert.strictEqual(resolveLocalHrefPath('/repo/maps', 'mailto:a@b.com'), undefined);
+    assert.strictEqual(resolveLocalHrefPath(linux, '/repo/maps', 'mailto:a@b.com'), undefined);
   });
 
   it('returns undefined for a bare fragment (internal cross-reference)', () => {
-    assert.strictEqual(resolveLocalHrefPath('/repo/maps', '#section2'), undefined);
+    assert.strictEqual(resolveLocalHrefPath(linux, '/repo/maps', '#section2'), undefined);
   });
 
   it('returns undefined for an empty/missing href', () => {
-    assert.strictEqual(resolveLocalHrefPath('/repo/maps', undefined), undefined);
-    assert.strictEqual(resolveLocalHrefPath('/repo/maps', ''), undefined);
+    assert.strictEqual(resolveLocalHrefPath(linux, '/repo/maps', undefined), undefined);
+    assert.strictEqual(resolveLocalHrefPath(linux, '/repo/maps', ''), undefined);
   });
 
   it('decodes percent-escaped characters in the href', () => {
-    const abs = resolveLocalHrefPath('/repo/maps', 'topics/intro%20page.dita');
-    assert.strictEqual(abs, resolve('/repo/maps', 'topics/intro page.dita'));
-  });
-});
-
-describe('normalizePathForCompare', () => {
-  it('lowercases on win32 only', () => {
-    assert.strictEqual(normalizePathForCompare('C:\\Repo\\Topic.dita', 'win32'), 'c:/repo/topic.dita');
-    assert.strictEqual(normalizePathForCompare('/Repo/Topic.dita', 'linux'), '/Repo/Topic.dita');
-    assert.strictEqual(normalizePathForCompare('/Repo/Topic.dita', 'darwin'), '/Repo/Topic.dita');
-  });
-
-  it('normalizes backslashes to forward slashes on every platform', () => {
-    assert.strictEqual(normalizePathForCompare('a\\b\\c', 'linux'), 'a/b/c');
+    const abs = resolveLocalHrefPath(linux, '/repo/maps', 'topics/intro%20page.dita');
+    assert.strictEqual(abs, linux.resolve('/repo/maps', 'topics/intro page.dita'));
   });
 });
 
 describe('hrefMatchesTarget', () => {
-  const target = resolve('/repo/maps', 'topics/intro.dita');
+  const target = linux.resolve('/repo/maps', 'topics/intro.dita');
 
   it('matches when the href resolves to the target path', () => {
-    assert.ok(hrefMatchesTarget('/repo/maps', 'topics/intro.dita', target, 'linux'));
+    assert.ok(hrefMatchesTarget(linux, '/repo/maps', 'topics/intro.dita', target));
   });
 
   it('matches case-insensitively on win32 but not on linux', () => {
-    assert.ok(hrefMatchesTarget('/repo/maps', 'Topics/Intro.dita', target, 'win32'));
-    assert.ok(!hrefMatchesTarget('/repo/maps', 'Topics/Intro.dita', target, 'linux'));
+    assert.ok(hrefMatchesTarget(win32, '/repo/maps', 'Topics/Intro.dita', target));
+    assert.ok(!hrefMatchesTarget(linux, '/repo/maps', 'Topics/Intro.dita', target));
   });
 
   it('does not match an unrelated file', () => {
-    assert.ok(!hrefMatchesTarget('/repo/maps', 'topics/other.dita', target, 'linux'));
+    assert.ok(!hrefMatchesTarget(linux, '/repo/maps', 'topics/other.dita', target));
   });
 
   it('does not match an external href', () => {
-    assert.ok(!hrefMatchesTarget('/repo/maps', 'https://example.com/intro.dita', target, 'linux'));
+    assert.ok(!hrefMatchesTarget(linux, '/repo/maps', 'https://example.com/intro.dita', target));
   });
 });
 

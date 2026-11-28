@@ -1,3 +1,5 @@
+import { linux, win32 } from '../helpers/pathFlavours';
+import type { PathOps } from '../../src/platform';
 import * as assert from 'assert';
 import {
   computeRefEdits,
@@ -8,7 +10,7 @@ import {
   FileInput,
   RenameEntry,
   FileEdit,
-} from '../../editor/refRenameEdits';
+} from '../../src/analysis/refRenameEdits';
 
 function makeFile(path: string, text: string): FileInput {
   return { path, text };
@@ -47,7 +49,7 @@ describe('refRenameEdits', () => {
       const edits = computeRefEdits({
         renames: [makeRename('/project/old.dita', '/project/new.dita')],
         files: [makeFile('/project/map.ditamap', text)],
-        platform: 'linux',
+        pathOps: linux,
       });
       assert.strictEqual(edits.length, 1);
       assert.strictEqual(edits[0].edits.length, 1);
@@ -60,7 +62,7 @@ describe('refRenameEdits', () => {
       const edits = computeRefEdits({
         renames: [makeRename('/project/old.dita', '/project/new.dita')],
         files: [makeFile('/project/map.ditamap', text)],
-        platform: 'linux',
+        pathOps: linux,
       });
       assert.strictEqual(edits.length, 1);
       const result = applyEdits(text, edits[0].edits);
@@ -72,7 +74,7 @@ describe('refRenameEdits', () => {
       const edits = computeRefEdits({
         renames: [makeRename('/project/old.dita', '/project/new.dita')],
         files: [makeFile('/project/map.ditamap', text)],
-        platform: 'linux',
+        pathOps: linux,
       });
       assert.strictEqual(edits.length, 1);
       const result = applyEdits(text, edits[0].edits);
@@ -84,7 +86,7 @@ describe('refRenameEdits', () => {
       const edits = computeRefEdits({
         renames: [makeRename('/project/old.dita', '/project/new.dita')],
         files: [makeFile('/project/map.ditamap', text)],
-        platform: 'linux',
+        pathOps: linux,
       });
       assert.strictEqual(edits.length, 1);
       const result = applyEdits(text, edits[0].edits);
@@ -96,7 +98,7 @@ describe('refRenameEdits', () => {
       const edits = computeRefEdits({
         renames: [makeRename('/project/my file.dita', '/project/my new file.dita')],
         files: [makeFile('/project/map.ditamap', text)],
-        platform: 'linux',
+        pathOps: linux,
       });
       assert.strictEqual(edits.length, 1);
       const result = applyEdits(text, edits[0].edits);
@@ -108,7 +110,7 @@ describe('refRenameEdits', () => {
       const edits = computeRefEdits({
         renames: [makeRename('/project/old.dita', '/project/new.dita')],
         files: [makeFile('/project/map.ditamap', text)],
-        platform: 'linux',
+        pathOps: linux,
       });
       assert.strictEqual(edits.length, 1);
       const result = applyEdits(text, edits[0].edits);
@@ -122,7 +124,7 @@ describe('refRenameEdits', () => {
       const edits = computeRefEdits({
         renames: [makeRename('/a/old.dita', '/b/old.dita')],
         files: [makeFile('/a/map.ditamap', text)],
-        platform: 'linux',
+        pathOps: linux,
       });
       assert.strictEqual(edits.length, 1);
       const result = applyEdits(text, edits[0].edits);
@@ -134,7 +136,7 @@ describe('refRenameEdits', () => {
       const edits = computeRefEdits({
         renames: [makeRename('/a/map.ditamap', '/b/map.ditamap')],
         files: [makeFile('/a/map.ditamap', text)],
-        platform: 'linux',
+        pathOps: linux,
       });
       assert.strictEqual(edits.length, 1);
       const result = applyEdits(text, edits[0].edits);
@@ -148,7 +150,7 @@ describe('refRenameEdits', () => {
       const edits = computeRefEdits({
         renames: [makeRename('/dir', '/dir2')],
         files: [makeFile('/dir/a.dita', text)],
-        platform: 'linux',
+        pathOps: linux,
       });
       // b.dita resolves to /dir/b.dita → folder rename maps to /dir2/b.dita
       // file moves from /dir/a.dita to /dir2/a.dita, relative to /dir2 → b.dita
@@ -161,7 +163,7 @@ describe('refRenameEdits', () => {
       const edits = computeRefEdits({
         renames: [makeRename('/dir', '/dir2')],
         files: [makeFile('/other/map.ditamap', text)],
-        platform: 'linux',
+        pathOps: linux,
       });
       assert.strictEqual(edits.length, 1);
       const result = applyEdits(text, edits[0].edits);
@@ -175,7 +177,7 @@ describe('refRenameEdits', () => {
       const edits = computeRefEdits({
         renames: [makeRename('/project/old.dita', '/project/new.dita')],
         files: [makeFile('/project/map.ditamap', text)],
-        platform: 'linux',
+        pathOps: linux,
       });
       assert.strictEqual(edits.length, 0);
     });
@@ -185,7 +187,7 @@ describe('refRenameEdits', () => {
       const edits = computeRefEdits({
         renames: [makeRename('/project/old.dita', '/project/new.dita')],
         files: [makeFile('/project/map.ditamap', text)],
-        platform: 'linux',
+        pathOps: linux,
       });
       assert.strictEqual(edits.length, 0);
     });
@@ -195,7 +197,7 @@ describe('refRenameEdits', () => {
       const edits = computeRefEdits({
         renames: [makeRename('/project/old.dita', '/project/new.dita')],
         files: [makeFile('/project/map.ditamap', text)],
-        platform: 'linux',
+        pathOps: linux,
       });
       assert.strictEqual(edits.length, 0);
     });
@@ -205,7 +207,7 @@ describe('refRenameEdits', () => {
       const edits = computeRefEdits({
         renames: [makeRename('/project/file.dita', '/project/renamed.dita')],
         files: [makeFile('/project/map.ditamap', text)],
-        platform: 'linux',
+        pathOps: linux,
       });
       assert.strictEqual(edits.length, 0);
     });
@@ -217,7 +219,7 @@ describe('refRenameEdits', () => {
       const edits = computeRefEdits({
         renames: [makeRename('C:\\project\\Old.Dita', 'C:\\project\\New.Dita')],
         files: [makeFile('C:\\project\\map.ditamap', text)],
-        platform: 'win32',
+        pathOps: win32,
       });
       assert.strictEqual(edits.length, 1);
       const result = applyEdits(text, edits[0].edits);
@@ -231,7 +233,7 @@ describe('refRenameEdits', () => {
       const edits = computeRefEdits({
         renames: [makeRename('/project/old.dita', '/project/new.dita')],
         files: [makeFile('/project/map.ditamap', text)],
-        platform: 'linux',
+        pathOps: linux,
       });
       assert.strictEqual(edits.length, 1);
       const result = applyEdits(text, edits[0].edits);
@@ -244,7 +246,7 @@ describe('refRenameEdits', () => {
       const edits = computeRefEdits({
         renames: [makeRename('/project/file.dita', '/project/file.dita')],
         files: [makeFile('/project/map.ditamap', text)],
-        platform: 'linux',
+        pathOps: linux,
       });
       assert.strictEqual(edits.length, 0);
     });
@@ -254,7 +256,7 @@ describe('refRenameEdits', () => {
       const edits = computeRefEdits({
         renames: [makeRename('/project/old.dita', '/project/new.dita')],
         files: [makeFile('/project/map.ditamap', text)],
-        platform: 'linux',
+        pathOps: linux,
       });
       assert.strictEqual(edits.length, 1);
       assert.strictEqual(edits[0].edits.length, 2);
@@ -267,7 +269,7 @@ describe('refRenameEdits', () => {
       const edits = computeRefEdits({
         renames: [makeRename('/project/old.dita', '/project/new.dita')],
         files: [makeFile('/project/map.ditamap', text)],
-        platform: 'linux',
+        pathOps: linux,
       });
       assert.strictEqual(edits.length, 1);
       // Only one edit — the href, not the keyref
@@ -281,7 +283,7 @@ describe('refRenameEdits', () => {
       const edits = computeRefEdits({
         renames: [makeRename('/project/old.dita', '/project/new.dita')],
         files: [makeFile('/project/map.ditamap', text)],
-        platform: 'linux',
+        pathOps: linux,
       });
       assert.strictEqual(edits.length, 0);
     });
@@ -298,7 +300,7 @@ describe('refRenameEdits', () => {
       const edits = computeRefEdits({
         renames: [makeRename('/p/old x.dita', '/p/新 x.dita')],
         files: [makeFile('/p/map.ditamap', text)],
-        platform: 'linux',
+        pathOps: linux,
       });
       assert.strictEqual(
         applyEdits(text, edits[0].edits),
@@ -311,7 +313,7 @@ describe('refRenameEdits', () => {
       const edits = computeRefEdits({
         renames: [makeRename('/p/dir', '/p/sub/dir')],
         files: [makeFile('/p/dir/a.dita', text)],
-        platform: 'linux',
+        pathOps: linux,
       });
       assert.strictEqual(edits.length, 1);
       assert.strictEqual(edits[0].sourcePath, '/p/dir/a.dita');
@@ -324,24 +326,24 @@ describe('refRenameEdits', () => {
       const edits = computeRefEdits({
         renames: [makeRename('C:\\Proj\\old.dita', 'C:\\Proj\\MyTopic.dita')],
         files: [makeFile('C:\\Proj\\map.ditamap', text)],
-        platform: 'win32',
+        pathOps: win32,
       });
       assert.strictEqual(applyEdits(text, edits[0].edits), '<topicref href="MyTopic.dita"/>');
     });
 
     it('mayReferenceRenamed: name mention (plain or encoded) passes', () => {
       const r = [makeRename('/p/old name.dita', '/p/new.dita')];
-      assert.strictEqual(mayReferenceRenamed('/p/m.ditamap', 'href="old name.dita"', r, 'linux'), true);
-      assert.strictEqual(mayReferenceRenamed('/p/m.ditamap', 'href="old%20name.dita"', r, 'linux'), true);
-      assert.strictEqual(mayReferenceRenamed('/p/m.ditamap', 'href="other.dita"', r, 'linux'), false);
+      assert.strictEqual(mayReferenceRenamed('/p/m.ditamap', 'href="old name.dita"', r, linux), true);
+      assert.strictEqual(mayReferenceRenamed('/p/m.ditamap', 'href="old%20name.dita"', r, linux), true);
+      assert.strictEqual(mayReferenceRenamed('/p/m.ditamap', 'href="other.dita"', r, linux), false);
     });
 
     it('mayReferenceRenamed: files inside a renamed path always pass', () => {
       const r = [makeRename('/p/dir', '/p/sub/dir')];
-      assert.strictEqual(mayReferenceRenamed('/p/dir/a.dita', 'href="../x.dita"', r, 'linux'), true);
-      assert.strictEqual(mayReferenceRenamed('/p/dir2/a.dita', 'href="../x.dita"', r, 'linux'), false);
+      assert.strictEqual(mayReferenceRenamed('/p/dir/a.dita', 'href="../x.dita"', r, linux), true);
+      assert.strictEqual(mayReferenceRenamed('/p/dir2/a.dita', 'href="../x.dita"', r, linux), false);
       const f = [makeRename('/p/a.dita', '/q/a.dita')];
-      assert.strictEqual(mayReferenceRenamed('/p/a.dita', 'href="../x.dita"', f, 'linux'), true);
+      assert.strictEqual(mayReferenceRenamed('/p/a.dita', 'href="../x.dita"', f, linux), true);
     });
 
     it('stripBom removes a leading BOM only', () => {
@@ -352,7 +354,7 @@ describe('refRenameEdits', () => {
   describe('computeRefEdits — attributes beyond href/conref', () => {
     const renamed = [makeRename('/p/b.dita', '/p/sub/b.dita')];
     const rewrite = (text: string, renames: RenameEntry[] = renamed, path = '/p/a.dita'): string => {
-      const edits = computeRefEdits({ renames, files: [makeFile(path, text)], platform: 'linux' });
+      const edits = computeRefEdits({ renames, files: [makeFile(path, text)], pathOps: linux });
       return edits.length ? applyEdits(text, edits[0].edits) : text;
     };
 
@@ -390,7 +392,7 @@ describe('refRenameEdits', () => {
       const edits = computeRefEdits({
         renames: [makeRename('/p/b.dita', '/p/' + name)],
         files: [makeFile('/p/a.dita', text)],
-        platform: 'linux',
+        pathOps: linux,
       });
       return applyEdits(text, edits[0].edits);
     };
@@ -423,7 +425,7 @@ describe('refRenameEdits', () => {
       const edits = computeRefEdits({
         renames: [makeRename('/p/b.dita', '/p/c.dita')],
         files: [makeFile('/p/a.dita', text)],
-        platform: 'linux',
+        pathOps: linux,
       });
       return edits.length ? applyEdits(text, edits[0].edits) : text;
     };

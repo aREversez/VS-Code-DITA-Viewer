@@ -3,12 +3,12 @@
 // of files with their content, returns the edits required to update every
 // href / conref that pointed at a renamed target.
 //
-// No vscode dependency — only Node path + project utilities.
+// No vscode dependency and no Node built-in: paths go through the PathOps it is given.
 
-import * as pathWin32 from 'path/win32';
-import * as pathPosix from 'path/posix';
-import { collectRefEntries, isExternalRef, decodeHrefPart } from '@dita-viewer/core';
-import { normalizePathForCompare } from './mapReferenceTools';
+import type { PathOps } from '../platform';
+import { decodeHrefPart } from '../editor/refResolvers';
+import { collectRefEntries, isExternalRef } from '../language/ditaLanguageUtils';
+import { comparablePath } from './pathKey';
 import { FILE_REF_ATTRS } from './brokenRefs';
 
 export interface RenameEntry {
@@ -59,19 +59,19 @@ export function mayReferenceRenamed(
   filePath: string,
   text: string,
   renames: RenameEntry[],
-  platform: NodeJS.Platform,
+  pathOps: PathOps,
 ): boolean {
-  const fileNorm = normalizePathForCompare(filePath, platform);
+  const fileNorm = comparablePath(filePath, pathOps.caseSensitive);
   for (const r of renames) {
-    const oldNorm = normalizePathForCompare(r.oldPath, platform);
+    const oldNorm = comparablePath(r.oldPath, pathOps.caseSensitive);
     if (fileNorm === oldNorm || fileNorm.startsWith(oldNorm.endsWith('/') ? oldNorm : oldNorm + '/')) {
       return true;
     }
     const slashed = r.oldPath.replace(/\\/g, '/');
     const plain = slashed.slice(slashed.lastIndexOf('/') + 1);
     // Paths are case-insensitive on win32, so compare lower-cased there.
-    const hay = platform === 'win32' ? text.toLowerCase() : text;
-    const fold = (x: string): string => (platform === 'win32' ? x.toLowerCase() : x);
+    const hay = pathOps.caseSensitive ? text : text.toLowerCase();
+    const fold = (x: string): string => (pathOps.caseSensitive ? x : x.toLowerCase());
     if (hay.includes(fold(plain)) || hay.includes(fold(encodeURIComponent(plain)))) return true;
   }
   return false;
@@ -102,28 +102,27 @@ export function escapeHrefSpecials(part: string): string {
 export function computeRefEdits(opts: {
   renames: RenameEntry[];
   files: FileInput[];
-  platform: NodeJS.Platform;
+  pathOps: PathOps;
 }): FileEdit[] {
-  const { renames, files, platform } = opts;
+  const { renames, files, pathOps } = opts;
 
   // Pre-compute normalized old/new pairs for fast lookup.
   const renamePairs = renames.map((r) => ({
-    oldNorm: normalizePathForCompare(r.oldPath, platform),
-    newNorm: normalizePathForCompare(r.newPath, platform),
+    oldNorm: comparablePath(r.oldPath, pathOps.caseSensitive),
+    newNorm: comparablePath(r.newPath, pathOps.caseSensitive),
     newPath: r.newPath,
     oldPath: r.oldPath,
   }));
 
-  // Pick the path flavour by the target platform, not the host, so the result
+  // Pick the path flavour by the PathOps it is given, not the host, so the result
   // is deterministic (and testable) on any machine.
-  const pImpl = (platform === 'win32' ? pathWin32 : pathPosix) as typeof import('path');
 
   const results: FileEdit[] = [];
 
   for (const file of files) {
     const pF = file.path; // current position
     // Determine new position of this file after renames.
-    const pFNorm = normalizePathForCompare(pF, platform);
+    const pFNorm = comparablePath(pF, pathOps.caseSensitive);
     let nF = pF;
     for (const pair of renamePairs) {
       if (pair.oldNorm === pFNorm) {
@@ -166,8 +165,8 @@ export function computeRefEdits(opts: {
       if (!decodedPath) continue;
 
       // Resolve to absolute
-      const target = pImpl.resolve(pImpl.dirname(pF), decodedPath);
-      const targetNorm = normalizePathForCompare(target, platform);
+      const target = pathOps.resolve(pathOps.dirname(pF), decodedPath);
+      const targetNorm = comparablePath(target, pathOps.caseSensitive);
 
       // Check if target matches any rename entry
       let newTarget: string | undefined;
@@ -187,8 +186,8 @@ export function computeRefEdits(opts: {
       }
 
       const fileDirChanged =
-        normalizePathForCompare(pImpl.dirname(nF), platform) !==
-        normalizePathForCompare(pImpl.dirname(pF), platform);
+        comparablePath(pathOps.dirname(nF), pathOps.caseSensitive) !==
+        comparablePath(pathOps.dirname(pF), pathOps.caseSensitive);
 
       if (!newTarget && !fileDirChanged) {
         // No rename matches and file didn't move — nothing to do
@@ -199,10 +198,10 @@ export function computeRefEdits(opts: {
       const finalTarget = newTarget ?? target;
 
       // Compute new relative path
-      const newDir = pImpl.dirname(nF);
-      let newRelPath = pImpl.relative(newDir, finalTarget);
+      const newDir = pathOps.dirname(nF);
+      let newRelPath = pathOps.relative(newDir, finalTarget);
       // Always use forward slashes in hrefs
-      newRelPath = newRelPath.split(pImpl.sep).join('/');
+      newRelPath = newRelPath.split(pathOps.sep).join('/');
 
       // Detect if original used ./ prefix
       const hadDotSlashPrefix = rawPathPart.startsWith('./');

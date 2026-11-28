@@ -78,6 +78,21 @@ describe('tripwire: every pure export works with no platform', () => {
     getKeyScopes: () => portable.getKeyScopes(keys),
     getMapRefName: () => portable.getMapRefName(map),
     getMapTitleText: () => portable.getMapTitleText(map),
+    buildFileIndex: () => assert.deepStrictEqual([...portable.buildFileIndex(['/a/Intro.dita'], posixPath).byName.keys()], ['intro.dita']),
+    computeRefEdits: () =>
+      assert.strictEqual(
+        portable.computeRefEdits({ renames: [{ oldPath: '/p/a.dita', newPath: '/p/b.dita' }], files: [{ path: '/p/m.ditamap', text: '<map><topicref href="a.dita"/></map>' }], pathOps: posixPath }).length,
+        1,
+      ),
+    computeUnreferencedFiles: () => assert.deepStrictEqual(portable.computeUnreferencedFiles(['/a', '/b'], ['/a'], true), ['/b']),
+    findBrokenRefs: () => assert.strictEqual(portable.findBrokenRefs({ file: { path: '/p/m.ditamap', text: '<map><topicref href="gone.dita"/></map>' }, exists: () => false, pathOps: posixPath }).length, 1),
+    hrefMatchesTarget: () => assert.strictEqual(portable.hrefMatchesTarget(posixPath, '/p', 'a.dita', '/p/a.dita'), true),
+    mayReferenceRenamed: () => assert.strictEqual(portable.mayReferenceRenamed('/p/m.ditamap', 'a.dita', [{ oldPath: '/p/a.dita', newPath: '/p/b.dita' }], posixPath), true),
+    proposeFixes: () => assert.deepStrictEqual(portable.proposeFixes({ broken: [], index: portable.buildFileIndex([], posixPath), pathOps: posixPath }).proposals, []),
+    refTargetOf: () => assert.strictEqual(portable.refTargetOf('a.dita', undefined, '/p/m.ditamap', posixPath)?.targetPath, '/p/a.dita'),
+    resolveLocalHrefPath: () => assert.strictEqual(portable.resolveLocalHrefPath(posixPath, '/p', 'a.dita'), '/p/a.dita'),
+    stripBom: () => assert.strictEqual(portable.stripBom('\uFEFFx'), 'x'),
+    toRenames: () => assert.deepStrictEqual(portable.toRenames([], posixPath), []),
     analysisHostFromFileSystem: async () => {
       const host = portable.analysisHostFromFileSystem({ fs: createMemoryFileSystem({ '/a.txt': 'x' }), path: posixPath });
       assert.strictEqual(await host.readFile('/a.txt'), 'x');

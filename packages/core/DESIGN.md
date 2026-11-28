@@ -1,7 +1,7 @@
 # @dita-viewer/core — Design: toward a host-agnostic DITA engine
 
 Status: draft 1 · 2026-11-26 · Phase 1 implemented 2026-11-27 · measured at `e739149` (core 0.3.0)
-Phase 1 is designed in full (section 3). Phase 2 is designed in section 4; step 1, step 2 (2a to 2c), step 3 (3a, 3b) and step 4 are implemented; the 4.9 decisions were taken as recommended. Phase 3 is roadmap only (section 1) and is meant to be designed later.
+Phase 1 is designed in full (section 3). Phase 2 is designed in section 4; step 1, step 2 (2a to 2c), step 3 (3a, 3b), step 4, step 5 and step 6a are implemented; the 4.9 decisions were taken as recommended. Phase 3 is roadmap only (section 1) and is meant to be designed later.
 
 ## 0. How to use this document
 
@@ -258,7 +258,7 @@ Phase 1 is done when all of these hold:
 
 ## 4. Phase 2 design — Capabilities
 
-Status: draft 1 · 2026-11-27 · measured at `d0d7e25` (core 0.4.0). Steps 1, 2 (2a to 2c), 3 (3a, 3b) and 4 implemented (2c measured at the commit that adds it); the decisions in 4.9 were taken as recommended.
+Status: draft 1 · 2026-11-27 · measured at `d0d7e25` (core 0.4.0). Steps 1, 2 (2a to 2c), 3 (3a, 3b), 4, 5 and 6a implemented (2c measured at the commit that adds it); the decisions in 4.9 were taken as recommended.
 
 ### 4.1 Goals and non-goals
 
@@ -297,7 +297,7 @@ Modules that move (sizes at `d0d7e25`):
 | `mapCheckMessages.ts` | 138 | none | `analysis/mapCheckMessages.ts` |
 | `mapXmlScan.ts`, `ditaClass.ts`, `ditaval.ts` | 170 + 183 + 85 | duplicates of core profiling (above) | `analysis/mapXmlScan.ts`, `analysis/ditaClass.ts`, `analysis/ditaval.ts` (deduplicated, step 3b) |
 | `unreferencedResources.ts`, `mapReferenceTools.ts` | 280 + 84 | `path`; its own `ListHost` | `analysis/unreferenced.ts` |
-| `brokenRefs.ts`, `refRenameEdits.ts` | 474 + 239 | `path/win32` and `path/posix` chosen by a platform argument | `analysis/brokenRefs.ts`, `analysis/refEdits.ts` |
+| `brokenRefs.ts`, `refRenameEdits.ts` | 474 + 239 | `path/win32` and `path/posix` chosen by a platform argument | `analysis/brokenRefs.ts`, `analysis/refRenameEdits.ts` (step 6a, done) |
 | `findDitaReferences.ts` | 105 | `vscode`, `fs` | the data part becomes `referencingMaps` on the graph (4.5) |
 
 Stays in the extension: `mapCheckShared.ts`, `completenessCheckUi.ts`, `unreferencedResourcesUi.ts`, `fixBrokenRefsCommand.ts`, `brokenRefCodeAction.ts`, `refRenameParticipant.ts`, `keyContext*.ts`, the tree provider. They keep picking, showing and applying; the localization templates stay a core data table and the `vscode.l10n.t` calls stay in the UI file (the existing test that every template has a translation entry point stays in the extension).
@@ -347,6 +347,13 @@ Step 5 as built, where it differs from the draft above:
 - `issueToDiagnostic` is the single Issue→`DitaDiagnostic` adapter: 1-based lines become a whole-line 0-based range, the English `message` travels (localization stays in the UI file), `info` reads as `warning` because `DitaDiagnostic` has no info, and related locations are dropped because it carries none. The extension's Problems panel keeps building `vscode.Diagnostic` from `Issue` itself, since it localizes and keeps related locations.
 - The checks conformance test (`test/analysis/checksConformance.test.ts`) runs `runChecks` over every map of `test-dita-file/` through the Node disk and through an in-memory copy, POSIX only, mirroring the crawl's.
 - The differential harness (`src/test/editor/completenessHarness.ts`) stays in the extension for now, importing the checks from core: the extension-side baseline tests bundle it where it is (scripts/completeness-baseline.cjs), so moving it buys nothing until those tests move too.
+
+Step 6a as built (the reference tools; `unreferencedResources` and the `listDir` fold are 6b):
+
+- `brokenRefs.ts`, `refRenameEdits.ts` and `mapReferenceTools.ts` moved to `analysis/` (`git mv`). Every `platform: NodeJS.Platform` (positional or option key) is now `pathOps: PathOps`; the win32-or-posix choice becomes whichever `PathOps` the caller passes, and the `platform === 'win32'` case folds become `!pathOps.caseSensitive`. Nothing else in them changed. The old defaults (`toRenames(..., platform = process.platform)`) are gone: a caller always says which paths it means.
+- `PathOps` has no `basename`, and adding a member would break every host that implements it, so `fileNameOf(pathOps, p)` (in `brokenRefs.ts`) takes the part after the last separator (`/` and `\` for a Windows flavour, `/` only for POSIX). The tests compare it with Node's own `basename` for both flavours on the shapes of path the tools see.
+- `normalizePathForCompare` is gone: callers use `comparablePath(p, pathOps.caseSensitive)`. The extension has one small host module (`src/hostPath.ts`: `hostPath` is `nodePlatform.path`, `hostPathKey` is the comparison key) instead of forty `process.platform` arguments. `resolveLocalHrefPath` and `hrefMatchesTarget` take the `PathOps` first.
+- The moved tests run each case against a POSIX and a Windows flavour built from Node's own `path.posix` and `path.win32` (`test/helpers/pathFlavours.ts`), so they pass on any machine, including Windows.
 
 **Windows.** `brokenRefs.ts` and `refEdits` choose `path/win32` or `path/posix` by a platform argument today. In core they take `path: PathOps` from the host. The portable path stays POSIX-only (3.8); the Windows tests build a `PathOps` over `path.win32` in the test helper.
 

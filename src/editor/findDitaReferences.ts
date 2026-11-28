@@ -4,13 +4,14 @@
 // References" answers, without needing the file's owning map to already be
 // the one showing in the navigator sidebar.
 
+import { hostPath } from '../hostPath';
 import * as vscode from 'vscode';
 import { readFileSync } from 'fs';
 import { basename, dirname, resolve } from 'path';
 import { parseDitamap, preprocessEntities, collectMapEntries, getMapTitleText } from '@dita-viewer/core';
 import { formatLocalizedRole } from '../language/bookRoleL10n';
 import { buildKeyMap } from './keyMap';
-import { hrefMatchesTarget } from './mapReferenceTools';
+import { hrefMatchesTarget } from '@dita-viewer/core';
 import { getActiveDitaUri } from './exportHtml';
 
 export interface ReferencingMapEntry {
@@ -52,7 +53,7 @@ export async function findMapsReferencingFile(
     const mapTitle =
       getMapTitleText(root, resolveKey) || basename(mapUri.fsPath);
     for (const entry of entries) {
-      if (hrefMatchesTarget(mapDir, entry.href, targetAbs, process.platform)) {
+      if (hrefMatchesTarget(hostPath, mapDir, entry.href, targetAbs)) {
         results.push({ mapUri, mapTitle, entryTitle: entry.displayName });
       }
     }

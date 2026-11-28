@@ -5,12 +5,24 @@
 // repairs one). It lives here, as a pure function over text + an `exists`
 // callback, so both sides read the same rule instead of keeping a copy each.
 //
-// No vscode dependency — Node path + the core reference scanner only.
+// No vscode dependency and no Node built-in: every path operation goes through the
+// PathOps it is given (a Windows flavour and a POSIX flavour both work on any machine).
 
-import * as pathWin32 from 'path/win32';
-import * as pathPosix from 'path/posix';
-import { collectRefEntries, decodeHrefPart, isExternalRef } from '@dita-viewer/core';
-import { normalizePathForCompare } from './mapReferenceTools';
+import type { PathOps } from '../platform';
+import { decodeHrefPart } from '../editor/refResolvers';
+import { collectRefEntries, isExternalRef } from '../language/ditaLanguageUtils';
+import { comparablePath } from './pathKey';
+
+/**
+ * A file's own name, for the two flavours of path: the part after the last separator
+ * (both `/` and `\\` on Windows, `/` only on POSIX, where a backslash is a legal file-name
+ * character). PathOps has no basename, and the names indexed here are always files.
+ */
+export function fileNameOf(pathOps: PathOps, p: string): string {
+  const seps = pathOps.sep === '\\' ? /[\\/]+/ : /\/+/;
+  const parts = p.split(seps).filter((x) => x !== '');
+  return parts.length > 0 ? parts[parts.length - 1] : '';
+}
 
 /**
  * Attributes whose value names a file that already exists. `copy-to` is
@@ -63,7 +75,7 @@ export function refTargetOf(
   value: string,
   scope: string | undefined,
   fromFile: string,
-  platform: NodeJS.Platform,
+  pathOps: PathOps,
 ): RefTarget | undefined {
   if (!value) return undefined;
   if (isExternalRef(value, scope)) return undefined;
@@ -73,15 +85,14 @@ export function refTargetOf(
   const filePart = hashIdx >= 0 ? value.slice(0, hashIdx) : value;
   const fragment = hashIdx >= 0 ? value.slice(hashIdx) : '';
 
-  // Pick the path flavour by the target platform, not the host, so the result
+  // Pick the path flavour by the PathOps it is given, not the host, so the result
   // is deterministic (and testable) on any machine.
-  const pImpl = (platform === 'win32' ? pathWin32 : pathPosix) as typeof import('path');
-  if (!filePart) return { filePart, fragment, targetPath: pImpl.normalize(fromFile) };
+  if (!filePart) return { filePart, fragment, targetPath: pathOps.normalize(fromFile) };
 
   const decodedPath = decodeHrefPart(filePart);
   if (!decodedPath) return undefined;
 
-  const targetPath = pImpl.resolve(pImpl.dirname(fromFile), decodedPath);
+  const targetPath = pathOps.resolve(pathOps.dirname(fromFile), decodedPath);
   return { filePart, fragment, targetPath };
 }
 
@@ -106,12 +117,12 @@ export interface BrokenRef extends RefTarget {
 export function findBrokenRefs(opts: {
   file: SourceFile;
   exists: (p: string) => boolean;
-  platform: NodeJS.Platform;
+  pathOps: PathOps;
 }): BrokenRef[] {
-  const { file, exists, platform } = opts;
+  const { file, exists, pathOps } = opts;
   const broken: BrokenRef[] = [];
   for (const entry of collectRefEntries(file.text, FILE_REF_ATTRS)) {
-    const target = refTargetOf(entry.value, entry.scope, file.path, platform);
+    const target = refTargetOf(entry.value, entry.scope, file.path, pathOps);
     if (!target) continue;
     // A same-file reference names no file of its own, so it cannot be missing.
     if (!target.filePart) continue;
@@ -145,11 +156,10 @@ export interface FileIndex {
  * changed case findable at all. The caller decides which files to pass (the
  * command leaves out node_modules and .git).
  */
-export function buildFileIndex(paths: string[], platform: NodeJS.Platform): FileIndex {
-  const pImpl = (platform === 'win32' ? pathWin32 : pathPosix) as typeof import('path');
+export function buildFileIndex(paths: string[], pathOps: PathOps): FileIndex {
   const byName = new Map<string, string[]>();
   for (const p of paths) {
-    const key = pImpl.basename(p).toLowerCase();
+    const key = fileNameOf(pathOps, p).toLowerCase();
     const list = byName.get(key);
     if (list) list.push(p);
     else byName.set(key, [p]);
@@ -169,16 +179,15 @@ export interface BrokenTarget {
 }
 
 /** Groups references by the file they point at. */
-export function groupBrokenRefs(refs: BrokenRef[], platform: NodeJS.Platform): BrokenTarget[] {
-  const pImpl = (platform === 'win32' ? pathWin32 : pathPosix) as typeof import('path');
+export function groupBrokenRefs(refs: BrokenRef[], pathOps: PathOps): BrokenTarget[] {
   const byTarget = new Map<string, BrokenTarget>();
   for (const ref of refs) {
-    const key = normalizePathForCompare(ref.targetPath, platform);
+    const key = comparablePath(ref.targetPath, pathOps.caseSensitive);
     let target = byTarget.get(key);
     if (!target) {
       target = {
         targetPath: ref.targetPath,
-        fileName: pImpl.basename(ref.targetPath),
+        fileName: fileNameOf(pathOps, ref.targetPath),
         refs: [],
         files: [],
       };
@@ -264,7 +273,7 @@ export interface ChosenFix {
 export function proposeFixes(opts: {
   broken: BrokenRef[];
   index: FileIndex;
-  platform: NodeJS.Platform;
+  pathOps: PathOps;
   /** Workspace folders, for the "same folder" tie-break. */
   roots?: string[];
   /**
@@ -274,23 +283,22 @@ export function proposeFixes(opts: {
    */
   indexComplete?: boolean;
 }): FixPlan {
-  const { broken, index, platform, roots, indexComplete = true } = opts;
-  const pImpl = (platform === 'win32' ? pathWin32 : pathPosix) as typeof import('path');
+  const { broken, index, pathOps, roots, indexComplete = true } = opts;
 
   const proposals: FixProposal[] = [];
-  for (const target of groupBrokenRefs(broken, platform)) {
+  for (const target of groupBrokenRefs(broken, pathOps)) {
     const found = index.byName.get(target.fileName.toLowerCase()) ?? [];
     if (found.length === 0) {
       proposals.push({ target, kind: 'none', candidates: [] });
       continue;
     }
-    const spelledExactly = found.filter((p) => pImpl.basename(p) === target.fileName).length;
+    const spelledExactly = found.filter((p) => fileNameOf(pathOps, p) === target.fileName).length;
     let kind: FixKind;
     if (found.length > 1) kind = 'multiple';
     else if (spelledExactly === 1) kind = indexComplete ? 'unique' : 'multiple';
     else kind = 'case';
     const candidates = found
-      .map((p) => rankCandidate(p, target, platform, roots))
+      .map((p) => rankCandidate(p, target, pathOps, roots))
       .sort(compareCandidates);
     proposals.push({
       target,
@@ -300,8 +308,8 @@ export function proposeFixes(opts: {
     });
   }
 
-  const moves = inferMoves(proposals, platform);
-  markSuggestions(proposals, moves, platform);
+  const moves = inferMoves(proposals, pathOps);
+  markSuggestions(proposals, moves, pathOps);
   proposals.sort(compareProposals);
   return { proposals, moves };
 }
@@ -314,12 +322,12 @@ export function proposeFixes(opts: {
  */
 export function toRenames(
   chosen: ChosenFix[],
-  platform: NodeJS.Platform = process.platform,
+  pathOps: PathOps,
 ): Array<{ oldPath: string; newPath: string }> {
   const seen = new Set<string>();
   const renames: Array<{ oldPath: string; newPath: string }> = [];
   for (const fix of chosen) {
-    const key = normalizePathForCompare(fix.targetPath, platform);
+    const key = comparablePath(fix.targetPath, pathOps.caseSensitive);
     if (seen.has(key)) continue;
     seen.add(key);
     renames.push({ oldPath: fix.targetPath, newPath: fix.newPath });
@@ -363,12 +371,12 @@ function dirDistance(a: string, b: string): number {
 }
 
 /** The workspace folder a path sits in, or undefined when it sits in none. */
-function rootOf(p: string, roots: string[] | undefined, platform: NodeJS.Platform): string | undefined {
+function rootOf(p: string, roots: string[] | undefined, pathOps: PathOps): string | undefined {
   if (!roots || roots.length === 0) return undefined;
-  const np = normalizePathForCompare(p, platform).replace(/\/$/, '');
+  const np = comparablePath(p, pathOps.caseSensitive).replace(/\/$/, '');
   let best: string | undefined;
   for (const root of roots) {
-    const nr = normalizePathForCompare(root, platform).replace(/\/$/, '');
+    const nr = comparablePath(root, pathOps.caseSensitive).replace(/\/$/, '');
     if (np !== nr && !np.startsWith(nr + '/')) continue;
     if (best === undefined || nr.length > best.length) best = nr;
   }
@@ -378,17 +386,16 @@ function rootOf(p: string, roots: string[] | undefined, platform: NodeJS.Platfor
 function rankCandidate(
   candidatePath: string,
   target: BrokenTarget,
-  platform: NodeJS.Platform,
+  pathOps: PathOps,
   roots: string[] | undefined,
 ): FixCandidate {
-  const pImpl = (platform === 'win32' ? pathWin32 : pathPosix) as typeof import('path');
-  const candDir = pImpl.dirname(candidatePath);
-  const refDirs = target.files.map((f) => pImpl.dirname(f));
-  const candRoot = rootOf(candDir, roots, platform);
+  const candDir = pathOps.dirname(candidatePath);
+  const refDirs = target.files.map((f) => pathOps.dirname(f));
+  const candRoot = rootOf(candDir, roots, pathOps);
   return {
     path: candidatePath,
-    sharedTail: sharedTail(candDir, pImpl.dirname(target.targetPath)),
-    sameRoot: refDirs.some((d) => rootOf(d, roots, platform) === candRoot),
+    sharedTail: sharedTail(candDir, pathOps.dirname(target.targetPath)),
+    sameRoot: refDirs.some((d) => rootOf(d, roots, pathOps) === candRoot),
     distance: refDirs.length ? Math.min(...refDirs.map((d) => dirDistance(candDir, d))) : 0,
     suggested: false,
   };
@@ -410,14 +417,13 @@ function silentChoice(p: FixProposal): string | undefined {
   return p.kind === 'case' ? p.candidates[0]?.path : undefined;
 }
 
-function inferMoves(proposals: FixProposal[], platform: NodeJS.Platform): FolderMove[] {
-  const pImpl = (platform === 'win32' ? pathWin32 : pathPosix) as typeof import('path');
+function inferMoves(proposals: FixProposal[], pathOps: PathOps): FolderMove[] {
   const groups = new Map<string, { oldDir: string; newDir: string; members: FixProposal[] }>();
   for (const p of proposals) {
     const choice = silentChoice(p);
     if (!choice) continue;
-    const oldDir = pImpl.dirname(p.target.targetPath);
-    const newDir = pImpl.dirname(choice);
+    const oldDir = pathOps.dirname(p.target.targetPath);
+    const newDir = pathOps.dirname(choice);
     if (fold(oldDir) === fold(newDir)) continue;
     const key = `${fold(oldDir)}\u0000${fold(newDir)}`;
     const group = groups.get(key) ?? { oldDir, newDir, members: [] };
@@ -447,14 +453,13 @@ function inferMoves(proposals: FixProposal[], platform: NodeJS.Platform): Folder
  * candidates landed there: ranked first and marked "suggested", still not
  * preselected -- which file was meant is the user's call.
  */
-function markSuggestions(proposals: FixProposal[], moves: FolderMove[], platform: NodeJS.Platform): void {
-  const pImpl = (platform === 'win32' ? pathWin32 : pathPosix) as typeof import('path');
+function markSuggestions(proposals: FixProposal[], moves: FolderMove[], pathOps: PathOps): void {
   const moveByOldDir = new Map(moves.map((m) => [fold(m.oldDir), m]));
   for (const p of proposals) {
     if (p.kind !== 'multiple') continue;
-    const move = moveByOldDir.get(fold(pImpl.dirname(p.target.targetPath)));
+    const move = moveByOldDir.get(fold(pathOps.dirname(p.target.targetPath)));
     if (!move) continue;
-    const hit = p.candidates.find((c) => fold(pImpl.dirname(c.path)) === fold(move.newDir));
+    const hit = p.candidates.find((c) => fold(pathOps.dirname(c.path)) === fold(move.newDir));
     if (!hit) continue;
     hit.suggested = true;
     p.candidates.sort(compareCandidates);

@@ -170,3 +170,21 @@ export {
   optionsFromSettings,
 } from './analysis/checks/checkTypes';
 export type { CheckEnv, CheckId, CompletenessOptions, Issue, IssueCategory, ProfilingPreferences } from './analysis/checks/checkTypes';
+
+// Broken-reference finding and fixing, reference-update edits for a rename, and the href
+// matching behind "find maps referencing this file" (DESIGN.md 4.2, step 6a). Each takes
+// the PathOps of the machine it works for, so a Windows flavour and a POSIX flavour both
+// work wherever the code runs.
+export {
+  MAX_INDEXED_FILES,
+  MAX_SCANNED_FILES,
+  buildFileIndex,
+  findBrokenRefs,
+  proposeFixes,
+  refTargetOf,
+  toRenames,
+} from './analysis/brokenRefs';
+export type { BrokenRef, ChosenFix, FixPlan, FixProposal } from './analysis/brokenRefs';
+export { computeRefEdits, mayReferenceRenamed, stripBom } from './analysis/refRenameEdits';
+export type { FileEdit, FileInput, RenameEntry } from './analysis/refRenameEdits';
+export { computeUnreferencedFiles, hrefMatchesTarget, resolveLocalHrefPath } from './analysis/mapReferenceTools';

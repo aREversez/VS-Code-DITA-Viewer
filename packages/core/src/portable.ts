@@ -27,6 +27,9 @@ export {
   normalizeEnabled,
   optionsFromSettings,
 } from './analysis/checks/checkTypes';
+export { MAX_INDEXED_FILES, MAX_SCANNED_FILES, buildFileIndex, findBrokenRefs, proposeFixes, refTargetOf, toRenames } from './analysis/brokenRefs';
+export { computeRefEdits, mayReferenceRenamed, stripBom } from './analysis/refRenameEdits';
+export { computeUnreferencedFiles, hrefMatchesTarget, resolveLocalHrefPath } from './analysis/mapReferenceTools';
 export { chainHas, classChain, classElementTag, classPairTag, classSyntaxProblem, declaresGrammar, defaultClassOf, effectiveClassOf, isDitaDoctype, readDoctype, sideOfRoot } from './analysis/ditaClass';
 export { parseDitavalFilter, parseDitavalRules } from './analysis/ditaval';
 export { complete } from './completion';
