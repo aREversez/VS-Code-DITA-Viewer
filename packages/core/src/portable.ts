@@ -18,6 +18,7 @@ export { analysisHostFromFileSystem } from './analysis/host';
 export { comparablePath } from './analysis/pathKey';
 export { runChecks, dedupeIssues } from './analysis/checks/mapChecks';
 export { issueToDiagnostic } from './analysis/checks/issueToDiagnostic';
+export { resolveStoredPath, toStoredPath } from './analysis/checks/storedPaths';
 export {
   CHECK_IDS,
   DEFAULT_COMPLETENESS_OPTIONS,

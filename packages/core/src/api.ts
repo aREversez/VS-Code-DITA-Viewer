@@ -160,6 +160,7 @@ export type {
 // settings-storage helpers that need real path arithmetic stayed in the extension.
 export { runChecks, dedupeIssues } from './analysis/checks/mapChecks';
 export { issueToDiagnostic } from './analysis/checks/issueToDiagnostic';
+export { resolveStoredPath, toStoredPath } from './analysis/checks/storedPaths';
 export {
   CHECK_IDS,
   DEFAULT_COMPLETENESS_OPTIONS,

@@ -101,6 +101,8 @@ describe('tripwire: every pure export works with no platform', () => {
       const issue: Issue = { category: 'missing-reference', severity: 'error', file: '/p/a.dita', line: 2, msg: portable.msg('ref.missingTopic', 'x.dita'), message: 'Referenced topic not found: x.dita' };
       assert.strictEqual(portable.dedupeIssues([issue, { ...issue }]).length, 1);
     },
+    resolveStoredPath: () => assert.strictEqual(portable.resolveStoredPath(posixPath, '/m', 'a/b.ditaval'), '/m/a/b.ditaval'),
+    toStoredPath: () => assert.strictEqual(portable.toStoredPath(posixPath, '/m', '/m/a/b.ditaval'), 'a/b.ditaval'),
     issueToDiagnostic: () => {
       const issue: Issue = { category: 'missing-reference', severity: 'error', file: '/p/a.dita', line: 3, msg: portable.msg('ref.missingTopic', 'x.dita'), message: 'Referenced topic not found: x.dita' };
       assert.deepStrictEqual(portable.issueToDiagnostic(issue), { severity: 'error', message: 'Referenced topic not found: x.dita', startLine: 2, startCol: 0, endLine: 3, endCol: 0 });

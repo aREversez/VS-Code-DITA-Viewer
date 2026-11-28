@@ -23,8 +23,11 @@ import {
   ProfilingPreferences,
   normalizeEnabled,
   optionsFromSettings,
+  resolveStoredPath,
   runChecks,
+  toStoredPath,
 } from '@dita-viewer/core';
+import { nodePlatform } from '@dita-viewer/core/node';
 import { Msg, MsgCode, formatMessage } from '@dita-viewer/core';
 import {
   MapCheckDeps,
@@ -34,7 +37,6 @@ import {
   mapFromArg,
   updateSetting,
 } from './mapCheckShared';
-import { resolveStoredPath, toStoredPath } from './storedPaths';
 
 const VALIDATE_CMD = 'ditaViewer.validateMapCompleteness';
 const SETTINGS = 'dita-viewer.completenessCheck';
@@ -284,7 +286,7 @@ function readEnabled(): string[] {
 
 function readDitavalFiles(mapDir: string): string[] {
   const v = vscode.workspace.getConfiguration(SETTINGS).get<string[]>('ditavalFiles');
-  return (Array.isArray(v) ? v : []).map((s) => resolveStoredPath(mapDir, s));
+  return (Array.isArray(v) ? v : []).map((s) => resolveStoredPath(nodePlatform.path, mapDir, s));
 }
 
 // -- The check picker ---------------------------------------------------------
@@ -418,7 +420,7 @@ async function chooseAndRun(map: string): Promise<void> {
     const previous = readDitavalFiles(mapDir)[0];
     const files = await browseFiles(vscode.l10n.t('DITAVAL Filter Files'), ['ditaval'], true, previous ?? mapDir);
     if (files.length === 0) return; // dialog dismissed: cancel the run rather than silently run unfiltered
-    await updateSetting(SETTINGS, 'ditavalFiles', files.map((f) => toStoredPath(mapDir, f)));
+    await updateSetting(SETTINGS, 'ditavalFiles', files.map((f) => toStoredPath(nodePlatform.path, mapDir, f)));
   }
   await updateSetting(SETTINGS, 'enabledChecks', picked);
   await run(res.map);

@@ -121,12 +121,14 @@ export const PORTABLE_PURE = [
   'renderMapDocument',
   'resolveConkeyref',
   'resolveKeyInScope',
+  'resolveStoredPath',
   'runChecks',
   'scanXml',
   'scopeKeyIndexKey',
   'sideOfRoot',
   'splitRefFragment',
   'stripSameDocumentFragmentPrefix',
+  'toStoredPath',
   'walk',
 ] as const;
 

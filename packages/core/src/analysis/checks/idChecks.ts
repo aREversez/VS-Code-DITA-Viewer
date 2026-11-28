@@ -6,6 +6,7 @@ import type { CrawlResult } from '../mapCrawlTypes';
 import { parseDitavalRules } from '../ditaval';
 import { msg } from '../mapCheckMessages';
 import { CheckEnv, CompletenessOptions, Issue } from './checkTypes';
+import { resolveStoredPath } from './storedPaths';
 import { pathPartOf } from './syntaxChecks';
 
 /** Normalized target file -> the set of topic ids declared in it (root and nested). */
@@ -286,12 +287,9 @@ export async function duplicateFilterConditionIssues(
   env: CheckEnv,
 ): Promise<Array<Omit<Issue, 'message'>>> {
   const out: Array<Omit<Issue, 'message'>> = [];
-  const { isAbsolute, resolve, dirname } = env.host.path;
-  const mapDir = dirname(crawl.rootMaps[0] ?? '');
+  const mapDir = env.host.path.dirname(crawl.rootMaps[0] ?? '');
   for (const stored of opts.ditavalFiles) {
-    // A stored DITAVAL path is absolute as-is, else relative to the map's folder --
-    // resolveStoredPath's rule, on the host's own paths.
-    const path = isAbsolute(stored) ? stored : resolve(mapDir, stored);
+    const path = resolveStoredPath(env.host.path, mapDir, stored);
     let text: string;
     try {
       text = await env.host.readFile(path);

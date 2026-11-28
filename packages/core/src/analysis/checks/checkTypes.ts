@@ -1,7 +1,6 @@
 // The completeness check's settings, ids, issue categories and the shapes shared by every check module.
 // Split out of mapChecks.ts; pure functions over a crawl result, no vscode dependency and no Node
-// built-in: the settings helpers that need real path arithmetic (toStoredPath, resolveStoredPath)
-// stayed in the extension, where the settings they read and write live.
+// built-in (the stored-path rule is in storedPaths.ts).
 
 import type { AnalysisHost } from '../host';
 import type { Location } from '../mapCrawlTypes';
