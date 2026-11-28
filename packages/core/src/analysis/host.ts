@@ -4,6 +4,7 @@
 // path operations travel in the host too instead of being looked up.
 
 import type { PathOps, Platform } from '../platform';
+import type { WalkEntry } from '../language/referenceableFiles';
 import type { WarningSink } from '../warnings';
 
 export interface AnalysisHost {
@@ -16,6 +17,8 @@ export interface AnalysisHost {
   isDirectory?(absPath: string): Promise<boolean>;
   /** Entry names of a folder, or undefined when it cannot be listed (capitalization check). */
   readDir?(absPath: string): Promise<string[] | undefined>;
+  /** Entries of a folder with their kind, or undefined when it cannot be listed (resource search). */
+  listDir?(absPath: string): Promise<WalkEntry[] | undefined>;
   /** Polled between files; returning true stops the work early. */
   cancelled?(): boolean;
   /** Told about non-fatal problems (src/warnings.ts); without it they are dropped. */
@@ -52,6 +55,13 @@ export function analysisHostFromFileSystem(
     readDir: async (p) => {
       try {
         return fs.readDir(p).map((e) => e.name);
+      } catch {
+        return undefined;
+      }
+    },
+    listDir: async (p) => {
+      try {
+        return fs.readDir(p);
       } catch {
         return undefined;
       }

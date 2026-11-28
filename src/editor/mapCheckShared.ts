@@ -43,16 +43,16 @@ export function makeHost(token?: vscode.CancellationToken): AnalysisHost {
         return undefined;
       }
     },
+    listDir: async (p) => {
+      try {
+        return (await fsp.readdir(p, { withFileTypes: true })).map((e) => ({ name: e.name, isDirectory: e.isDirectory() }));
+      } catch {
+        return undefined;
+      }
+    },
     cancelled: () => !!token?.isCancellationRequested,
   };
 }
-
-export const listHost = {
-  readdir: async (dir: string) => {
-    const entries = await fsp.readdir(dir, { withFileTypes: true });
-    return entries.map((e) => ({ name: e.name, isDir: e.isDirectory() }));
-  },
-};
 
 /** The map a command should act on when none was passed: the active editor's, else the navigator's. */
 export function activeMapPath(deps: MapCheckDeps): string | undefined {

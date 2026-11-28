@@ -93,6 +93,18 @@ describe('tripwire: every pure export works with no platform', () => {
     resolveLocalHrefPath: () => assert.strictEqual(portable.resolveLocalHrefPath(posixPath, '/p', 'a.dita'), '/p/a.dita'),
     stripBom: () => assert.strictEqual(portable.stripBom('\uFEFFx'), 'x'),
     toRenames: () => assert.deepStrictEqual(portable.toRenames([], posixPath), []),
+    findUnreferencedResources: async () => {
+      const files = { '/p/root.ditamap': '<map><topicref href="a.dita"/></map>', '/p/a.dita': '<topic id="t"><title>T</title><body><image href="used.png"/></body></topic>', '/p/used.png': '', '/p/unused.png': '' };
+      const host = portable.analysisHostFromFileSystem({ fs: createMemoryFileSystem(files), path: posixPath });
+      const res = await portable.findUnreferencedResources({ maps: ['/p/root.ditamap'], folders: ['/p'], filters: portable.normalizeFilters(undefined) }, host);
+      assert.deepStrictEqual(res.unreferenced, ['/p/unused.png']);
+    },
+    listFilteredFiles: async () => {
+      const host = portable.analysisHostFromFileSystem({ fs: createMemoryFileSystem({ '/p/a.png': '', '/p/.git/x': '' }), path: posixPath });
+      assert.deepStrictEqual(await portable.listFilteredFiles('/p', host, portable.normalizeFilters(undefined)), ['/p/a.png']);
+    },
+    normalizeFilters: () => assert.strictEqual(portable.normalizeFilters({ includeFiles: ' ' }).includeFiles, '*'),
+    referencedPaths: () => assert.deepStrictEqual(portable.referencedPaths({ visited: new Map(), rootMaps: ['/m'], refs: [], keyDefs: [] } as never), ['/m']),
     analysisHostFromFileSystem: async () => {
       const host = portable.analysisHostFromFileSystem({ fs: createMemoryFileSystem({ '/a.txt': 'x' }), path: posixPath });
       assert.strictEqual(await host.readFile('/a.txt'), 'x');

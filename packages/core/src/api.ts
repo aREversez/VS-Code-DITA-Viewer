@@ -188,3 +188,14 @@ export type { BrokenRef, ChosenFix, FixPlan, FixProposal } from './analysis/brok
 export { computeRefEdits, mayReferenceRenamed, stripBom } from './analysis/refRenameEdits';
 export type { FileEdit, FileInput, RenameEntry } from './analysis/refRenameEdits';
 export { computeUnreferencedFiles, hrefMatchesTarget, resolveLocalHrefPath } from './analysis/mapReferenceTools';
+
+// "Find Unreferenced Resources": the filters, the folder listing through the host's
+// listDir, and the comparison with what a crawl of the chosen maps references (step 6b).
+export {
+  DEFAULT_UNREFERENCED_FILTERS,
+  findUnreferencedResources,
+  listFilteredFiles,
+  normalizeFilters,
+  referencedPaths,
+} from './analysis/unreferencedResources';
+export type { UnreferencedFilters, UnreferencedQuery, UnreferencedResult } from './analysis/unreferencedResources';
