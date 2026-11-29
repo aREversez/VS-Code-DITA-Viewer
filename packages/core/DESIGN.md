@@ -396,6 +396,11 @@ Step 8b-2 as built (the renderer stamps the names a DITAVAL adds):
 - `profiling.test.ts` "single-topic preview filter" gains a case, "a specialization written as its own attribute" (eight filters now); with the names withheld from the render it fails.
 - The webview needed no change for the stamp: `profilingFilterScript.ts` reads names generically from `data-profile-keys` (checked again in 8b-4 against a rendered page).
 
+Step 8b-3 as built (map rows):
+
+- `mergeProfilingAttrs`, `profilingKeysAttr` and `profilingChipsHtml` take the same optional `extra` names; `MapRenderContext.extraProfilingAttrs` (from `renderMapDocument` options / `MapXmlRenderInput`) feeds every row renderer. A topicref, topichead or topicgroup that writes a named attribute is stamped, and the value cascades to the rows below like the ten known attributes (an own value replaces the inherited one wholesale). The visible box and chip stay on the row that writes it. Without the names nothing changes.
+- `test/render/profilingExtraMap.test.ts` did not compile before.
+
 **Windows.** `brokenRefs.ts` and `refEdits` choose `path/win32` or `path/posix` by a platform argument today. In core they take `path: PathOps` from the host. The portable path stays POSIX-only (3.8); the Windows tests build a `PathOps` over `path.win32` in the test helper.
 
 **New names, all additive** (existing names keep their signatures in the extension's view; the moved functions keep their names): `crawlMaps`, `runChecks`, `optionsFromSettings`, `findUnreferencedResources`, `findBrokenRefs`, `proposeFixes`, `computeRefEdits`, `MESSAGE_TEMPLATES` and `formatMessage`, plus:

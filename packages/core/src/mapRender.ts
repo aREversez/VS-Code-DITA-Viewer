@@ -21,6 +21,8 @@ export interface MapXmlRenderInput {
   treeLabel?: string;
   /** Receives the absolute path of every submap file read. */
   collectDependencies?: Set<string>;
+  /** Attribute names a DITAVAL adds to the ten profiling attributes (ditavalProfileAttrs). */
+  extraProfilingAttrs?: readonly string[];
 }
 
 export function renderMapXml(input: MapXmlRenderInput): string {
@@ -35,5 +37,6 @@ export function renderMapXml(input: MapXmlRenderInput): string {
     resolveKey: (k) => input.keyMap?.get(k),
     roleFormat: input.roleFormat,
     treeLabel: input.treeLabel,
+    extraProfilingAttrs: input.extraProfilingAttrs,
   });
 }

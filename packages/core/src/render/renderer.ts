@@ -259,10 +259,11 @@ function profilingAttrLabel(attr: string): string {
 export function mergeProfilingAttrs(
   own: Record<string, string> | undefined,
   inherited: Record<string, string>,
+  extra: readonly string[] = [],
 ): Record<string, string> {
   const effective: Record<string, string> = { ...inherited };
   const attrs = own || {};
-  for (const name of PROFILING_ATTRS) {
+  for (const name of extra.length === 0 ? PROFILING_ATTRS : [...PROFILING_ATTRS, ...extra.filter((n) => !PROFILING_ATTRS.includes(n))]) {
     const v = attrs[name];
     if (v && v.trim()) effective[name] = v;
   }
@@ -270,14 +271,14 @@ export function mergeProfilingAttrs(
 }
 
 /** The data-profile-keys attribute value the webview's filter panel keys off of. */
-export function profilingKeysAttr(effective: Record<string, string>): string {
-  const chips = getProfilingChipsFromEffective(effective);
+export function profilingKeysAttr(effective: Record<string, string>, extra: readonly string[] = []): string {
+  const chips = getProfilingChipsFromEffective(effective, extra);
   return chips.map((c) => `${encodeURIComponent(c.attr)}:${encodeURIComponent(c.value)}`).join(',');
 }
 
 /** Human-readable "Attr [value]" chip spans, for visual display next to a map entry. */
-export function profilingChipsHtml(effective: Record<string, string>): string {
-  return getProfilingChipsFromEffective(effective)
+export function profilingChipsHtml(effective: Record<string, string>, extra: readonly string[] = []): string {
+  return getProfilingChipsFromEffective(effective, extra)
     .map((c) => `<span class="profiling-chip">${escapeHtml(profilingAttrLabel(c.attr))} <span class="profiling-chip__value">[${escapeHtml(c.value)}]</span></span>`)
     .join('');
 }
