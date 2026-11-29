@@ -44,7 +44,11 @@ describe('the completeness DITAVAL filter and the render-time reader', () => {
       ['an explicit include beats the default', val(exclude('audience') + include('audience', 'a')), { audience: 'a' }, false],
       ['bare values of props', val(exclude('props', 'x')), { props: 'x' }, true],
       ['a specialization written as props="name(value)"', val(exclude('region', 'emea')), { props: 'region(emea)' }, true],
-      ['a prop with no att is not a global default', val('<prop action="exclude"/>'), { audience: 'a' }, false],
+      // DITA 1.3.2 langRef/ditaval/ditaval-prop and ditaval-val (its worked example), and DITA-OT's DEFAULT key.
+      ['a prop with no att is the global default', val('<prop action="exclude"/>'), { audience: 'a' }, true],
+      ['an include beats the global default', val('<prop action="exclude"/>' + include('audience', 'a')), { audience: 'a' }, false],
+      ['an attribute default beats the global default', val('<prop action="exclude"/>' + include('audience')), { audience: 'a' }, false],
+      ['the global default leaves an element without profiling values alone', val('<prop action="exclude"/>'), { id: 'x' }, false],
       ['no rules', val(''), { audience: 'a' }, false],
     ];
     for (const [name, xml, attrs, want] of cases) {

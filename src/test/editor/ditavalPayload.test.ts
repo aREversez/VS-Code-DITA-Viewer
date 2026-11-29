@@ -35,6 +35,21 @@ describe('readDitaval', () => {
     });
   });
 
+  it('hands over a prop with no att as defaultAction, apart from the rules', () => {
+    const p = write('d.ditaval', '<val><prop action="exclude"/><prop att="audience" val="novice" action="include"/></val>');
+    assert.deepStrictEqual(readDitaval(p), {
+      path: p,
+      name: 'd.ditaval',
+      rules: [{ att: 'audience', val: 'novice', action: 'include' }],
+      defaultAction: 'exclude',
+    });
+  });
+
+  it('carries no defaultAction key when the file has no such prop', () => {
+    const p = write('n.ditaval', '<val><prop att="audience" val="a" action="exclude"/></val>');
+    assert.ok(!('defaultAction' in readDitaval(p)));
+  });
+
   it('is JSON-safe: a rule with no val carries no val key at all', () => {
     const p = write('a.ditaval', '<val><prop att="platform" action="exclude"/></val>');
     assert.strictEqual(JSON.stringify(readDitaval(p).rules), '[{"att":"platform","action":"exclude"}]');

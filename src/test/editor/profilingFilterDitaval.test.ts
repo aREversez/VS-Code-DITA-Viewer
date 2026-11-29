@@ -1,5 +1,5 @@
 import * as assert from 'assert';
-import { ditavalProfileAttrs, isExcluded, parseDitaval, profileValuesOfKeys } from '@dita-viewer/core';
+import { PROFILE_ATTRS, ditavalProfileAttrs, isExcluded, parseDitaval, profileValuesOfKeys } from '@dita-viewer/core';
 import { getProfilingFilterScript } from '../../editor/webview/profilingFilterScript';
 
 /**
@@ -13,7 +13,7 @@ import { getProfilingFilterScript } from '../../editor/webview/profilingFilterSc
  */
 
 interface Rule { att: string; val?: string; action: string }
-interface WebviewDitaval { name: string; rules: Rule[]; error?: string }
+interface WebviewDitaval { name: string; rules: Rule[]; defaultAction?: string; error?: string }
 
 class FakeEl {
   children: FakeEl[] = [];
@@ -47,7 +47,12 @@ const keysOf = (attrs: Record<string, string>): string =>
     .flatMap(([att, raw]) => raw.split(/\s+/).filter(Boolean).map((v) => `${encodeURIComponent(att)}:${encodeURIComponent(v)}`))
     .join(',');
 
-const ditaval = (name: string, rules: Rule[], error?: string): WebviewDitaval => ({ name, rules, ...(error ? { error } : {}) });
+const ditaval = (name: string, rules: Rule[], error?: string, defaultAction?: string): WebviewDitaval => ({
+  name,
+  rules,
+  ...(defaultAction ? { defaultAction } : {}),
+  ...(error ? { error } : {}),
+});
 const exclude = (att: string, val?: string): Rule => (val === undefined ? { att, action: 'exclude' } : { att, val, action: 'exclude' });
 
 function setup(profiled: Array<Record<string, string>>, seeded: WebviewDitaval | null = null) {
@@ -156,6 +161,28 @@ describe('Filter panel: DITAVAL layer', () => {
     assert.deepStrictEqual(t.hidden(), [false, true]);
   });
 
+  // DITA 1.3.2 langRef/ditaval/ditaval-val: a prop with no att "sets a default action of exclude for every
+  // prop value"; the host hands it over as `defaultAction`, apart from the rules.
+  it('lets a global default exclude whatever the file does not mention, and an include override it', () => {
+    const rules: Rule[] = [{ att: 'audience', val: 'novice', action: 'include' }];
+    const t = setup([{ audience: 'novice' }, { audience: 'expert' }, { platform: 'linux' }, {}], ditaval('a.ditaval', rules, undefined, 'exclude'));
+    assert.deepStrictEqual(t.hidden(), [false, true, true, false]);
+    assert.strictEqual(t.api.pfBtn().style['background'], 'var(--color-profiling-label-bg)', 'the button lights: the file acts');
+  });
+
+  it('lets an attribute default beat the global default, and never reaches status or rev', () => {
+    const rules: Rule[] = [{ att: 'platform', action: 'include' }];
+    const t = setup([{ platform: 'linux' }, { audience: 'a' }, { status: 'draft' }, { rev: '2' }], ditaval('a.ditaval', rules, undefined, 'exclude'));
+    assert.deepStrictEqual(t.hidden(), [false, true, false, false]);
+  });
+
+  it('a global default of include, flag or passthrough hides nothing', () => {
+    for (const action of ['include', 'flag', 'passthrough']) {
+      const t = setup([{ audience: 'a' }], ditaval('a.ditaval', [], undefined, action));
+      assert.deepStrictEqual(t.hidden(), [false], action);
+    }
+  });
+
   it('never acts on base, importance, rev or status, as DITA-OT does not', () => {
     const rules: Rule[] = [exclude('status', 'draft'), exclude('rev'), exclude('importance', 'high'), exclude('base')];
     const t = setup([{ status: 'draft' }, { rev: '2' }, { importance: 'high' }, { base: 'x' }], ditaval('a.ditaval', rules));
@@ -245,6 +272,12 @@ describe('Filter panel: DITAVAL layer', () => {
       // Step 8b-4: the renderer stamps region="eu" written directly once the
       // DITAVAL names it; the webview reads the stamp by name, like the core.
       ['specialization written as its own attribute', '<val><prop att="region" val="eu" action="exclude"/></val>'],
+      // The global default (a prop with no att).
+      ['global default exclude', '<val><prop action="exclude"/></val>'],
+      ['global default exclude, include some values', '<val><prop action="exclude"/><prop att="audience" val="user" action="include"/><prop att="product" val="pro" action="include"/></val>'],
+      ['global default exclude, an attribute default includes', '<val><prop action="exclude"/><prop att="platform" action="include"/></val>'],
+      ['global default exclude, a specialization included', '<val><prop action="exclude"/><prop att="region" val="us" action="include"/></val>'],
+      ['global default include', '<val><prop action="include"/><prop att="audience" val="admin" action="exclude"/></val>'],
       ['specialization excluded by default, one value kept', '<val><prop att="region" action="exclude"/><prop att="region" val="us" action="include"/></val>'],
     ];
     const pages: Array<Record<string, string>> = [
@@ -270,9 +303,15 @@ describe('Filter panel: DITAVAL layer', () => {
       it(`${name}: every page element is judged as the core judges it`, () => {
         const parsed = parseDitaval(xml);
         assert.strictEqual(parsed.error, undefined);
-        const payload = ditaval('f.ditaval', parsed.rules.map((r) => (r.val === undefined ? { att: r.att, action: r.action } : { att: r.att, val: r.val, action: r.action })));
-        const t = setup(pages, payload);
-        const expected = pages.map((attrs) => isExcluded(profileValuesOfKeys(keysOf(attrs), ditavalProfileAttrs(parsed)), { ditaval: parsed }));
+        const payload = ditaval('f.ditaval', parsed.rules.map((r) => (r.val === undefined ? { att: r.att, action: r.action } : { att: r.att, val: r.val, action: r.action })), undefined, parsed.defaultAction);
+        // The renderer stamps the ten profiling attributes and the names the file adds, nothing else; a
+        // global default makes that matter, because it acts on every value the script is shown.
+        const named = ditavalProfileAttrs(parsed);
+        const stamped = pages.map((attrs) =>
+          Object.fromEntries(Object.entries(attrs).filter(([att]) => (PROFILE_ATTRS as readonly string[]).includes(att) || named.includes(att))),
+        );
+        const t = setup(stamped, payload);
+        const expected = stamped.map((attrs) => isExcluded(profileValuesOfKeys(keysOf(attrs), named), { ditaval: parsed }));
         assert.deepStrictEqual(t.hidden(), expected);
       });
     }

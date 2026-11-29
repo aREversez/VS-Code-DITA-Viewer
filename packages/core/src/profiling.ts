@@ -38,6 +38,11 @@ export interface DitavalRule {
 
 export interface Ditaval {
   rules: DitavalRule[];
+  /**
+   * The action of a `<prop>` with no `att`: the default for every value of every attribute the file
+   * does not otherwise mention (DITA 1.3.2 langRef/ditaval/ditaval-prop; DITA-OT's DEFAULT key).
+   */
+  defaultAction?: DitavalAction;
   /** Set when the file was not well-formed; `rules` then holds what was read before the error. */
   error?: string;
 }
@@ -157,12 +162,18 @@ export function profileValuesOfKeys(keys: string | null | undefined, extra: read
 /** Read a .ditaval. Never throws: a broken file yields the rules before the break, and `error`. */
 export function parseDitaval(xml: string): Ditaval {
   const rules: DitavalRule[] = [];
+  let defaultAction: DitavalAction | undefined;
   let error: string | undefined;
   const parser = sax.parser(true, { trim: true });
   parser.onopentag = (node) => {
     if (node.name !== 'prop') return;
     const a = node.attributes as Record<string, string>;
-    if (!a.att || !a.action || !ACTIONS.has(a.action)) return;
+    if (!a.action || !ACTIONS.has(a.action)) return;
+    if (!a.att) {
+      // No att: the default for every value, val or no val (DITA-OT keys it DEFAULT); the last one wins.
+      defaultAction = a.action as DitavalAction;
+      return;
+    }
     const rule: DitavalRule = { att: a.att, action: a.action as DitavalAction };
     if (a.val !== undefined && a.val !== '') rule.val = a.val;
     rules.push(rule);
@@ -178,13 +189,19 @@ export function parseDitaval(xml: string): Ditaval {
   } catch (e) {
     error ??= e instanceof Error ? e.message : String(e);
   }
-  return error === undefined ? { rules } : { rules, error };
+  const out: Ditaval = { rules };
+  if (defaultAction !== undefined) out.defaultAction = defaultAction;
+  if (error !== undefined) out.error = error;
+  return out;
 }
 
-/** What a .ditaval says to do with one value of one attribute; `include` when it is silent. */
+/**
+ * What a .ditaval says to do with one value of one attribute: the rule for that value, else the default
+ * for the attribute, else the file's global default, else `include`.
+ */
 export function ditavalAction(ditaval: Ditaval | undefined, att: string, value: string): DitavalAction {
   if (!ditaval || NOT_DITAVAL_FILTERABLE.has(att)) return 'include';
-  let fallback: DitavalAction = 'include';
+  let fallback: DitavalAction = ditaval.defaultAction ?? 'include';
   for (const rule of ditaval.rules) {
     if (rule.att !== att) continue;
     if (rule.val === value) return rule.action;
@@ -196,7 +213,7 @@ export function ditavalAction(ditaval: Ditaval | undefined, att: string, value: 
 /** True when the filter would remove nothing, so a host can skip the work. */
 export function isEmptyFilter(filter: ProfileFilter | undefined): boolean {
   if (!filter) return true;
-  const ditavalActs = filter.ditaval?.rules.some((r) => r.action === 'exclude') ?? false;
+  const ditavalActs = (filter.ditaval?.rules.some((r) => r.action === 'exclude') ?? false) || filter.ditaval?.defaultAction === 'exclude';
   return !ditavalActs && (filter.hidden?.size ?? 0) === 0;
 }
 

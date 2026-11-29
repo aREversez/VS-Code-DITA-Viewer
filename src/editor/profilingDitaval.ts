@@ -9,6 +9,7 @@
 
 import * as vscode from 'vscode';
 import { dirname } from 'path';
+import type { DitavalAction } from '@dita-viewer/core';
 import { MSG_CHOOSE_DITAVAL, MSG_CLEAR_DITAVAL } from './mapMessages';
 import { readForDocument, writeForDocument } from './perDocumentState';
 import type { StateStore } from './perDocumentState';
@@ -23,6 +24,7 @@ export const DITAVAL_KEY = 'ditaViewer.ditavalByUri';
 export interface WebviewDitaval {
   name: string;
   rules: DitavalRulePayload[];
+  defaultAction?: DitavalAction;
   error?: string;
 }
 
@@ -39,6 +41,7 @@ function describeProblem(problem: DitavalProblem): string {
 
 function toWebview(payload: DitavalPayload): WebviewDitaval {
   const out: WebviewDitaval = { name: payload.name, rules: payload.rules };
+  if (payload.defaultAction !== undefined) out.defaultAction = payload.defaultAction;
   if (payload.problem) out.error = describeProblem(payload.problem);
   return out;
 }

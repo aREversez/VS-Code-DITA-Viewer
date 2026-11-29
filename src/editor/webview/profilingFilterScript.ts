@@ -61,10 +61,11 @@ export function getProfilingFilterScript(opts: {
 
   // What the file says to do with one value of one attribute; 'include' when it
   // is silent. Same lookup as the core's ditavalAction: an explicit val rule
-  // wins, else the attribute-wide default (a rule with no val), else include.
+  // wins, else the attribute-wide default (a rule with no val), else the file's
+  // global default (a prop with no att, sent as defaultAction), else include.
   function pfDitavalAction(att, val) {
     if (!pfDitaval || !pfDitaval.rules || pfNotDitavalFilterable[att] === true) return 'include';
-    var fallback = 'include';
+    var fallback = pfDitaval.defaultAction || 'include';
     for (var i = 0; i < pfDitaval.rules.length; i++) {
       var rule = pfDitaval.rules[i];
       if (rule.att !== att) continue;
@@ -76,6 +77,7 @@ export function getProfilingFilterScript(opts: {
 
   function pfDitavalActive() {
     if (!pfDitaval || !pfDitaval.rules) return false;
+    if (pfDitaval.defaultAction === 'exclude') return true;
     for (var i = 0; i < pfDitaval.rules.length; i++) {
       if (pfDitaval.rules[i].action === 'exclude') return true;
     }

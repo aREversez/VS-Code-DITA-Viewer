@@ -41,13 +41,28 @@ describe('parseDitaval', () => {
     ]);
   });
 
-  it('ignores revprop, style-conflict and props that name no attribute or a bad action', () => {
+  it('ignores revprop, style-conflict and props that name no action or a bad one', () => {
     const d = parseDitaval(
       '<val><style-conflict foreground-conflict-color="red"/><revprop val="r" action="flag"/>' +
-        '<prop val="x" action="exclude"/><prop att="audience" val="y"/><prop att="audience" val="z" action="shred"/></val>',
+        '<prop att="audience" val="y"/><prop action="shred"/><prop att="audience" val="z" action="shred"/></val>',
     );
     assert.deepEqual(d.rules, []);
+    assert.equal(d.defaultAction, undefined);
     assert.equal(d.error, undefined);
+  });
+
+  // DITA 1.3.2 langRef/ditaval/ditaval-prop: "A prop element with no att attribute specified sets a
+  // default action for every prop element"; DITA-OT keeps it under one DEFAULT key (DitaValReader.readProp,
+  // att == null), whatever val says, and the last one wins.
+  it('reads a prop with no att as the global default, apart from the rules', () => {
+    const d = parseDitaval('<val><prop action="exclude"/><prop att="audience" val="a" action="include"/></val>');
+    assert.deepEqual(d.rules, [{ att: 'audience', val: 'a', action: 'include' }]);
+    assert.equal(d.defaultAction, 'exclude');
+  });
+
+  it('ignores the val of a prop with no att, and lets the last one win', () => {
+    assert.equal(parseDitaval('<val><prop val="x" action="exclude"/></val>').defaultAction, 'exclude');
+    assert.equal(parseDitaval('<val><prop action="exclude"/><prop action="include"/></val>').defaultAction, 'include');
   });
 
   it('keeps the rules before a well-formedness error and reports it, without throwing', () => {
@@ -82,6 +97,78 @@ describe('ditavalAction', () => {
 
   it('never acts on attributes DITA-OT does not filter on', () => {
     assert.equal(ditavalAction(d, 'status', 'draft'), 'include');
+  });
+});
+
+// The worked example of DITA 1.3.2 langRef/ditaval/ditaval-val: a global default of exclude, then include
+// for a few values. "any property value not otherwise defined in this file evaluates to exclude."
+describe('the global default of a .ditaval (a prop with no att)', () => {
+  const spec = ditaval(
+    '<prop action="exclude"/><prop action="include" att="audience" val="everybody"/><prop action="include" att="audience" val="novice"/>' +
+      '<prop action="include" att="product" val="productA"/><prop action="include" att="product" val="productB"/>',
+  );
+
+  it('excludes a value the file does not mention, on any filterable attribute', () => {
+    assert.equal(ditavalAction(spec.ditaval, 'audience', 'expert'), 'exclude');
+    assert.equal(ditavalAction(spec.ditaval, 'platform', 'linux'), 'exclude');
+    assert.equal(ditavalAction(spec.ditaval, 'region', 'emea'), 'exclude');
+  });
+
+  it('keeps a value the file includes, and one an attribute default includes', () => {
+    assert.equal(ditavalAction(spec.ditaval, 'audience', 'novice'), 'include');
+    const withAttDefault = parseDitaval('<val><prop action="exclude"/><prop att="platform" action="include"/></val>');
+    assert.equal(ditavalAction(withAttDefault, 'platform', 'linux'), 'include');
+  });
+
+  it('never reaches the attributes a .ditaval does not act on', () => {
+    for (const att of ['base', 'importance', 'rev', 'status']) assert.equal(ditavalAction(spec.ditaval, att, 'x'), 'include', att);
+  });
+
+  it('removes an element all of whose values are unmentioned, and keeps one with any included value', () => {
+    assert.equal(isExcluded({ audience: ['expert'] }, spec), true);
+    assert.equal(isExcluded({ audience: ['expert', 'novice'] }, spec), false);
+    assert.equal(isExcluded({ audience: ['novice'], platform: ['linux'] }, spec), true, 'platform has no included value');
+    assert.equal(isExcluded({ audience: ['everybody'], product: ['productA'] }, spec), false);
+  });
+
+  it('leaves an element with no profiling values alone', () => {
+    assert.equal(isExcluded({}, spec), false);
+    assert.equal(isExcluded(profileValuesOf({ id: 'x', outputclass: 'y' }), spec), false);
+  });
+
+  it('is a filter that acts, though it has no exclude rule', () => {
+    assert.equal(isEmptyFilter(spec), false);
+    assert.equal(isEmptyFilter({ ditaval: parseDitaval('<val><prop action="exclude"/></val>') }), false);
+  });
+
+  it('a default of include, flag or passthrough removes nothing', () => {
+    for (const action of ['include', 'flag', 'passthrough']) {
+      const f = ditaval(`<prop action="${action}"/>`);
+      assert.equal(isEmptyFilter(f), true, action);
+      assert.equal(isExcluded({ audience: ['a'] }, f), false, action);
+    }
+  });
+
+  it('hand-picked values still combine with it', () => {
+    const both: ProfileFilter = { ditaval: spec.ditaval, hidden: new Set([profileKey('audience', 'novice')]) };
+    assert.equal(isExcluded({ audience: ['novice'] }, both), true);
+  });
+
+  it('prunes a topicref carrying only unmentioned values, with its children', () => {
+    const root = parseDitamap(
+      preprocessEntities(
+        '<map><topicref href="a.dita"/><topicref href="b.dita" audience="expert"><topicref href="b1.dita"/></topicref>' +
+          '<topicref href="c.dita" audience="novice"/></map>',
+      ),
+    ).root;
+    assert.equal(pruneExcluded(root, spec), 1);
+    const hrefs: string[] = [];
+    const walk = (n: typeof root): void => {
+      if (n.attributes?.href) hrefs.push(n.attributes.href);
+      n.children.forEach(walk);
+    };
+    walk(root);
+    assert.deepEqual(hrefs, ['a.dita', 'c.dita']);
   });
 });
 

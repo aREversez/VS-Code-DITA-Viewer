@@ -30,6 +30,8 @@ export interface DitavalPayload {
   name: string;
   /** Empty when the file did not read cleanly: a broken filter is not applied. */
   rules: DitavalRulePayload[];
+  /** The action of a `<prop>` with no `att`: the default for every value the file does not mention. */
+  defaultAction?: DitavalAction;
   problem?: DitavalProblem;
 }
 
@@ -48,11 +50,13 @@ export function readDitaval(absPath: string): DitavalPayload {
   if (parsed.error !== undefined) {
     return { path: absPath, name, rules: [], problem: { kind: 'malformed', detail: parsed.error } };
   }
-  return {
+  const payload: DitavalPayload = {
     path: absPath,
     name,
     rules: parsed.rules.map((r) => (r.val === undefined ? { att: r.att, action: r.action } : { att: r.att, val: r.val, action: r.action })),
   };
+  if (parsed.defaultAction !== undefined) payload.defaultAction = parsed.defaultAction;
+  return payload;
 }
 
 /**

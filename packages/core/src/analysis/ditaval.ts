@@ -51,7 +51,7 @@ export function parseDitavalRules(xml: string): DitavalRule[] {
 
 export function parseDitavalFilter(xml: string): DitavalFilter {
   const ditaval = parseDitaval(xml);
-  if (!ditaval.rules.some((r) => r.action === 'exclude')) return NO_FILTER;
+  if (ditaval.defaultAction !== 'exclude' && !ditaval.rules.some((r) => r.action === 'exclude')) return NO_FILTER;
   const named = ditavalProfileAttrs(ditaval);
   const filter = { ditaval };
   return { excludes: (attrs) => isExcluded(profileValuesOf(attrs, named), filter) };
