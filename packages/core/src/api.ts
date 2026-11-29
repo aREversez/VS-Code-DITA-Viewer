@@ -45,7 +45,7 @@ export {
   pruneExcluded,
 } from './profiling';
 export type { Ditaval, DitavalAction, DitavalRule, ProfileFilter, ProfileGroup, ProfileValues } from './profiling';
-export { collectMapEntries, getMapTitleText } from './render/mapTypeMap';
+export { collectMapEntries, collectDitamapRefs, getMapTitleText } from './render/mapTypeMap';
 // The parser and renderer entry points a host that renders by itself needs, and
 // what they take and return. Everything the VS Code viewer imports from the
 // copied modules is here, so it can depend on this package instead of copying.

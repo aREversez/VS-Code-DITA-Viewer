@@ -8,7 +8,7 @@ import { hostPath } from '../hostPath';
 import * as vscode from 'vscode';
 import { readFileSync } from 'fs';
 import { basename, dirname, resolve } from 'path';
-import { parseDitamap, preprocessEntities, collectMapEntries, getMapTitleText } from '@dita-viewer/core';
+import { collectDitamapRefs, decodeHrefPart, parseDitamap, preprocessEntities, collectMapEntries, getMapTitleText } from '@dita-viewer/core';
 import { formatLocalizedRole } from '../language/bookRoleL10n';
 import { buildKeyMap } from './keyMap';
 import { hrefMatchesTarget } from '@dita-viewer/core';
@@ -50,11 +50,24 @@ export async function findMapsReferencingFile(
     const keyMap = buildKeyMap(mapUri);
     const resolveKey = (k: string) => keyMap.get(k);
     const entries = collectMapEntries(root, resolveKey, formatLocalizedRole);
+    // A submap reference never reaches `entries`: collectMapEntries treats a
+    // ditamap ref as a transparent wrapper on the assumption expandDitamapRefs
+    // already spliced its children in -- which this command deliberately skips
+    // (see the doc comment above). collectDitamapRefs lists those elements of
+    // the unexpanded tree, so the "(or a submap)" half of the promise holds:
+    // <mapref href="sub.ditamap"/> reports the submap as referenced by this map.
+    const ditamapRefs = collectDitamapRefs(root);
     const mapTitle =
       getMapTitleText(root, resolveKey) || basename(mapUri.fsPath);
     for (const entry of entries) {
       if (hrefMatchesTarget(hostPath, mapDir, entry.href, targetAbs)) {
         results.push({ mapUri, mapTitle, entryTitle: entry.displayName });
+      }
+    }
+    for (const ref of ditamapRefs) {
+      const href = ref.attributes?.href;
+      if (href && hrefMatchesTarget(hostPath, mapDir, href, targetAbs)) {
+        results.push({ mapUri, mapTitle, entryTitle: ref.attributes?.navtitle || basename(decodeHrefPart(href.split('#')[0])) });
       }
     }
   }

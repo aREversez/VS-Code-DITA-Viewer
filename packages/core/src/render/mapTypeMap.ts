@@ -571,6 +571,29 @@ export function isDitamapRef(node: DitaNode): boolean {
   return pathPart.endsWith('.ditamap') || node.attributes?.format === 'ditamap';
 }
 
+/**
+ * Every ditamap-ref element in the tree, in document order (see isDitamapRef
+ * for what counts as one). collectMapEntries treats those elements as
+ * transparent wrappers on the assumption expandDitamapRefs has spliced the
+ * referenced map's children in already, so an UNexpanded tree -- a map read
+ * straight off disk -- would carry no record of the submap reference at all.
+ * "Find Maps Referencing This File" reads maps unexpanded on purpose (a
+ * submap should surface as "referenced by the parent map's <mapref>", not be
+ * re-attributed to the parent), so it lists these beside the entries. The
+ * wrapper keeps its own href after expansion, and the spliced children may
+ * pull in further submaps of their own, so this walks on into them.
+ */
+export function collectDitamapRefs(root: DitaNode): DitaNode[] {
+  const out: DitaNode[] = [];
+  const walk = (node: DitaNode): void => {
+    if (node.type !== 'element') return;
+    if (isDitamapRef(node)) out.push(node);
+    for (const child of node.children || []) walk(child);
+  };
+  walk(root);
+  return out;
+}
+
 export interface MapEntry {
   href?: string;
   displayName: string;

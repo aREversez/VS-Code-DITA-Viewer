@@ -168,6 +168,7 @@ export const RUNTIME_DEPENDENT = [
   'clearTopicRenderCache',
   'collectDiagnostics',
   'collectDitamapFilesUpward',
+  'collectDitamapRefs',
   'collectMapEntries',
   'collectMapKeys',
   'collectReferenceableFiles',
