@@ -49,7 +49,12 @@ describe('hrefMatchesTarget', () => {
   });
 
   it('matches case-insensitively on win32 but not on linux', () => {
-    assert.ok(hrefMatchesTarget(win32, '/repo/maps', 'Topics/Intro.dita', target));
+    // The target must come from the same flavour's own resolve: path.win32.resolve
+    // prefixes the current drive to a drive-less path (H:\repo\... on this
+    // machine), so a posix-resolved target would differ by more than case on
+    // any Windows box, and the win32 half never matched.
+    const winTarget = win32.resolve('/repo/maps', 'topics/intro.dita');
+    assert.ok(hrefMatchesTarget(win32, '/repo/maps', 'Topics/Intro.dita', winTarget));
     assert.ok(!hrefMatchesTarget(linux, '/repo/maps', 'Topics/Intro.dita', target));
   });
 
