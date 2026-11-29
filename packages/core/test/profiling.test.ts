@@ -328,7 +328,7 @@ describe('single-topic preview filter', () => {
     '<topic id="t"><title>T</title><body>' +
     '<p audience="admin">m1</p><p audience="admin user">m2</p><p platform="linux">m3</p>' +
     '<p platform="windows">m4</p><p props="region(eu)">m5</p><p product="pro" audience="user">m6</p>' +
-    '<p status="draft">m7</p><p>m8</p><ul><li platform="linux windows">m9</li></ul></body></topic>';
+    '<p status="draft">m7</p><p>m8</p><ul><li platform="linux windows">m9</li></ul><p region="emea">m10</p><p region="apac">m11</p></body></topic>';
   const markers = (text: string): string[] => text.match(/m\d+/g) ?? [];
   const filters: Array<[string, ProfileFilter]> = [
     ['exclude one audience', ditaval('<prop att="audience" val="admin" action="exclude"/>')],
@@ -338,13 +338,15 @@ describe('single-topic preview filter', () => {
     ['a value the file never acts on', ditaval('<prop att="status" val="draft" action="exclude"/>')],
     ['by hand', hidden('platform:windows', 'status:draft')],
     ['flag only', ditaval('<prop att="audience" val="admin" action="flag"/>')],
+    ['a specialization written as its own attribute', ditaval('<prop att="region" val="emea" action="exclude"/>')],
   ];
   for (const [name, filter] of filters) {
     it(`${name}: what the stamps say to hide is what pruneExcluded removes`, () => {
-      const { html } = renderTopicXml({ xml: topic, docDir: __dirname, keyMap: new Map(), asWebviewUri: (p) => p, headingLevel: 1 });
+      const extra = ditavalProfileAttrs(filter.ditaval);
+      const { html } = renderTopicXml({ xml: topic, docDir: __dirname, keyMap: new Map(), asWebviewUri: (p) => p, headingLevel: 1, extraProfilingAttrs: extra });
       // Each profiled element is `<tag data-profile-keys="..." ...>mN<span class="profiling-label">`.
       const stamped = [...html.matchAll(/data-profile-keys="([^"]*)"[^>]*>(m\d+)/g)];
-      const hiddenByStamps = new Set(stamped.filter(([, keys]) => isExcluded(profileValuesOfKeys(keys), filter)).map(([, , m]) => m));
+      const hiddenByStamps = new Set(stamped.filter(([, keys]) => isExcluded(profileValuesOfKeys(keys, extra), filter)).map(([, , m]) => m));
       const all = markers(html.replace(/<[^>]*>/g, ' '));
       const keptByStamps = all.filter((m) => !hiddenByStamps.has(m));
       const doc = parseDita(preprocessEntities(topic));

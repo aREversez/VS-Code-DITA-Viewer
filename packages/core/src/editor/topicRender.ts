@@ -102,6 +102,8 @@ export interface TopicRenderInput {
    *  wording for the broken-reference hints. Part of renderTopicCached's
    *  cache key: the same topic renders different hint text per locale. */
   refErrorTexts?: Partial<RefErrorTexts>;
+  /** See RenderContext.extraProfilingAttrs. Part of renderTopicCached's cache key. */
+  extraProfilingAttrs?: readonly string[];
 }
 
 export interface TopicRenderResult {
@@ -159,6 +161,8 @@ export interface TopicXmlRenderInput {
   refErrorTexts?: Partial<RefErrorTexts>;
   /** See BuildRenderContextInput.keyScope. */
   keyScope?: string[][];
+  /** See TopicRenderInput.extraProfilingAttrs. */
+  extraProfilingAttrs?: readonly string[];
 }
 
 export interface ParsedTopicResult {
@@ -170,7 +174,7 @@ export interface ParsedTopicResult {
 
 
 export function renderTopicXml(input: TopicXmlRenderInput): ParsedTopicResult {
-  const { xml, docDir, keyMap, asWebviewUri, headingLevel, uiLanguage, suppressIndexterm, suppressDraftComment, collectDependencies, bookMembers, clickableExternalXrefs, docFile, markConrefs, refErrors, refErrorTexts, keyScope } = input;
+  const { xml, docDir, keyMap, asWebviewUri, headingLevel, uiLanguage, suppressIndexterm, suppressDraftComment, collectDependencies, bookMembers, clickableExternalXrefs, docFile, markConrefs, refErrors, refErrorTexts, keyScope, extraProfilingAttrs } = input;
   try {
     const preprocessedXml = preprocessEntities(xml);
     const ditaDoc = parseDita(preprocessedXml);
@@ -199,6 +203,7 @@ export function renderTopicXml(input: TopicXmlRenderInput): ParsedTopicResult {
       refErrors,
       refErrorTexts,
       keyScope,
+      extraProfilingAttrs,
     });
 
     const html = renderDocument(ditaDoc.root, ctx);
@@ -219,7 +224,7 @@ export function renderTopicXml(input: TopicXmlRenderInput): ParsedTopicResult {
 }
 
 export function renderTopicToHtml(input: TopicRenderInput): TopicRenderResult {
-  const { filePath, keyMap, asWebviewUri, headingLevel, uiLanguage, suppressIndexterm, suppressDraftComment, collectDependencies, bookMembers, clickableExternalXrefs, markConrefs, refErrors, refErrorTexts, keyScope } = input;
+  const { filePath, keyMap, asWebviewUri, headingLevel, uiLanguage, suppressIndexterm, suppressDraftComment, collectDependencies, bookMembers, clickableExternalXrefs, markConrefs, refErrors, refErrorTexts, keyScope, extraProfilingAttrs } = input;
   try {
     if (!exists(filePath)) {
       return { html: '', error: `File not found: ${filePath}` };
@@ -245,6 +250,7 @@ export function renderTopicToHtml(input: TopicRenderInput): TopicRenderResult {
       refErrors,
       refErrorTexts,
       keyScope,
+      extraProfilingAttrs,
     });
     return { html: result.html, title: result.title, error: result.error };
   } catch (err) {
@@ -469,7 +475,11 @@ export function renderTopicCached(input: TopicRenderInput): TopicRenderResult {
   // JSON of the (small, fixed-shape) overrides object is a cheap fingerprint;
   // undefined and {} normalize to the same string.
   const textsKey = JSON.stringify(input.refErrorTexts ?? {});
-  const key = `${input.filePath}\u0000${input.headingLevel}\u0000${input.keyScope ? JSON.stringify(input.keyScope) : ''}\u0000${textsKey}`;
+  // The attribute names a DITAVAL adds decide which elements are stamped, so a
+  // render made without them must not answer one made with them. Sorted: the
+  // same set in another order is the same render.
+  const extraKey = input.extraProfilingAttrs && input.extraProfilingAttrs.length > 0 ? [...input.extraProfilingAttrs].sort().join(',') : '';
+  const key = `${input.filePath}\u0000${input.headingLevel}\u0000${input.keyScope ? JSON.stringify(input.keyScope) : ''}\u0000${textsKey}\u0000${extraKey}`;
 
   const cached = topicCache().entries.get(key);
   if (

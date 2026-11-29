@@ -134,7 +134,7 @@ export function profileValuesOf(attrs: Readonly<Record<string, string>> | undefi
  * splits every attribute on whitespace, which cuts `props="platform(a b)"` in
  * two; joining an attribute's tokens again restores the original text.
  */
-export function profileValuesOfKeys(keys: string | null | undefined): ProfileValues {
+export function profileValuesOfKeys(keys: string | null | undefined, extra: readonly string[] = []): ProfileValues {
   const raw: Record<string, string[]> = {};
   for (const pair of (keys ?? '').split(',')) {
     const colon = pair.indexOf(':');
@@ -151,7 +151,7 @@ export function profileValuesOfKeys(keys: string | null | undefined): ProfileVal
   }
   const attrs: Record<string, string> = {};
   for (const [att, values] of Object.entries(raw)) attrs[att] = values.join(' ');
-  return profileValuesOf(attrs);
+  return profileValuesOf(attrs, extra);
 }
 
 /** Read a .ditaval. Never throws: a broken file yields the rules before the break, and `error`. */

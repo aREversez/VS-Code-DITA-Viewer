@@ -95,6 +95,14 @@ export interface RenderContext {
    */
   suppressDraftComment?: boolean;
   /**
+   * Attribute names, beyond the ten profiling attributes, that an element may
+   * write directly because a DITAVAL names them (ditavalProfileAttrs): a props
+   * specialization is an attribute of its own name. Elements carrying one are
+   * stamped with data-profile-keys and a chip like any profiled element, so the
+   * webview's filter can see them. Part of renderTopicCached's cache key.
+   */
+  extraProfilingAttrs?: readonly string[];
+  /**
    * When true, <indexterm> content is never rendered -- neither as an
    * inline chip in the body nor pulled out of <prolog><metadata><keywords>.
    * Index terms are authoring metadata (an index-generation hint for a
@@ -274,9 +282,10 @@ export function profilingChipsHtml(effective: Record<string, string>): string {
     .join('');
 }
 
-function getProfilingChipsFromEffective(effective: Record<string, string>): { attr: string; value: string }[] {
+function getProfilingChipsFromEffective(effective: Record<string, string>, extra: readonly string[] = []): { attr: string; value: string }[] {
   const chips: { attr: string; value: string }[] = [];
-  for (const name of PROFILING_ATTRS) {
+  const names = extra.length === 0 ? PROFILING_ATTRS : [...PROFILING_ATTRS, ...extra.filter((n) => !PROFILING_ATTRS.includes(n))];
+  for (const name of names) {
     const raw = effective[name];
     if (!raw) continue;
     for (const token of raw.trim().split(/\s+/)) {
@@ -301,8 +310,8 @@ const INLINE_PROFILING_BASETYPES = new Set([
   'topic/menucascade', 'topic/shortcut',
 ]);
 
-function getProfilingChips(node: DitaNode): { attr: string; value: string }[] {
-  return getProfilingChipsFromEffective(node.attributes || {});
+function getProfilingChips(node: DitaNode, extra: readonly string[] = []): { attr: string; value: string }[] {
+  return getProfilingChipsFromEffective(node.attributes || {}, extra);
 }
 
 // li (and other block content whose own layout/marker position depends on
@@ -380,8 +389,8 @@ function injectBlockProfiling(html: string, tagName: string, keysAttr: string, l
   return `${out.slice(0, closeIdx)}<span class="profiling-label">${labelHtml}</span>${out.slice(closeIdx)}`;
 }
 
-function wrapProfilingHighlight(html: string, node: DitaNode, tagName?: string): string {
-  const chips = getProfilingChips(node);
+function wrapProfilingHighlight(html: string, node: DitaNode, tagName?: string, extra: readonly string[] = []): string {
+  const chips = getProfilingChips(node, extra);
   if (chips.length === 0) return html;
   const inline = node.baseType ? INLINE_PROFILING_BASETYPES.has(node.baseType) : false;
   const labelHtml = chips
@@ -780,12 +789,12 @@ function renderEffectiveNode(
       // Before the profiling wrapper: an inline element's wrapper span would
       // otherwise become the "first tag" the mark lands on.
       if (mark) html = markConrefContent(html, mark, baseType, !!context.insideConref);
-      html = wrapProfilingHighlight(html, effectiveNode, tagName);
+      html = wrapProfilingHighlight(html, effectiveNode, tagName, context.extraProfilingAttrs);
     }
     return html;
   }
 
-  return wrapProfilingHighlight(renderChildren(effectiveNode, childCtx), effectiveNode);
+  return wrapProfilingHighlight(renderChildren(effectiveNode, childCtx), effectiveNode, undefined, context.extraProfilingAttrs);
 }
 
 // conrefend replaces a *single* referencing element with a *run* of

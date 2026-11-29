@@ -21,7 +21,7 @@ import { renderTopicXml } from './editor/topicRender';
 import { collectMapEntries, getMapTitleText } from './render/mapTypeMap';
 import type { MapEntry, RoleLabelFormatter } from './render/mapTypeMap';
 import type { RefErrorTexts } from './render/refErrorTexts';
-import { pruneExcluded } from './profiling';
+import { ditavalProfileAttrs, pruneExcluded } from './profiling';
 import type { ProfileFilter } from './profiling';
 
 export interface BookXmlRenderInput {
@@ -206,6 +206,9 @@ export function renderBookXml(input: BookXmlRenderInput): BookXmlRenderResult {
       markConrefs: true,
       refErrors: true,
       refErrorTexts: input.refErrorTexts,
+      // Profiled content inside a topic is stamped for the host to hide, and a
+      // specialization the filter names is part of it.
+      extraProfilingAttrs: ditavalProfileAttrs(input.filter?.ditaval),
     });
     if (result.error !== undefined) {
       sections.push(`<p class="dita-book-error">${escapeHtml(result.error)}</p>`);

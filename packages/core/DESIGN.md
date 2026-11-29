@@ -388,6 +388,14 @@ Step 8b-1 as built (the render reader learns a directly-written specialization; 
 - Kill tests (`profiling.test.ts`, "a props specialization written as its own attribute") did not compile before; they pin the names list, `profileValuesOf` with and without `extra`, the union with a same-named props group, and `pruneExcluded` on a topic and on a map. `ditavalProfileAttrs` is pure, in the tripwire and `PORTABLE_PURE`.
 - Not done here, on purpose: the preview's stamp (`data-profile-keys`) still carries the ten names only, so the webview route cannot see a directly-written specialization yet; COVERAGE keeps its `partial` row until 8b-3.
 
+Step 8b-2 as built (the renderer stamps the names a DITAVAL adds):
+
+- `RenderContext.extraProfilingAttrs` (set from `TopicRenderInput` / `TopicXmlRenderInput` through `buildRenderContext`) lists attribute names, beyond the ten, that an element may write directly. An element carrying one gets `data-profile-keys` and a chip like any profiled element (chips: the ten first, then the extras in the order given). Without the names nothing changes; a name that is one of the ten is not stamped twice. `profileValuesOfKeys(keys, extra?)` reads the stamp back with the same names.
+- `renderTopicCached` puts the names in its key (sorted, so the same set in another order is one entry): a render made without them never answers one made with them, in either direction. Checked in `test/render/profilingExtra.test.ts`.
+- `renderBookXml` and `renderSiteXml` pass `ditavalProfileAttrs(input.filter?.ditaval)` themselves, so every core consumer that filters gets the stamps with no new parameter. The extension (and any host that renders topics itself) has to pass the names; that is 8b-4 (map rows: 8b-3).
+- `profiling.test.ts` "single-topic preview filter" gains a case, "a specialization written as its own attribute" (eight filters now); with the names withheld from the render it fails.
+- The webview needed no change for the stamp: `profilingFilterScript.ts` reads names generically from `data-profile-keys` (checked again in 8b-4 against a rendered page).
+
 **Windows.** `brokenRefs.ts` and `refEdits` choose `path/win32` or `path/posix` by a platform argument today. In core they take `path: PathOps` from the host. The portable path stays POSIX-only (3.8); the Windows tests build a `PathOps` over `path.win32` in the test helper.
 
 **New names, all additive** (existing names keep their signatures in the extension's view; the moved functions keep their names): `crawlMaps`, `runChecks`, `optionsFromSettings`, `findUnreferencedResources`, `findBrokenRefs`, `proposeFixes`, `computeRefEdits`, `MESSAGE_TEMPLATES` and `formatMessage`, plus:

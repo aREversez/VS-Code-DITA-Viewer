@@ -95,6 +95,8 @@ export interface BuildRenderContextInput {
   /** Only the export path sets this: the spec's default is to strip
    *  <draft-comment> from published output (RenderContext.suppressDraftComment). */
   suppressDraftComment?: boolean;
+  /** See RenderContext.extraProfilingAttrs. */
+  extraProfilingAttrs?: readonly string[];
   /** Book / docsite only: the set of files that make up the current book. */
   bookMembers?: ReadonlySet<string>;
   /**
@@ -168,6 +170,7 @@ export function buildRenderContext(input: BuildRenderContextInput): BuiltRenderC
     draftCommentMeta: detectDraftCommentMetaLabels(ownRoot, uiLanguage),
     suppressIndexterm: input.suppressIndexterm,
     suppressDraftComment: input.suppressDraftComment,
+    extraProfilingAttrs: input.extraProfilingAttrs,
     getImageDimensions: (relPath: string) => {
       try {
         const absPath = resolve(docDir, decodeHrefPart(relPath));

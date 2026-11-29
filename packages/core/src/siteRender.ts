@@ -23,7 +23,7 @@ import { readSourceText } from './editor/sourceText';
 import { renderTopicXml } from './editor/topicRender';
 import { collectMapEntries, getMapTitleText } from './render/mapTypeMap';
 import { topicPathOf } from './bookRender';
-import { pruneExcluded } from './profiling';
+import { ditavalProfileAttrs, pruneExcluded } from './profiling';
 import type { BookXmlRenderInput } from './bookRender';
 
 export interface SiteXmlRenderInput extends Omit<BookXmlRenderInput, 'labels' | 'headingLevel'> {
@@ -312,6 +312,7 @@ export function renderSiteXml(input: SiteXmlRenderInput): SiteXmlRenderResult {
     markConrefs: true,
     refErrors: true,
     refErrorTexts: input.refErrorTexts,
+    extraProfilingAttrs: ditavalProfileAttrs(input.filter?.ditaval),
   });
 
   if (result.error !== undefined) {
