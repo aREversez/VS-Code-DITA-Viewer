@@ -258,7 +258,7 @@ Phase 1 is done when all of these hold:
 
 ## 4. Phase 2 design — Capabilities
 
-Status: draft 1 · 2026-11-27 · measured at `d0d7e25` (core 0.4.0). Steps 1, 2 (2a to 2c), 3 (3a, 3b), 4, 5 and 6 (6a, 6b) implemented (2c measured at the commit that adds it); the decisions in 4.9 were taken as recommended.
+Status: draft 1 · 2026-11-27 · measured at `d0d7e25` (core 0.4.0). Steps 1, 2 (2a to 2c), 3 (3a, 3b), 4, 5, 6 (6a, 6b) and 7 implemented (2c measured at the commit that adds it); the decisions in 4.9 were taken as recommended.
 
 ### 4.1 Goals and non-goals
 
@@ -298,7 +298,7 @@ Modules that move (sizes at `d0d7e25`):
 | `mapXmlScan.ts`, `ditaClass.ts`, `ditaval.ts` | 170 + 183 + 85 | duplicates of core profiling (above) | `analysis/mapXmlScan.ts`, `analysis/ditaClass.ts`, `analysis/ditaval.ts` (deduplicated, step 3b) |
 | `unreferencedResources.ts`, `mapReferenceTools.ts` | 280 + 84 | `path`; its own `ListHost` | `analysis/unreferencedResources.ts` (the search, step 6b, done), `analysis/mapReferenceTools.ts` (6a); the folder picker half stays in the extension as `unreferencedPicker.ts` |
 | `brokenRefs.ts`, `refRenameEdits.ts` | 474 + 239 | `path/win32` and `path/posix` chosen by a platform argument | `analysis/brokenRefs.ts`, `analysis/refRenameEdits.ts` (step 6a, done) |
-| `findDitaReferences.ts` | 105 | `vscode`, `fs` | the data part becomes `referencingMaps` on the graph (4.5) |
+| `findDitaReferences.ts` | 105 | `vscode`, `fs` | **stays in the extension** (step 7: it answers a different question from the graph; see "Step 7 as built") |
 
 Stays in the extension: `mapCheckShared.ts`, `completenessCheckUi.ts`, `unreferencedResourcesUi.ts`, `fixBrokenRefsCommand.ts`, `brokenRefCodeAction.ts`, `refRenameParticipant.ts`, `keyContext*.ts`, the tree provider. They keep picking, showing and applying; the localization templates stay a core data table and the `vscode.l10n.t` calls stay in the UI file (the existing test that every template has a translation entry point stays in the extension).
 
@@ -359,6 +359,18 @@ Step 6b as built:
 
 - `unreferencedResources.ts` is split in two. The search (filters, `splitPatterns` and `globToRegExp`, `listFilteredFiles`, `referencedPaths`, `findUnreferencedResources`) moved to `analysis/unreferencedResources.ts`. The "choosing where to look" half (which extensions to offer, which folders to pre-check, per-folder counts: `extensionOf`, `summarizeExtensions`, `folderStats`, `suggestFolders`, `mergeRoots` ...) stayed in the extension as `unreferencedPicker.ts`: it plans a UI choice with this machine's paths and has no DITA semantics, so the draft's "the whole file moves" was wrong about it. Its tests followed it.
 - `ListHost` and `DirEntry` are folded into `AnalysisHost.listDir?(dir): Promise<WalkEntry[] | undefined>`, which reuses the walk entry type of the completion code (`isDirectory`, not `isDir`). `undefined` means the folder cannot be listed; a host with no `listDir` lists nothing, and the search skips the folder instead of aborting, as before. `listFilteredFiles(folder, host, filters)` and `findUnreferencedResources(query, host)` read cancellation from the host; the separate `cancelled` argument and the `list` argument are gone. `analysisHostFromFileSystem` fills `listDir`; the extension's `makeHost` lists with `fsp.readdir(..., { withFileTypes: true })`, and `listHost` in `mapCheckShared.ts` is deleted.
+
+Step 7 as built (the reference graph; nothing else moved):
+
+- `analysis/referenceGraph.ts` adds `buildReferenceGraph(crawl, caseSensitive)`: a derived view over a `CrawlResult` that reads and walks nothing. An edge is a `Reference` the crawl already recorded (`via` is `keyref` when the crawl made it by resolving a `@keyref`, `conref` for a `@conref`, else `href`) or the file behind a `@conkeyref` (`via: 'conkeyref'`, from `conkeyrefTargets`). `files` holds every file the crawl opened and every local file an edge points at, `keys` is `crawl.keyDefs`, `referencedBy(file)` lists the edges into a file in crawl order, and `reachableFrom(roots)` follows edges from the roots (cycle-safe).
+- Deviations from the draft in 4.4: the function takes `caseSensitive` (the host's `path.caseSensitive`), because the crawl keeps no path flavour of its own and "is this the same file" is the question the graph answers; `GraphEdge.resolved` is not there (it would only repeat `to !== undefined`, and no existence check is available without reading); an edge adds nothing the crawl does not hold, so there is no `referencingMaps` helper (see next point).
+- **`findMapsReferencingFile` was not switched to the graph.** The step said to switch only if the answers are provably identical; they are not, so the command is left as it is. Measured over every map of `test-dita-file/` (971 map-and-target pairs, the command's own logic against `referencedBy(target)` restricted to edges written in that map): 763 agree, 208 do not. The reasons are structural, not noise:
+  1. The command reads each map unexpanded and gets its entries from `collectMapEntries`, which treats a `mapref` (and a `topicref` with `format="ditamap"`) as a transparent wrapper that `expandDitamapRefs` is expected to have filled. Nothing filled it here, so the entry vanishes: a submap is never reported as referenced by its parent's `mapref`, which the function's own comment, and the command's "(or a submap)" reading, promise (a minimal `<map><mapref href="sub.ditamap"/><topicref href="a.dita"/></map>` yields the entry for `a.dita` only). This accounts for 151 of the 208. It is a defect of the command, not of the graph, and is not fixed in this step.
+  2. Keys come from `buildKeyMap(mapUri)`: the workspace's key context or the ancestor maps, settings and folders the crawl does not see. The crawl resolves a key only inside the maps it is asked to crawl.
+  3. The command lists `keydef` entries as references; the graph carries them as edges of kind `keydef`, which a caller may or may not count.
+  4. The command's answer also carries what the render side needs for the picker (`entryTitle`, the map's title), which no crawl records.
+  The graph answers the wider question "who points at this file, from anywhere the crawl reached, however it was written"; the command answers "which workspace maps list this file". Both stay.
+- Tests: `test/analysis/referenceGraph.test.ts` (edges by way of writing, files and roots, `referencedBy`, case folding, `reachableFrom` through topics and over a cycle, determinism, the fallback `href` dropped when a key resolves), a tripwire call, and `test/platform/graphConformance.test.ts`, which also closes 4.8 item 2 for the unreferenced-resource search: every map of `test-dita-file/` gives equal graphs and equal `findUnreferencedResources` results (files, scanned count and the crawl) on the Node disk and in memory. A mutation check (the memory host without `listDir`) makes the unreferenced test fail.
 
 **Windows.** `brokenRefs.ts` and `refEdits` choose `path/win32` or `path/posix` by a platform argument today. In core they take `path: PathOps` from the host. The portable path stays POSIX-only (3.8); the Windows tests build a `PathOps` over `path.win32` in the test helper.
 

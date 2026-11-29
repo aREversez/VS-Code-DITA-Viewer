@@ -36,6 +36,7 @@ export const PORTABLE_PURE = [
   'ZH_NOTE_LABELS',
   'analysisHostFromFileSystem',
   'buildFileIndex',
+  'buildReferenceGraph',
   'buildTitleMap',
   'chainHas',
   'classChain',

@@ -15,6 +15,7 @@ export { MESSAGE_TEMPLATES, fill, formatMessage, msg } from './analysis/mapCheck
 export { PROFILING_ATTRS, TOPICREF_TAGS, URL_RE, classOf, hasNavTitle, isDitaHref, isMapTag, keyrefSyntax, profileValueOf, pruneExcludedXNodes, scanXml, walk } from './analysis/mapXmlScan';
 export { crawlMaps } from './analysis/mapCrawl';
 export { analysisHostFromFileSystem } from './analysis/host';
+export { buildReferenceGraph } from './analysis/referenceGraph';
 export { comparablePath } from './analysis/pathKey';
 export { runChecks, dedupeIssues } from './analysis/checks/mapChecks';
 export { issueToDiagnostic } from './analysis/checks/issueToDiagnostic';

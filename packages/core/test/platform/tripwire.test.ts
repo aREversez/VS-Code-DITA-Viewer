@@ -110,6 +110,13 @@ describe('tripwire: every pure export works with no platform', () => {
       assert.strictEqual(await host.readFile('/a.txt'), 'x');
       assert.strictEqual(await host.isDirectory?.('/a.txt'), false);
     },
+    buildReferenceGraph: async () => {
+      const files = { '/p/root.ditamap': '<map><topicref href="a.dita"/></map>', '/p/a.dita': '<topic id="t"><title>T</title><body><image href="x.png"/></body></topic>' };
+      const host = portable.analysisHostFromFileSystem({ fs: createMemoryFileSystem(files), path: posixPath });
+      const graph = portable.buildReferenceGraph(await portable.crawlMaps(['/p/root.ditamap'], host), true);
+      assert.deepStrictEqual(graph.referencedBy('/p/x.png').map((e) => e.from), ['/p/a.dita']);
+      assert.deepStrictEqual([...graph.reachableFrom(['/p/root.ditamap'])].sort(), ['/p/a.dita', '/p/root.ditamap', '/p/x.png']);
+    },
     comparablePath: () => portable.comparablePath('A\\B', false),
     crawlMaps: async () => {
       const files = { '/p/root.ditamap': '<map><topicref href="a.dita"/></map>', '/p/a.dita': '<topic id="t"><title>T</title><body><image href="x.png"/></body></topic>' };

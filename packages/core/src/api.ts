@@ -148,6 +148,8 @@ export { crawlMaps } from './analysis/mapCrawl';
 export { analysisHostFromFileSystem } from './analysis/host';
 export { comparablePath } from './analysis/pathKey';
 export type { AnalysisHost } from './analysis/host';
+export { buildReferenceGraph } from './analysis/referenceGraph';
+export type { GraphEdge, GraphFile, GraphVia, ReferenceGraph } from './analysis/referenceGraph';
 export type {
   ClassIssue, ConkeyrefTarget, ConrefShape, ConrefTargetValue, ConrefUse, CrawlOptions, CrawlResult, DomainsIssue,
   EmptyProfilingValue, ExcludedElement, FileIssue, FileRoot, IdUse, IgnoredMaprefContent, KeyDef, KeyElementPath,
