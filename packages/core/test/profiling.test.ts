@@ -326,7 +326,7 @@ describe('single-topic preview filter', () => {
   const topic =
     '<topic id="t"><title>T</title><body>' +
     '<p audience="admin">m1</p><p audience="admin user">m2</p><p platform="linux">m3</p>' +
-    '<p platform="windows">m4</p><p props="region(eu us)">m5</p><p product="pro" audience="user">m6</p>' +
+    '<p platform="windows">m4</p><p props="region(eu)">m5</p><p product="pro" audience="user">m6</p>' +
     '<p status="draft">m7</p><p>m8</p><ul><li platform="linux windows">m9</li></ul></body></topic>';
   const markers = (text: string): string[] => text.match(/m\d+/g) ?? [];
   const filters: Array<[string, ProfileFilter]> = [
