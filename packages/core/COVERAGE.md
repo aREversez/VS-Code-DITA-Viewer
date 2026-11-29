@@ -29,7 +29,7 @@ that switches it on (none is left).
 | Key scopes: a topic published in several scopes | partial | The preview takes the first scope that publishes the topic; book and site take the scope of the position. | `editor/keyScopeRender.test.ts` ("published in two scopes takes the first", "explicit scope wins") |
 | `mapref` (nested, with rebasing of hrefs) | supported | | `mapRender.test.ts`, `coverage/referenceResolution` |
 | `mapref` cycle | supported | Expansion stops at the repeat. | `coverage/referenceResolution` |
-| Keys inside content pulled in by `conref` | unverified | The CHANGELOG and README disagree. Probed in the fix-and-optimize plan (F3). | none yet |
+| Keys inside content pulled in by `conref` / `conkeyref` | supported | A `keyref` on the pulled-in element itself, on anything below it, through a `conkeyref`, and at the end of a chain: `keyword`, `ph`, `xref` (link and link text, or the unresolved marker) and `image`, resolved in the key space of the document that pulls the content in, and spaced around CJK text like content written there. Rendered the same as the same markup written directly. The CHANGELOG 1.0.9 line that says otherwise was true before `b6c3d26` (1.0.11) and is history; the README's "no CJK spacing" limitation belongs to the DITA-OT plugin, not to the preview. | `coverage/keysInPulledContent` (18 cases, all fail when pulled-in content loses its `@keyref`); `render/renderer.test.ts`: "keyref on a conref target" |
 
 ## Filtering and flagging
 

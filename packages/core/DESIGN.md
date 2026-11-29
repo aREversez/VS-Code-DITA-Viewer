@@ -258,7 +258,7 @@ Phase 1 is done when all of these hold:
 
 ## 4. Phase 2 design — Capabilities
 
-Status: draft 1 · 2026-11-27 · measured at `d0d7e25` (core 0.4.0). Steps 1, 2 (2a to 2c), 3 (3a, 3b), 4, 5, 6 (6a, 6b) and 7 implemented (2c measured at the commit that adds it); the decisions in 4.9 were taken as recommended.
+Status: draft 1 · 2026-11-27 · measured at `d0d7e25` (core 0.4.0). Steps 1, 2 (2a to 2c), 3 (3a, 3b), 4, 5, 6 (6a, 6b), 7 and 8a, 8b implemented (8c audited, not decided; F3 probed) (2c measured at the commit that adds it); the decisions in 4.9 were taken as recommended.
 
 ### 4.1 Goals and non-goals
 
@@ -407,6 +407,12 @@ Step 8b-4 as built (the extension passes the names; 8b is done):
 - Choosing or clearing a DITAVAL still posts `setDitaval`; when the names it adds differ from the previous file's (`profilingAttrsChanged`), the provider also asks for a content update (`requestUpdate('content')`, no reload), because the page on screen was stamped for the old names. A file that names only the ten triggers nothing extra. This glue needs vscode and has no automated test; the pure parts do (`ditavalPayload.test.ts`, `mapBook.test.ts` "renderBookParts and the attribute names of a DITAVAL", and the webview-vs-core table of `profilingFilterDitaval.test.ts`, which now has directly-written specializations in both its files and its pages).
 - A DITAVAL edited on disk is read at the next render, as before; the reload button picks the new names up.
 - COVERAGE: the "props specialization written as its own attribute" row is `supported`.
+
+F3 as built (keys inside pulled-in content: probed, the preview was right and a document was stale):
+
+- The CHANGELOG (1.0.9) said resolving a key inside content that a `conref` or `conkeyref` pulls in "is still not covered"; the README said it is resolved in the key space of the pulling document. `test/coverage/keysInPulledContent.test.ts` renders a topic that pulls in an element carrying each key form (`keyword`, `ph`, `xref`, `image`, on the element and below it; an undefined key on an `xref`; a CJK boundary; a two-hop chain) by `conref` and by `conkeyref`, and requires the result to equal the same markup written directly. All 18 cases pass on the code as it was, so this is a pin, not a kill test. With a mutation that strips `@keyref` from content arriving through either reference (a throwaway edit of `resolveConrefForNode`, reverted), all 18 fail. One case, "keys are those of the document that pulls the content in" (a second map lists the source topic and defines the same key differently), fails under that mutation only because it also needs the key to resolve; the regression it names (pulled content following the source's map) has no mutation here, since the renderer holds one key map per render, so for that one claim it is a pin.
+- Why the two documents disagreed: the 1.0.9 sentence was written on 2026-10-01 and `b6c3d26` (2026-10-31, in 1.0.11) fixed a keyref written on the pulled-in element itself; a keyref in a child of the target already worked then. The 1.0.11 entry records the fix. The 1.0.9 entry is history and is left as it is; the stale document was COVERAGE.md, whose row moves from `unverified` to `supported`. The README is right, and its separate limitation (no CJK spacing in DITA-OT output for a keyref inside conref-pulled content) belongs to the bundled DITA-OT plugin.
+- A measurement, not a claim: before the mutation was applied the probe was run with two `keyword` cases that compared an undefined key written directly with the same key pulled in. Both render an empty `<span class="keyword">` either way, so they could not fail under the mutation (they were the 2 of 16 cases that still passed with it applied) and were removed.
 
 **Windows.** `brokenRefs.ts` and `refEdits` choose `path/win32` or `path/posix` by a platform argument today. In core they take `path: PathOps` from the host. The portable path stays POSIX-only (3.8); the Windows tests build a `PathOps` over `path.win32` in the test helper.
 
