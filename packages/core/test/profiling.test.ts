@@ -4,8 +4,8 @@ import { tmpdir } from 'os';
 import { join } from 'path';
 import { renderBookXml } from '../src/bookRender';
 import { renderSiteXml } from '../src/siteRender';
-import { renderTopicXml } from '../src/editor/topicRender';
-import { parseDitamap, preprocessEntities } from '../src/parser/ditaParser';
+import { collectText, renderTopicXml } from '../src/editor/topicRender';
+import { parseDita, parseDitamap, preprocessEntities } from '../src/parser/ditaParser';
 import {
   PROFILE_ATTRS,
   ditavalAction,
@@ -313,5 +313,46 @@ describe('map views with a filter', () => {
     const two = join(dir, 'topics', 'two.dita');
     const r = renderSiteXml({ xml, docDir: dir, filter, current: two });
     assert.equal(r.current, join(dir, 'topics', 'one.dita'));
+  });
+});
+
+// Step 8a. The single-topic preview does not filter in the renderer: it stamps
+// data-profile-keys and the webview (profilingFilterScript.ts) hides what
+// isExcluded says to hide, as the Obsidian preview does. Book and site view
+// filter in the host with pruneExcluded. This pins that the two routes keep the
+// same elements for the same topic and the same filter, so the topic preview
+// needs no filter of its own in the render (and none in its cache key).
+describe('single-topic preview filter', () => {
+  const topic =
+    '<topic id="t"><title>T</title><body>' +
+    '<p audience="admin">m1</p><p audience="admin user">m2</p><p platform="linux">m3</p>' +
+    '<p platform="windows">m4</p><p props="region(eu us)">m5</p><p product="pro" audience="user">m6</p>' +
+    '<p status="draft">m7</p><p>m8</p><ul><li platform="linux windows">m9</li></ul></body></topic>';
+  const markers = (text: string): string[] => text.match(/m\d+/g) ?? [];
+  const filters: Array<[string, ProfileFilter]> = [
+    ['exclude one audience', ditaval('<prop att="audience" val="admin" action="exclude"/>')],
+    ['exclude a platform by default, keep linux', ditaval('<prop att="platform" action="exclude"/><prop att="platform" val="linux" action="include"/>')],
+    ['exclude a generalised attribute', ditaval('<prop att="region" val="eu" action="exclude"/>')],
+    ['two attributes', ditaval('<prop att="audience" val="user" action="exclude"/><prop att="product" val="pro" action="exclude"/>')],
+    ['a value the file never acts on', ditaval('<prop att="status" val="draft" action="exclude"/>')],
+    ['by hand', hidden('platform:windows', 'status:draft')],
+    ['flag only', ditaval('<prop att="audience" val="admin" action="flag"/>')],
+  ];
+  for (const [name, filter] of filters) {
+    it(`${name}: what the stamps say to hide is what pruneExcluded removes`, () => {
+      const { html } = renderTopicXml({ xml: topic, docDir: __dirname, keyMap: new Map(), asWebviewUri: (p) => p, headingLevel: 1 });
+      // Each profiled element is `<tag data-profile-keys="..." ...>mN<span class="profiling-label">`.
+      const stamped = [...html.matchAll(/data-profile-keys="([^"]*)"[^>]*>(m\d+)/g)];
+      const hiddenByStamps = new Set(stamped.filter(([, keys]) => isExcluded(profileValuesOfKeys(keys), filter)).map(([, , m]) => m));
+      const all = markers(html.replace(/<[^>]*>/g, ' '));
+      const keptByStamps = all.filter((m) => !hiddenByStamps.has(m));
+      const doc = parseDita(preprocessEntities(topic));
+      pruneExcluded(doc.root, filter);
+      assert.deepEqual(keptByStamps, markers(collectText(doc.root)));
+    });
+  }
+  it('the table removes something, or the comparison would be empty', () => {
+    const doc = parseDita(preprocessEntities(topic));
+    assert.ok(pruneExcluded(doc.root, filters[0][1]) > 0);
   });
 });

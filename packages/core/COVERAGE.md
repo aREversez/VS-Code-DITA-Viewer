@@ -41,7 +41,7 @@ that switches it on (none is left).
 | DITAVAL filtering on `rev` | **unsupported** | The spec filters revisions through `<revprop action="exclude">` (row below), not through `<prop>`; a `<prop att="rev">` is invalid and both readers ignore it. | `analysis/ditavalAgreement.test.ts`: "a filter on rev", `profiling.test.ts` |
 | DITAVAL `flag` and `passthrough` | **unsupported** | Parsed, never rendered; they never remove content. Audited in Phase 2, step 8. | `profiling.ts` header comment |
 | DITAVAL `<revprop>` and `<style-conflict>` | **unsupported** | Read and ignored. Step 8. | `profiling.test.ts`: "ignores revprop, style-conflict ..." |
-| Single-topic preview with a profile / DITAVAL filter | unverified | Book and site rendering take a filter; whether the topic render does is settled in step 8. | none yet |
+| Single-topic preview with a profile / DITAVAL filter | supported | Not a render parameter: the renderer stamps `data-profile-keys` and the webview hides what `isExcluded` says (book and site prune in the host with `pruneExcluded`). Both routes keep the same elements. "Export as HTML" (topic and map) takes no filter, so it ignores the panel's DITAVAL and hand-picked values; recorded, not changed. | `profiling.test.ts`: "single-topic preview filter", `src/test/editor/profilingFilterDitaval.test.ts` |
 
 ## Not in scope
 
