@@ -2,7 +2,7 @@ import * as assert from 'assert';
 import { mkdtempSync, rmSync, writeFileSync } from 'fs';
 import { tmpdir } from 'os';
 import { join } from 'path';
-import { readDitaval } from '../../editor/ditavalPayload';
+import { extraProfilingAttrsOf, readDitaval } from '../../editor/ditavalPayload';
 
 describe('readDitaval', () => {
   let dir: string;
@@ -72,5 +72,26 @@ describe('readDitaval', () => {
   it('skips a <prop> that has no att or an unknown action', () => {
     const p = write('odd.ditaval', '<val><prop val="a" action="exclude"/><prop att="audience" val="a" action="remove"/><prop att="audience" val="b" action="exclude"/></val>');
     assert.deepStrictEqual(readDitaval(p).rules, [{ att: 'audience', val: 'b', action: 'exclude' }]);
+  });
+});
+
+// Step 8b-4. The renderer stamps an attribute a <prop> names beyond the ten, so
+// the webview's filter can see a directly-written props specialization; the host
+// works the names out of the rules it already hands the webview.
+describe('extraProfilingAttrsOf', () => {
+  it('lists the attribute names the rules add to the ten, once each, in file order', () => {
+    const rules = [
+      { att: 'audience', val: 'a', action: 'exclude' as const },
+      { att: 'region', val: 'emea', action: 'exclude' as const },
+      { att: 'region', action: 'include' as const },
+      { att: 'lang', val: 'fr', action: 'flag' as const },
+    ];
+    assert.deepStrictEqual(extraProfilingAttrsOf(rules), ['region', 'lang']);
+  });
+
+  it('is empty without a filter, for a filter naming only the ten, and for a broken file', () => {
+    assert.deepStrictEqual(extraProfilingAttrsOf(null), []);
+    assert.deepStrictEqual(extraProfilingAttrsOf([{ att: 'platform', action: 'exclude' }]), []);
+    assert.deepStrictEqual(extraProfilingAttrsOf([]), []);
   });
 });

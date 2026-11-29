@@ -12,7 +12,7 @@ import { dirname } from 'path';
 import { MSG_CHOOSE_DITAVAL, MSG_CLEAR_DITAVAL } from './mapMessages';
 import { readForDocument, writeForDocument } from './perDocumentState';
 import type { StateStore } from './perDocumentState';
-import { readDitaval } from './ditavalPayload';
+import { extraProfilingAttrsOf, readDitaval } from './ditavalPayload';
 import type { DitavalPayload, DitavalProblem, DitavalRulePayload } from './ditavalPayload';
 import { browseFiles } from './mapCheckShared';
 
@@ -47,6 +47,20 @@ function toWebview(payload: DitavalPayload): WebviewDitaval {
 export function ditavalForDocument(store: StateStore, uri: vscode.Uri): WebviewDitaval | null {
   const path = readForDocument<string>(store, DITAVAL_KEY, uri);
   return typeof path === 'string' && path !== '' ? toWebview(readDitaval(path)) : null;
+}
+
+/**
+ * The attribute names the document's DITAVAL adds to the ten profiling
+ * attributes (see extraProfilingAttrsOf): what every render of this document
+ * has to be told, so the Filter panel can see a directly-written specialization.
+ */
+export function extraProfilingAttrsForDocument(store: StateStore, uri: vscode.Uri): string[] {
+  return extraProfilingAttrsOf(ditavalForDocument(store, uri)?.rules);
+}
+
+/** True when two name lists are not the same set (the render has to be redone). */
+export function profilingAttrsChanged(before: readonly string[], after: readonly string[]): boolean {
+  return before.length !== after.length || before.some((n) => !after.includes(n));
 }
 
 /** True for the two request types the webview posts from the Filter panel. */

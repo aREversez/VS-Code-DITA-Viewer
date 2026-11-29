@@ -1,5 +1,5 @@
 import * as assert from 'assert';
-import { isExcluded, parseDitaval, profileValuesOfKeys } from '@dita-viewer/core';
+import { ditavalProfileAttrs, isExcluded, parseDitaval, profileValuesOfKeys } from '@dita-viewer/core';
 import { getProfilingFilterScript } from '../../editor/webview/profilingFilterScript';
 
 /**
@@ -242,6 +242,10 @@ describe('Filter panel: DITAVAL layer', () => {
       ['two attributes', '<val><prop att="audience" val="admin" action="exclude"/><prop att="product" val="pro" action="exclude"/></val>'],
       ['non-filterable attribute', '<val><prop att="status" val="draft" action="exclude"/></val>'],
       ['generalised attribute', '<val><prop att="region" val="eu" action="exclude"/></val>'],
+      // Step 8b-4: the renderer stamps region="eu" written directly once the
+      // DITAVAL names it; the webview reads the stamp by name, like the core.
+      ['specialization written as its own attribute', '<val><prop att="region" val="eu" action="exclude"/></val>'],
+      ['specialization excluded by default, one value kept', '<val><prop att="region" action="exclude"/><prop att="region" val="us" action="include"/></val>'],
     ];
     const pages: Array<Record<string, string>> = [
       {},
@@ -257,6 +261,10 @@ describe('Filter panel: DITAVAL layer', () => {
       { props: 'region(eu)' },
       { props: 'misc region(eu)' },
       { audience: 'admin', platform: 'linux' },
+      { region: 'eu' },
+      { region: 'eu us' },
+      { region: 'us' },
+      { region: 'eu', audience: 'admin' },
     ];
     for (const [name, xml] of files) {
       it(`${name}: every page element is judged as the core judges it`, () => {
@@ -264,7 +272,7 @@ describe('Filter panel: DITAVAL layer', () => {
         assert.strictEqual(parsed.error, undefined);
         const payload = ditaval('f.ditaval', parsed.rules.map((r) => (r.val === undefined ? { att: r.att, action: r.action } : { att: r.att, val: r.val, action: r.action })));
         const t = setup(pages, payload);
-        const expected = pages.map((attrs) => isExcluded(profileValuesOfKeys(keysOf(attrs)), { ditaval: parsed }));
+        const expected = pages.map((attrs) => isExcluded(profileValuesOfKeys(keysOf(attrs), ditavalProfileAttrs(parsed)), { ditaval: parsed }));
         assert.deepStrictEqual(t.hidden(), expected);
       });
     }

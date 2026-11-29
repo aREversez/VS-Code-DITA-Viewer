@@ -8,7 +8,7 @@
 
 import { readFileSync } from 'fs';
 import { basename } from 'path';
-import { parseDitaval } from '@dita-viewer/core';
+import { ditavalProfileAttrs, parseDitaval } from '@dita-viewer/core';
 import type { DitavalAction } from '@dita-viewer/core';
 
 export interface DitavalRulePayload {
@@ -53,4 +53,15 @@ export function readDitaval(absPath: string): DitavalPayload {
     name,
     rules: parsed.rules.map((r) => (r.val === undefined ? { att: r.att, action: r.action } : { att: r.att, val: r.val, action: r.action })),
   };
+}
+
+/**
+ * The attribute names a filter's rules add to the ten profiling attributes: a
+ * <prop att="region"> names a props specialization, which an element writes as an
+ * attribute of its own name. The renderer stamps those names too (so the
+ * webview's filter can see them), and the stamp has to be made for the names in
+ * force. Empty for no filter or one that did not read.
+ */
+export function extraProfilingAttrsOf(rules: readonly DitavalRulePayload[] | null | undefined): string[] {
+  return rules ? ditavalProfileAttrs({ rules: [...rules] }) : [];
 }

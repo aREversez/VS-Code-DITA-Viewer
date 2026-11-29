@@ -401,6 +401,13 @@ Step 8b-3 as built (map rows):
 - `mergeProfilingAttrs`, `profilingKeysAttr` and `profilingChipsHtml` take the same optional `extra` names; `MapRenderContext.extraProfilingAttrs` (from `renderMapDocument` options / `MapXmlRenderInput`) feeds every row renderer. A topicref, topichead or topicgroup that writes a named attribute is stamped, and the value cascades to the rows below like the ten known attributes (an own value replaces the inherited one wholesale). The visible box and chip stay on the row that writes it. Without the names nothing changes.
 - `test/render/profilingExtraMap.test.ts` did not compile before.
 
+Step 8b-4 as built (the extension passes the names; 8b is done):
+
+- `extraProfilingAttrsOf(rules)` (`ditavalPayload.ts`, vscode-free) turns the rules the host already hands the webview into the names, with `ditavalProfileAttrs`; `extraProfilingAttrsForDocument(store, uri)` reads them for the document's DITAVAL. Every render of the document passes them: the topic preview (`buildRenderContext`), the outline (`renderMapDocument`), book (`BookRenderInput.extraProfilingAttrs` -> `renderTopicCached`) and site (`renderSiteTopicContent`). "Export as HTML" is unchanged (no filter).
+- Choosing or clearing a DITAVAL still posts `setDitaval`; when the names it adds differ from the previous file's (`profilingAttrsChanged`), the provider also asks for a content update (`requestUpdate('content')`, no reload), because the page on screen was stamped for the old names. A file that names only the ten triggers nothing extra. This glue needs vscode and has no automated test; the pure parts do (`ditavalPayload.test.ts`, `mapBook.test.ts` "renderBookParts and the attribute names of a DITAVAL", and the webview-vs-core table of `profilingFilterDitaval.test.ts`, which now has directly-written specializations in both its files and its pages).
+- A DITAVAL edited on disk is read at the next render, as before; the reload button picks the new names up.
+- COVERAGE: the "props specialization written as its own attribute" row is `supported`.
+
 **Windows.** `brokenRefs.ts` and `refEdits` choose `path/win32` or `path/posix` by a platform argument today. In core they take `path: PathOps` from the host. The portable path stays POSIX-only (3.8); the Windows tests build a `PathOps` over `path.win32` in the test helper.
 
 **New names, all additive** (existing names keep their signatures in the extension's view; the moved functions keep their names): `crawlMaps`, `runChecks`, `optionsFromSettings`, `findUnreferencedResources`, `findBrokenRefs`, `proposeFixes`, `computeRefEdits`, `MESSAGE_TEMPLATES` and `formatMessage`, plus:

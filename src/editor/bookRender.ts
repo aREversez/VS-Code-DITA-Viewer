@@ -71,6 +71,12 @@ export interface BookRenderInput {
    * English defaults apply.
    */
   refErrorTexts?: Partial<RefErrorTexts>;
+  /**
+   * Attribute names the DITAVAL in force adds to the ten profiling attributes,
+   * passed straight to renderTopicCached (which stamps them and keeps renders
+   * made for different names apart).
+   */
+  extraProfilingAttrs?: readonly string[];
 }
 
 /**
@@ -145,7 +151,7 @@ function getStableBookMembers(entries: MapEntry[], docDir: string): ReadonlySet<
  * this function used to return, byte for byte.
  */
 export function renderBookParts(input: BookRenderInput): BookPart[] {
-  const { entries, docDir, keyMap, fileToWebviewUri, uiLanguage, refErrorTexts } = input;
+  const { entries, docDir, keyMap, fileToWebviewUri, uiLanguage, refErrorTexts, extraProfilingAttrs } = input;
 
   // Track visited absolute paths to avoid duplicates
   const visited = new Set<string>();
@@ -260,6 +266,7 @@ export function renderBookParts(input: BookRenderInput): BookPart[] {
         // each scope's key text, and the cache keeps them apart.
         keyScope: entry.scopeChains,
         refErrorTexts,
+        extraProfilingAttrs,
       });
 
       if (result.error) {
