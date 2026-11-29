@@ -34,6 +34,7 @@ export type { SiteNavEntry, SiteXmlRenderInput, SiteXmlRenderResult } from './si
 export {
   PROFILE_ATTRS,
   ditavalAction,
+  ditavalProfileAttrs,
   isEmptyFilter,
   isExcluded,
   isValueExcluded,

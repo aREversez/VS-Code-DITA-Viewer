@@ -9,6 +9,7 @@ import { parseDita, parseDitamap, preprocessEntities } from '../src/parser/ditaP
 import {
   PROFILE_ATTRS,
   ditavalAction,
+  ditavalProfileAttrs,
   isEmptyFilter,
   isExcluded,
   parseDitaval,
@@ -354,5 +355,47 @@ describe('single-topic preview filter', () => {
   it('the table removes something, or the comparison would be empty', () => {
     const doc = parseDita(preprocessEntities(topic));
     assert.ok(pruneExcluded(doc.root, filters[0][1]) > 0);
+  });
+});
+
+// Step 8b-1. `att` of a <prop> may name a props specialization, which is an
+// attribute of its own name (DITA 1.3 langRef/ditaval/ditaval-prop). The
+// attributes the render reader knows are the ten of PROFILE_ATTRS, so the names a
+// filter file adds are handed to profileValuesOf, and pruneExcluded takes them
+// from the filter itself.
+describe('a props specialization written as its own attribute', () => {
+  const f = ditaval('<prop att="region" val="emea" action="exclude"/>');
+
+  it('ditavalProfileAttrs lists the names a file adds to the ten known ones', () => {
+    assert.deepEqual(ditavalProfileAttrs(undefined), []);
+    assert.deepEqual(ditavalProfileAttrs(f.ditaval), ['region']);
+    assert.deepEqual(
+      ditavalProfileAttrs(ditaval('<prop att="audience" action="exclude"/><prop att="region" action="flag"/><prop att="region" val="x" action="exclude"/><prop att="status" action="exclude"/><prop att="lang" action="exclude"/>').ditaval),
+      ['region', 'lang'],
+    );
+  });
+
+  it('profileValuesOf reads a named attribute written directly, and only a named one', () => {
+    assert.deepEqual(profileValuesOf({ region: 'emea apac', audience: 'a' }, ['region']), { audience: ['a'], region: ['emea', 'apac'] });
+    assert.deepEqual(profileValuesOf({ region: 'emea' }), {});
+    assert.deepEqual(profileValuesOf({ region: 'emea' }, ['lang']), {});
+    // a name the ten already cover is not read twice
+    assert.deepEqual(profileValuesOf({ audience: 'a' }, ['audience']), { audience: ['a'] });
+  });
+
+  it('adds to the values a props group of the same name gives', () => {
+    assert.deepEqual(profileValuesOf({ props: 'region(eu)', region: 'emea' }, ['region']), { region: ['eu', 'emea'] });
+  });
+
+  it('pruneExcluded removes an element whose directly-written attribute the file excludes', () => {
+    const doc = parseDita(preprocessEntities('<topic id="t"><title>T</title><body><p region="emea">m1</p><p region="apac">m2</p><p>m3</p><p region="emea apac">m4</p></body></topic>'));
+    assert.strictEqual(pruneExcluded(doc.root, f), 1);
+    assert.deepEqual(collectText(doc.root).match(/m\d/g), ['m2', 'm3', 'm4']);
+  });
+
+  it('pruneExcluded on a map drops a topicref that carries it', () => {
+    const root = parseDitamap(preprocessEntities('<map><topicref href="a.dita" region="emea"/><topicref href="b.dita"/></map>')).root;
+    assert.strictEqual(pruneExcluded(root, f), 1);
+    assert.deepEqual(root.children.filter((c) => c.type === 'element').map((c) => c.attributes?.href), ['b.dita']);
   });
 });

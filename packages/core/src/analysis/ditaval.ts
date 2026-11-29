@@ -1,16 +1,14 @@
 // The completeness check's view of a DITAVAL file: "would this element be
 // filtered out of the output?", and where each <prop> is written.
 //
-// The filter is the render-time reader of ../profiling (one implementation of
-// include/exclude/default, the spec's attribute list and props groups) plus one
-// rule: an attribute that a <prop> names and an element writes directly counts as
-// a profiling value. `att` may name a specialization of props, which is an
-// attribute of its own name (DITA 1.3, langRef/ditaval/ditaval-prop), and the
-// render reader only knows the ten names in PROFILE_ATTRS. A rule is taken at its
-// word: it filters whatever attribute it names. DESIGN.md 4.10 has the history.
+// The filter is the render-time reader of ../profiling: one implementation of
+// include/exclude/default, the spec's attribute list, props groups, and the rule
+// that an attribute a <prop> names and an element writes directly counts as a
+// profiling value (`att` may name a specialization of props, DITA 1.3,
+// langRef/ditaval/ditaval-prop; ditavalProfileAttrs). DESIGN.md 4.10 has the history.
 
 import sax from 'sax';
-import { PROFILE_ATTRS, isExcluded, parseDitaval, profileValuesOf } from '../profiling';
+import { ditavalProfileAttrs, isExcluded, parseDitaval, profileValuesOf } from '../profiling';
 
 export interface DitavalFilter {
   /** True when an element carrying these attributes is filtered out. */
@@ -54,17 +52,7 @@ export function parseDitavalRules(xml: string): DitavalRule[] {
 export function parseDitavalFilter(xml: string): DitavalFilter {
   const ditaval = parseDitaval(xml);
   if (!ditaval.rules.some((r) => r.action === 'exclude')) return NO_FILTER;
-  const known = new Set<string>(PROFILE_ATTRS);
-  const named = [...new Set(ditaval.rules.map((r) => r.att))].filter((att) => !known.has(att));
+  const named = ditavalProfileAttrs(ditaval);
   const filter = { ditaval };
-  return {
-    excludes(attrs) {
-      const values = profileValuesOf(attrs);
-      for (const att of named) {
-        const direct = attrs[att]?.split(/\s+/).filter(Boolean);
-        if (direct && direct.length > 0) (values[att] ??= []).push(...direct);
-      }
-      return isExcluded(values, filter);
-    },
-  };
+  return { excludes: (attrs) => isExcluded(profileValuesOf(attrs, named), filter) };
 }

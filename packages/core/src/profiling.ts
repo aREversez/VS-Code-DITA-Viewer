@@ -91,8 +91,27 @@ function expandProps(raw: string, out: ProfileValues): void {
   add(out, 'props', tokens(bare));
 }
 
-/** The profiling values an element's attributes carry. */
-export function profileValuesOf(attrs: Readonly<Record<string, string>> | undefined): ProfileValues {
+/**
+ * The attribute names a DITAVAL adds to the ten of PROFILE_ATTRS, in file order.
+ * A `<prop att=...>` may name a specialization of props, which is an attribute of
+ * its own name (DITA 1.3, langRef/ditaval/ditaval-prop), so a rule is taken at its
+ * word: it filters whatever attribute it names. Pass the result to
+ * profileValuesOf (and to the renderer, which stamps these names too).
+ */
+export function ditavalProfileAttrs(ditaval: Ditaval | undefined): string[] {
+  const known = new Set<string>(PROFILE_ATTRS);
+  const out: string[] = [];
+  for (const rule of ditaval?.rules ?? []) {
+    if (!known.has(rule.att) && !out.includes(rule.att)) out.push(rule.att);
+  }
+  return out;
+}
+
+/**
+ * The profiling values an element's attributes carry. `extra` names further
+ * attributes to read when an element writes them directly (see ditavalProfileAttrs).
+ */
+export function profileValuesOf(attrs: Readonly<Record<string, string>> | undefined, extra: readonly string[] = []): ProfileValues {
   const out: ProfileValues = {};
   if (!attrs) return out;
   for (const name of PROFILE_ATTRS) {
@@ -100,6 +119,12 @@ export function profileValuesOf(attrs: Readonly<Record<string, string>> | undefi
     if (!raw || !raw.trim()) continue;
     if (name === 'props') expandProps(raw, out);
     else add(out, name, tokens(raw));
+  }
+  const known = new Set<string>(PROFILE_ATTRS);
+  for (const name of extra) {
+    if (known.has(name)) continue;
+    const raw = attrs[name];
+    if (raw && raw.trim()) add(out, name, tokens(raw));
   }
   return out;
 }
@@ -229,11 +254,12 @@ export function profileGroups(valueSets: Iterable<ProfileValues>, hidden: Iterab
  */
 export function pruneExcluded(root: DitaNode, filter: ProfileFilter | undefined): number {
   if (isEmptyFilter(filter)) return 0;
+  const extra = ditavalProfileAttrs(filter?.ditaval);
   let removed = 0;
   const walk = (node: DitaNode): void => {
     const kept: DitaNode[] = [];
     for (const child of node.children ?? []) {
-      if (child.type === 'element' && isExcluded(profileValuesOf(child.attributes), filter)) {
+      if (child.type === 'element' && isExcluded(profileValuesOf(child.attributes, extra), filter)) {
         removed++;
         continue;
       }

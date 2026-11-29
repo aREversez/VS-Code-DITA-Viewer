@@ -6,14 +6,16 @@
 // two readers used to differ in the rows below, each pinned there with the answer
 // DITA 1.3.2 supports, and the merge took the render reader's answer in all of them.
 //
-// What this file now guards: the two answer the same everywhere except the one
-// rule above, which the render path does not have yet (step 8).
+// What this file guards: the two answer the same on every valid file, the rule
+// above included (the render path has it since step 8b-1: profileValuesOf takes
+// the attribute names a file adds, ditavalProfileAttrs). The rows that still differ
+// are files the spec calls invalid or leaves to the processor.
 
 import * as assert from 'assert';
 import { existsSync, readdirSync, readFileSync, statSync } from 'fs';
 import { dirname, join } from 'path';
 import { parseDitavalFilter } from '../../src/analysis/ditaval';
-import { isExcluded, parseDitaval as parseRenderDitaval, profileValuesOf } from '../../src/profiling';
+import { ditavalProfileAttrs, isExcluded, parseDitaval as parseRenderDitaval, profileValuesOf } from '../../src/profiling';
 
 const exclude = (att: string, val?: string): string => `<prop att="${att}" ${val === undefined ? '' : `val="${val}" `}action="exclude"/>`;
 const include = (att: string, val?: string): string => `<prop att="${att}" ${val === undefined ? '' : `val="${val}" `}action="include"/>`;
@@ -22,14 +24,18 @@ const val = (body: string): string => `<val>${body}</val>`;
 /** The completeness reader's answer: is an element carrying these attributes filtered out? */
 const completeness = (xml: string, attrs: Record<string, string>): boolean => parseDitavalFilter(xml).excludes(attrs);
 /** The render-time reader's answer for the same element. */
-const render = (xml: string, attrs: Record<string, string>): boolean =>
-  isExcluded(profileValuesOf(attrs), { ditaval: parseRenderDitaval(xml) });
+const render = (xml: string, attrs: Record<string, string>): boolean => {
+  const ditaval = parseRenderDitaval(xml);
+  return isExcluded(profileValuesOf(attrs, ditavalProfileAttrs(ditaval)), { ditaval });
+};
 
 describe('the completeness DITAVAL filter and the render-time reader', () => {
   describe('agree on ordinary filtering', () => {
     const cases: Array<[string, string, Record<string, string>, boolean]> = [
       ['an excluded audience value', val(exclude('audience', 'a')), { audience: 'a' }, true],
       ['an unmentioned value', val(exclude('audience', 'a')), { audience: 'b' }, false],
+      ['a specialized attribute written directly', val(exclude('region', 'emea')), { region: 'emea' }, true],
+      ['a specialized attribute written directly, another value', val(exclude('region', 'emea')), { region: 'apac' }, false],
       ['every value of a list excluded', val(exclude('audience', 'a') + exclude('audience', 'b')), { audience: 'a b' }, true],
       ['one value of a list kept', val(exclude('audience', 'a')), { audience: 'a b' }, false],
       ['values are case sensitive', val(exclude('audience', 'A')), { audience: 'a' }, false],
@@ -76,14 +82,6 @@ describe('the completeness DITAVAL filter and the render-time reader', () => {
         completeness: true,
         render: true,
         why: 'render is right: region(emea) belongs to region, so props holds the bare value x only',
-      },
-      {
-        name: 'a specialized attribute written directly',
-        xml: val(exclude('region', 'emea')),
-        attrs: { region: 'emea' },
-        completeness: true,
-        render: false,
-        why: 'completeness is right: att may name a specialization of props, which is an attribute of its own name (ditaval-prop). The render reader only sees the ten names in PROFILE_ATTRS',
       },
       {
         name: 'a prop whose action is not include, exclude, flag or passthrough',
