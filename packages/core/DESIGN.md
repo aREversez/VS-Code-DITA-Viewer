@@ -258,7 +258,7 @@ Phase 1 is done when all of these hold:
 
 ## 4. Phase 2 design — Capabilities
 
-Status: draft 1 · 2026-11-27 · measured at `d0d7e25` (core 0.4.0). Steps 1, 2 (2a to 2c), 3 (3a, 3b), 4, 5, 6 (6a, 6b), 7 and 8a, 8b implemented (8c decided: 8c-0 global default and 8c-1 flag reader and resolver in core implemented, 8c-2 preview drawing next; F3 probed) (2c measured at the commit that adds it); the decisions in 4.9 were taken as recommended.
+Status: draft 1 · 2026-11-27 · measured at `d0d7e25` (core 0.4.0). Steps 1, 2 (2a to 2c), 3 (3a, 3b), 4, 5, 6 (6a, 6b), 7 and 8a, 8b implemented (8c decided and implemented: 8c-0 global default, 8c-1 flag reader and resolver in core, 8c-2 preview drawing; F3 probed) (2c measured at the commit that adds it); the decisions in 4.9 were taken as recommended.
 
 ### 4.1 Goals and non-goals
 
@@ -428,6 +428,13 @@ Step 8c-1 as built (core only; no host draws a flag yet):
 - `ditavalFlagFor(ditaval, values)` follows `FilterUtils.getFlags` / `extCheckFlag`: for each value of each attribute the element carries (`rev` included, `base` / `importance` / `status` not), the rule of the value, else the attribute's own rule, and it counts only when that rule is a flag; the flags are united. `checkConflict` is followed for colors that differ: the conflict color when the file gives one. Deviation: DITA-OT writes one wrapper per flag, this resolves one merged flag, and without a conflict color the first color in file order wins. Judged apart for color and backcolor (DITA-OT blanks the color when only the background conflicts and no foreground conflict color is set, which looks like an accident).
 - A `<prop att="rev" action="flag">` is invalid by the spec but resolves here, as in DITA-OT; the include/exclude lookup still ignores `rev`.
 - Pure and portable: exported from `api.ts` and `portable.ts`, listed in `PORTABLE_PURE`, called in the tripwire. Kill tests: the file did not compile before the change (`ditavalFlagFor`, `DitavalRule.flag`, `Ditaval.styleConflict` missing). Mutations that each fail at least one test: own-rule-over-attribute-default, the conflict color, the `imageref` skip, the style whitelist, reading `rev`.
+
+Step 8c-2 as built (the preview draws flags; extension only):
+
+- `readDitaval` hands the webview each rule's `flag` and the file's `styleConflict`, next to the existing `defaultAction`. `profilingFilterScript.ts` has its own copy of `ditavalFlagFor` (`pfFlagFor`), as it has of `ditavalAction`, and `pfApplyFilter` draws the result after it has decided hiding. Colors go inline, styles are classes, and start/end text rides on `data-flag-start` / `data-flag-end` attributes that `media/styles.css` shows with `::before` / `::after`, so the script inserts no markup and the text cannot become HTML. An element the script never flagged keeps its own inline style; choosing, replacing or clearing a file takes the old flag back.
+- The class names are DITA-OT's (`flag__style--bold` and so on, org.dita.xhtml `commonltr.css`). Its `text-decoration: double-underline` is not a CSS value; the stylesheet writes `underline double`.
+- Checked: the fake-DOM table compares the script with `ditavalFlagFor` on 8 files by 12 pages; mutations (never-flagged guard, `rev` exception, conflict color, own-rule-over-default, clearing, the call itself) each fail a test. One redundant guard (`action === 'flag'`) cannot fail one, since only flag rules carry details. Also run once in Chromium with the real script and `media/styles.css`: the flagged paragraph computed red on `#ffeeaa`, weight 700, `underline double`, `::before` "LINUX " and `::after` " END"; an unflagged one and an excluded one (display none) were untouched, and clearing the file removed every trace. That run is not in the suite.
+- Not done: flags on outline rows, in Export as HTML (it takes no DITAVAL) and in the Obsidian preview (`packages/core/styles/dita-content.css` has no flag rules, and the plugin does not call the resolver).
 
 **Windows.** `brokenRefs.ts` and `refEdits` choose `path/win32` or `path/posix` by a platform argument today. In core they take `path: PathOps` from the host. The portable path stays POSIX-only (3.8); the Windows tests build a `PathOps` over `path.win32` in the test helper.
 

@@ -689,6 +689,18 @@ body.hide-profiling .profiling-label { display: none; }
    to re-show something the person explicitly filtered out. */
 .profile-filtered-out { display: none !important; }
 
+/* DITAVAL flags (step 8c-2). The classes are DITA-OT's (org.dita.xhtml commonltr.css) so a person
+   moving between the preview and the built HTML sees the same names; double-underline is written
+   as the valid `underline double` (DITA-OT's `double-underline` is not a CSS value). Colors are
+   set inline by the filter script; the start / end text arrives as data attributes. */
+.flag__style--italics { font-style: italic; }
+.flag__style--bold { font-weight: bold; }
+.flag__style--underline { text-decoration: underline; }
+.flag__style--double-underline { text-decoration: underline double; }
+.flag__style--overline { text-decoration: overline; }
+[data-flag-start]::before { content: attr(data-flag-start) " "; }
+[data-flag-end]::after { content: " " attr(data-flag-end); }
+
 /* Lists */
 ul, ol { padding-left: 1.5em; }
 li { margin: 0.25em 0; }

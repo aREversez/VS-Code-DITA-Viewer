@@ -50,6 +50,27 @@ describe('readDitaval', () => {
     assert.ok(!('defaultAction' in readDitaval(p)));
   });
 
+  it('hands over the details of a flag rule, a revprop as a rule on rev, and style-conflict', () => {
+    const p = write(
+      'f.ditaval',
+      '<val><prop att="platform" val="linux" action="flag" color="red" style="bold"><startflag><alt-text>L</alt-text></startflag></prop>' +
+        '<revprop val="r2" action="flag" backcolor="green"/><style-conflict foreground-conflict-color="black"/></val>',
+    );
+    const read = readDitaval(p);
+    assert.deepStrictEqual(read.rules, [
+      { att: 'platform', val: 'linux', action: 'flag', flag: { color: 'red', style: ['bold'], startText: 'L' } },
+      { att: 'rev', val: 'r2', action: 'flag', flag: { backcolor: 'green' } },
+    ]);
+    assert.deepStrictEqual(read.styleConflict, { color: 'black' });
+  });
+
+  it('carries no flag and no styleConflict key when the file has none', () => {
+    const p = write('nf.ditaval', '<val><prop att="audience" val="a" action="flag"/></val>');
+    const read = readDitaval(p);
+    assert.ok(!('flag' in read.rules[0]));
+    assert.ok(!('styleConflict' in read));
+  });
+
   it('is JSON-safe: a rule with no val carries no val key at all', () => {
     const p = write('a.ditaval', '<val><prop att="platform" action="exclude"/></val>');
     assert.strictEqual(JSON.stringify(readDitaval(p).rules), '[{"att":"platform","action":"exclude"}]');

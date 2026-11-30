@@ -9,13 +9,15 @@
 import { readFileSync } from 'fs';
 import { basename } from 'path';
 import { ditavalProfileAttrs, parseDitaval } from '@dita-viewer/core';
-import type { DitavalAction } from '@dita-viewer/core';
+import type { Ditaval, DitavalAction, DitavalFlag } from '@dita-viewer/core';
 
 export interface DitavalRulePayload {
   att: string;
   /** Absent for the attribute-wide default. */
   val?: string;
   action: DitavalAction;
+  /** On a `flag` rule that asks for something a preview can draw. */
+  flag?: DitavalFlag;
 }
 
 /** Why a chosen .ditaval is not in force. */
@@ -32,6 +34,8 @@ export interface DitavalPayload {
   rules: DitavalRulePayload[];
   /** The action of a `<prop>` with no `att`: the default for every value the file does not mention. */
   defaultAction?: DitavalAction;
+  /** The `<style-conflict>` colors, for two flags that ask for different ones. */
+  styleConflict?: Ditaval['styleConflict'];
   problem?: DitavalProblem;
 }
 
@@ -53,9 +57,10 @@ export function readDitaval(absPath: string): DitavalPayload {
   const payload: DitavalPayload = {
     path: absPath,
     name,
-    rules: parsed.rules.map((r) => (r.val === undefined ? { att: r.att, action: r.action } : { att: r.att, val: r.val, action: r.action })),
+    rules: parsed.rules.map((r) => ({ att: r.att, ...(r.val === undefined ? {} : { val: r.val }), action: r.action, ...(r.flag ? { flag: r.flag } : {}) })),
   };
   if (parsed.defaultAction !== undefined) payload.defaultAction = parsed.defaultAction;
+  if (parsed.styleConflict !== undefined) payload.styleConflict = parsed.styleConflict;
   return payload;
 }
 

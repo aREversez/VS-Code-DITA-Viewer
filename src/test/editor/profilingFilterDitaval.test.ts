@@ -1,5 +1,5 @@
 import * as assert from 'assert';
-import { PROFILE_ATTRS, ditavalProfileAttrs, isExcluded, parseDitaval, profileValuesOfKeys } from '@dita-viewer/core';
+import { PROFILE_ATTRS, ditavalFlagFor, ditavalProfileAttrs, isExcluded, parseDitaval, profileValuesOfKeys } from '@dita-viewer/core';
 import { getProfilingFilterScript } from '../../editor/webview/profilingFilterScript';
 
 /**
@@ -12,8 +12,9 @@ import { getProfilingFilterScript } from '../../editor/webview/profilingFilterSc
  * preview applies -- on the same markup.
  */
 
-interface Rule { att: string; val?: string; action: string }
-interface WebviewDitaval { name: string; rules: Rule[]; defaultAction?: string; error?: string }
+interface FlagDetails { color?: string; backcolor?: string; style?: string[]; startText?: string; endText?: string }
+interface Rule { att: string; val?: string; action: string; flag?: FlagDetails }
+interface WebviewDitaval { name: string; rules: Rule[]; defaultAction?: string; styleConflict?: { color?: string; backcolor?: string }; error?: string }
 
 class FakeEl {
   children: FakeEl[] = [];
@@ -35,6 +36,7 @@ class FakeEl {
   appendChild(child: FakeEl): FakeEl { this.children.push(child); return child; }
   remove(): void { this.removed = true; }
   setAttribute(name: string, value: string): void { this.attrs[name] = value; }
+  removeAttribute(name: string): void { delete this.attrs[name]; }
   getAttribute(name: string): string | null { return name in this.attrs ? this.attrs[name] : null; }
   addEventListener(type: string, fn: (e: unknown) => void): void { (this.listeners[type] ||= []).push(fn); }
   getBoundingClientRect(): { bottom: number } { return { bottom: 30 }; }
@@ -313,6 +315,105 @@ describe('Filter panel: DITAVAL layer', () => {
         const t = setup(stamped, payload);
         const expected = stamped.map((attrs) => isExcluded(profileValuesOfKeys(keysOf(attrs), named), { ditaval: parsed }));
         assert.deepStrictEqual(t.hidden(), expected);
+      });
+    }
+  });
+});
+
+describe('Filter panel: DITAVAL flags', () => {
+  /** What an element shows of its flag, in the terms the core's DitavalFlag uses. */
+  const shown = (el: FakeEl): FlagDetails => {
+    const out: FlagDetails = {};
+    if (el.style['color']) out.color = el.style['color'];
+    if (el.style['backgroundColor']) out.backcolor = el.style['backgroundColor'];
+    const style = ['bold', 'italics', 'underline', 'double-underline', 'overline'].filter((s) => el.classes.has(`flag__style--${s}`));
+    if (style.length > 0) out.style = style;
+    if (el.attrs['data-flag-start']) out.startText = el.attrs['data-flag-start'];
+    if (el.attrs['data-flag-end']) out.endText = el.attrs['data-flag-end'];
+    return out;
+  };
+  const flagRule = (att: string, val: string | undefined, flag: FlagDetails): Rule => ({ att, ...(val === undefined ? {} : { val }), action: 'flag', flag });
+
+  it('draws nothing without a file, or for a file with no flags', () => {
+    const t = setup([{ audience: 'admin' }]);
+    assert.deepStrictEqual(shown(t.elements[0]), {});
+    const u = setup([{ audience: 'admin' }], ditaval('f', [exclude('audience', 'user')]));
+    assert.deepStrictEqual(shown(u.elements[0]), {});
+  });
+
+  it('draws the color, background, style and start/end text of a flagged value, and only on that element', () => {
+    const t = setup(
+      [{ platform: 'linux' }, { platform: 'windows' }],
+      ditaval('f', [flagRule('platform', 'linux', { color: 'red', backcolor: '#eee', style: ['bold', 'underline'], startText: 'LINUX', endText: 'END' })]),
+    );
+    assert.deepStrictEqual(shown(t.elements[0]), { color: 'red', backcolor: '#eee', style: ['bold', 'underline'], startText: 'LINUX', endText: 'END' });
+    assert.deepStrictEqual(shown(t.elements[1]), {});
+  });
+
+  it('draws a revprop flag on rev, which the include/exclude lookup never reads', () => {
+    const t = setup([{ rev: 'r2' }], ditaval('f', [flagRule('rev', 'r2', { backcolor: 'green' })]));
+    assert.deepStrictEqual(shown(t.elements[0]), { backcolor: 'green' });
+  });
+
+  it('draws the style-conflict color when two flags disagree', () => {
+    const rules = [flagRule('platform', 'linux', { color: 'red' }), flagRule('platform', 'mac', { color: 'blue' })];
+    const t = setup([{ platform: 'linux mac' }], { ...ditaval('f', rules), styleConflict: { color: 'black' } });
+    assert.deepStrictEqual(shown(t.elements[0]), { color: 'black' });
+  });
+
+  it('takes a flag back when the file is cleared or replaced, and puts the new one on', () => {
+    const t = setup([{ platform: 'linux' }], ditaval('a', [flagRule('platform', 'linux', { color: 'red', style: ['bold'], startText: 'S' })]));
+    t.send({ type: 'setDitaval', ditaval: ditaval('b', [flagRule('platform', 'linux', { backcolor: 'blue' })]) });
+    assert.deepStrictEqual(shown(t.elements[0]), { backcolor: 'blue' });
+    t.send({ type: 'setDitaval', ditaval: null });
+    assert.deepStrictEqual(shown(t.elements[0]), {});
+  });
+
+  it('leaves the inline style of an element it never flagged alone', () => {
+    const t = setup([{ platform: 'linux' }], ditaval('f', [exclude('audience', 'x')]));
+    t.elements[0].style['color'] = 'purple';
+    t.send({ type: 'setDitaval', ditaval: ditaval('g', [exclude('audience', 'y')]) });
+    assert.strictEqual(t.elements[0].style['color'], 'purple');
+  });
+
+  describe('agrees with the core', () => {
+    const files: Array<[string, string]> = [
+      ['a value and an attribute default', '<val><prop att="platform" val="linux" action="flag" color="red" style="bold"/><prop att="platform" action="flag" style="italics"/></val>'],
+      ['own rule not a flag beats the default', '<val><prop att="audience" action="flag" color="red"/><prop att="audience" val="admin" action="include"/></val>'],
+      ['conflict colors', '<val><prop att="platform" val="linux" action="flag" color="red" backcolor="#111"/><prop att="platform" val="windows" action="flag" color="blue" backcolor="#222"/><style-conflict foreground-conflict-color="black"/></val>'],
+      ['no conflict color: first wins', '<val><prop att="platform" val="linux" action="flag" color="red"/><prop att="platform" val="windows" action="flag" color="blue"/></val>'],
+      ['start and end text across attributes', '<val><prop att="audience" val="admin" action="flag"><startflag><alt-text>A</alt-text></startflag></prop><prop att="product" val="pro" action="flag"><endflag><alt-text>P</alt-text></endflag></prop></val>'],
+      ['revprop', '<val><revprop val="r2" action="flag" color="green" style="overline"/></val>'],
+      ['specialization', '<val><prop att="region" val="eu" action="flag" color="orange"/></val>'],
+      ['status is not read', '<val><prop att="status" val="draft" action="flag" color="red"/></val>'],
+    ];
+    const pages: Array<Record<string, string>> = [
+      {},
+      { audience: 'admin' },
+      { audience: 'admin user' },
+      { platform: 'linux' },
+      { platform: 'linux windows' },
+      { platform: 'windows', product: 'pro' },
+      { audience: 'admin', product: 'pro' },
+      { rev: 'r2' },
+      { rev: 'r1' },
+      { status: 'draft' },
+      { props: 'region(eu)' },
+      { region: 'eu' },
+    ];
+    for (const [name, xml] of files) {
+      it(`${name}: every page element shows what the core resolves`, () => {
+        const parsed = parseDitaval(xml);
+        assert.strictEqual(parsed.error, undefined);
+        const payload: WebviewDitaval = { name: 'f', rules: parsed.rules as Rule[], ...(parsed.styleConflict ? { styleConflict: parsed.styleConflict } : {}) };
+        const named = ditavalProfileAttrs(parsed);
+        const stamped = pages.map((attrs) =>
+          Object.fromEntries(Object.entries(attrs).filter(([att]) => (PROFILE_ATTRS as readonly string[]).includes(att) || named.includes(att))),
+        );
+        const t = setup(stamped, payload);
+        const expected = stamped.map((attrs) => ditavalFlagFor(parsed, profileValuesOfKeys(keysOf(attrs), named)) ?? {});
+        assert.deepStrictEqual(t.elements.map(shown), expected);
+        if (!name.endsWith('is not read')) assert.ok(expected.some((e) => Object.keys(e).length > 0), 'the table must exercise a flag');
       });
     }
   });

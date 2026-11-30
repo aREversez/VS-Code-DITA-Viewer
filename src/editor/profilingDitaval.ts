@@ -25,6 +25,7 @@ export interface WebviewDitaval {
   name: string;
   rules: DitavalRulePayload[];
   defaultAction?: DitavalAction;
+  styleConflict?: DitavalPayload['styleConflict'];
   error?: string;
 }
 
@@ -42,6 +43,7 @@ function describeProblem(problem: DitavalProblem): string {
 function toWebview(payload: DitavalPayload): WebviewDitaval {
   const out: WebviewDitaval = { name: payload.name, rules: payload.rules };
   if (payload.defaultAction !== undefined) out.defaultAction = payload.defaultAction;
+  if (payload.styleConflict !== undefined) out.styleConflict = payload.styleConflict;
   if (payload.problem) out.error = describeProblem(payload.problem);
   return out;
 }
