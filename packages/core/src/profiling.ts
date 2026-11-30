@@ -19,7 +19,8 @@
 //   - a `<prop att="x" action=...>` with no `val` is the default for every
 //     value of x that has no rule of its own; no rule at all means include.
 // `flag`, `passthrough`, `<revprop>` and `<style-conflict>` never remove
-// content and are read but ignored here.
+// content. `flag` (with `<revprop>` and `<style-conflict>`) is read into
+// DitavalFlag and resolved by ditavalFlagFor; `passthrough` is read and ignored.
 
 import sax from 'sax';
 import type { DitaNode } from './parser/domTypes';
@@ -29,11 +30,28 @@ export type ProfileValues = Record<string, string[]>;
 
 export type DitavalAction = 'include' | 'exclude' | 'flag' | 'passthrough';
 
+/**
+ * What a `flag` rule asks for, as far as a preview can show it (DITA 1.3.2 langRef/ditaval/ditaval-prop,
+ * ditaval-startprop). Left out: `imageref` flags, `changebar` (print only) and DITA-OT's `add-outputclass`.
+ */
+export interface DitavalFlag {
+  /** A color name or `#hex` value. */
+  color?: string;
+  backcolor?: string;
+  /** Of bold, italics, underline, double-underline, overline. */
+  style?: string[];
+  /** The `<alt-text>` of a `<startflag>` / `<endflag>` that names no image, shown at the start / end of the element. */
+  startText?: string;
+  endText?: string;
+}
+
 export interface DitavalRule {
   att: string;
   /** Absent for the attribute-wide default. */
   val?: string;
   action: DitavalAction;
+  /** Only on `flag` rules that ask for something this reader keeps (see DitavalFlag). A `<revprop>` is a rule on `rev`. */
+  flag?: DitavalFlag;
 }
 
 export interface Ditaval {
@@ -43,6 +61,8 @@ export interface Ditaval {
    * does not otherwise mention (DITA 1.3.2 langRef/ditaval/ditaval-prop; DITA-OT's DEFAULT key).
    */
   defaultAction?: DitavalAction;
+  /** The `<style-conflict>` colors, used when two flags on one element ask for different colors. */
+  styleConflict?: { color?: string; backcolor?: string };
   /** Set when the file was not well-formed; `rules` then holds what was read before the error. */
   error?: string;
 }
@@ -159,24 +179,84 @@ export function profileValuesOfKeys(keys: string | null | undefined, extra: read
   return profileValuesOf(attrs, extra);
 }
 
+const FLAG_STYLES = new Set(['bold', 'italics', 'underline', 'double-underline', 'overline']);
+/** A color the spec allows (a name or #hex); anything else could not be put in a style attribute safely. */
+const COLOR = /^(#[0-9a-fA-F]{3,8}|[a-zA-Z]{3,30})$/;
+const color = (raw: string | undefined): string | undefined => (raw !== undefined && COLOR.test(raw.trim()) ? raw.trim() : undefined);
+
 /** Read a .ditaval. Never throws: a broken file yields the rules before the break, and `error`. */
 export function parseDitaval(xml: string): Ditaval {
   const rules: DitavalRule[] = [];
   let defaultAction: DitavalAction | undefined;
+  let styleConflict: Ditaval['styleConflict'];
   let error: string | undefined;
+  // The flag rule being read, the flag end whose `<alt-text>` comes next, and the text read so far.
+  let open: DitavalRule | undefined;
+  let end: 'startText' | 'endText' | undefined;
+  let hasImage = false;
+  let alt: string | undefined;
   const parser = sax.parser(true, { trim: true });
+  const startFlag = (rule: DitavalRule, a: Record<string, string>): void => {
+    if (rule.action !== 'flag') return;
+    const flag: DitavalFlag = {};
+    const fg = color(a.color);
+    const bg = color(a.backcolor);
+    if (fg) flag.color = fg;
+    if (bg) flag.backcolor = bg;
+    const style = tokens(a.style ?? '').filter((t, i, all) => FLAG_STYLES.has(t) && all.indexOf(t) === i);
+    if (style.length > 0) flag.style = style;
+    rule.flag = flag;
+    open = rule;
+  };
   parser.onopentag = (node) => {
-    if (node.name !== 'prop') return;
     const a = node.attributes as Record<string, string>;
-    if (!a.action || !ACTIONS.has(a.action)) return;
-    if (!a.att) {
-      // No att: the default for every value, val or no val (DITA-OT keys it DEFAULT); the last one wins.
-      defaultAction = a.action as DitavalAction;
-      return;
+    if (node.name === 'prop' || node.name === 'revprop') {
+      if (!a.action || !ACTIONS.has(a.action)) return;
+      if (node.name === 'revprop') {
+        // A revprop is a flag on rev (DITA-OT: readProp gives it att REV); it has no other action.
+        if (a.action !== 'flag' || !a.val) return;
+        const rule: DitavalRule = { att: 'rev', val: a.val, action: 'flag' };
+        rules.push(rule);
+        startFlag(rule, a);
+        return;
+      }
+      if (!a.att) {
+        // No att: the default for every value, val or no val (DITA-OT keys it DEFAULT); the last one wins.
+        defaultAction = a.action as DitavalAction;
+        return;
+      }
+      const rule: DitavalRule = { att: a.att, action: a.action as DitavalAction };
+      if (a.val !== undefined && a.val !== '') rule.val = a.val;
+      rules.push(rule);
+      startFlag(rule, a);
+    } else if (node.name === 'style-conflict') {
+      const fg = color(a['foreground-conflict-color']);
+      const bg = color(a['background-conflict-color']);
+      styleConflict = {};
+      if (fg) styleConflict.color = fg;
+      if (bg) styleConflict.backcolor = bg;
+    } else if (open && (node.name === 'startflag' || node.name === 'endflag')) {
+      end = node.name === 'startflag' ? 'startText' : 'endText';
+      hasImage = !!a.imageref;
+      alt = undefined;
+    } else if (end && node.name === 'alt-text') {
+      alt = '';
     }
-    const rule: DitavalRule = { att: a.att, action: a.action as DitavalAction };
-    if (a.val !== undefined && a.val !== '') rule.val = a.val;
-    rules.push(rule);
+  };
+  parser.ontext = (t) => {
+    if (alt !== undefined) alt += t;
+  };
+  parser.onclosetag = (name) => {
+    if ((name === 'startflag' || name === 'endflag') && open && end) {
+      const text = (alt ?? '').trim();
+      if (!hasImage && text && open.flag) open.flag[end] = text;
+      end = undefined;
+      alt = undefined;
+    } else if (name === 'prop' || name === 'revprop') {
+      // A flag that asks for nothing this reader keeps is a plain rule.
+      if (open?.flag && Object.keys(open.flag).length === 0) delete open.flag;
+      open = undefined;
+    }
   };
   parser.onerror = (e) => {
     error ??= e.message.split('\n')[0];
@@ -191,6 +271,7 @@ export function parseDitaval(xml: string): Ditaval {
   }
   const out: Ditaval = { rules };
   if (defaultAction !== undefined) out.defaultAction = defaultAction;
+  if (styleConflict !== undefined) out.styleConflict = styleConflict;
   if (error !== undefined) out.error = error;
   return out;
 }
@@ -208,6 +289,54 @@ export function ditavalAction(ditaval: Ditaval | undefined, att: string, value: 
     if (rule.val === undefined) fallback = rule.action;
   }
   return fallback;
+}
+
+/**
+ * The flag an element carries under a .ditaval: for every value of every attribute it has (rev included, which
+ * no include/exclude rule reads), the `flag` rule of that value, else the attribute's own `flag` rule; the
+ * flags of all of them are united (DITA-OT: FilterUtils.getFlags / extCheckFlag). Deviation: DITA-OT writes one
+ * wrapper per flag; this is one merged flag. Two colors that differ become the `<style-conflict>` color when
+ * the file names one (checkConflict), else the first in file order; style tokens and start/end texts are united.
+ * `base`, `importance` and `status` are never read. Nothing when no rule flags the element.
+ */
+export function ditavalFlagFor(ditaval: Ditaval | undefined, values: ProfileValues): DitavalFlag | undefined {
+  if (!ditaval) return undefined;
+  const found: DitavalFlag[] = [];
+  for (const [att, list] of Object.entries(values)) {
+    if (att !== 'rev' && NOT_DITAVAL_FILTERABLE.has(att)) continue;
+    for (const value of list) {
+      let own: DitavalRule | undefined;
+      let fallback: DitavalRule | undefined;
+      for (const rule of ditaval.rules) {
+        if (rule.att !== att) continue;
+        if (rule.val === value) own ??= rule;
+        else if (rule.val === undefined) fallback = rule;
+      }
+      const rule = own ?? fallback;
+      if (rule?.action === 'flag' && rule.flag) found.push(rule.flag);
+    }
+  }
+  if (found.length === 0) return undefined;
+  const pick = (get: (f: DitavalFlag) => string | undefined, conflict: string | undefined): string | undefined => {
+    const all = [...new Set(found.map(get).filter((c): c is string => c !== undefined))];
+    return all.length > 1 && conflict !== undefined ? conflict : all[0];
+  };
+  const out: DitavalFlag = {};
+  const fg = pick((f) => f.color, ditaval.styleConflict?.color);
+  const bg = pick((f) => f.backcolor, ditaval.styleConflict?.backcolor);
+  if (fg) out.color = fg;
+  if (bg) out.backcolor = bg;
+  const style = [...new Set(found.flatMap((f) => f.style ?? []))];
+  if (style.length > 0) out.style = style;
+  const texts = (get: (f: DitavalFlag) => string | undefined): string | undefined => {
+    const all = [...new Set(found.map(get).filter((t): t is string => t !== undefined))];
+    return all.length > 0 ? all.join(' ') : undefined;
+  };
+  const startText = texts((f) => f.startText);
+  const endText = texts((f) => f.endText);
+  if (startText) out.startText = startText;
+  if (endText) out.endText = endText;
+  return Object.keys(out).length > 0 ? out : undefined;
 }
 
 /** True when the filter would remove nothing, so a host can skip the work. */

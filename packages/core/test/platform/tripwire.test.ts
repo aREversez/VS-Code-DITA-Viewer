@@ -172,6 +172,7 @@ describe('tripwire: every pure export works with no platform', () => {
     scanXml: () => portable.scanXml('<a/>'),
     sideOfRoot: () => portable.sideOfRoot('topic', '- topic/topic '),
     walk: () => [...portable.walk(portable.scanXml('<a><b/></a>').root!)],
+    ditavalFlagFor: () => assert.deepStrictEqual(portable.ditavalFlagFor(portable.parseDitaval('<val><prop att="audience" val="a" action="flag" color="red"/></val>'), { audience: ['a'] }), { color: 'red' }),
     ditavalProfileAttrs: () => assert.deepStrictEqual(portable.ditavalProfileAttrs({ rules: [{ att: 'region', action: 'exclude' }] }), ['region']),
     isEmptyFilter: () => portable.isEmptyFilter(filter),
     isExcluded: () => portable.isExcluded({ audience: ['a'] }, filter),

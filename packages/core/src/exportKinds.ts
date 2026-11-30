@@ -68,6 +68,7 @@ export const PORTABLE_PURE = [
   'detectIndexLabel',
   'detectNoteLabels',
   'ditavalAction',
+  'ditavalFlagFor',
   'ditavalProfileAttrs',
   'effectiveClassOf',
   'extractText',

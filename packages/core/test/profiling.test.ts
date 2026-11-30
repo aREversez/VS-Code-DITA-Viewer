@@ -9,6 +9,7 @@ import { parseDita, parseDitamap, preprocessEntities } from '../src/parser/ditaP
 import {
   PROFILE_ATTRS,
   ditavalAction,
+  ditavalFlagFor,
   ditavalProfileAttrs,
   isEmptyFilter,
   isExcluded,
@@ -41,11 +42,8 @@ describe('parseDitaval', () => {
     ]);
   });
 
-  it('ignores revprop, style-conflict and props that name no action or a bad one', () => {
-    const d = parseDitaval(
-      '<val><style-conflict foreground-conflict-color="red"/><revprop val="r" action="flag"/>' +
-        '<prop att="audience" val="y"/><prop action="shred"/><prop att="audience" val="z" action="shred"/></val>',
-    );
+  it('ignores props that name no action or a bad one', () => {
+    const d = parseDitaval('<val><prop att="audience" val="y"/><prop action="shred"/><prop att="audience" val="z" action="shred"/></val>');
     assert.deepEqual(d.rules, []);
     assert.equal(d.defaultAction, undefined);
     assert.equal(d.error, undefined);
@@ -486,5 +484,140 @@ describe('a props specialization written as its own attribute', () => {
     const root = parseDitamap(preprocessEntities('<map><topicref href="a.dita" region="emea"/><topicref href="b.dita"/></map>')).root;
     assert.strictEqual(pruneExcluded(root, f), 1);
     assert.deepEqual(root.children.filter((c) => c.type === 'element').map((c) => c.attributes?.href), ['b.dita']);
+  });
+});
+
+// DITA 1.3.2 langRef/ditaval: flag, revprop, style-conflict, startflag, endflag. DITA-OT: DitaValReader.readFlag /
+// readFlagImage / readStyleConflict, FilterUtils.getFlags / extCheckFlag / checkConflict; HTML5 htmlflag.xsl.
+describe('flags of a .ditaval', () => {
+  const flags = (body: string) => parseDitaval(`<val>${body}</val>`);
+
+  describe('reading', () => {
+    it('reads color, backcolor and style of a flag prop', () => {
+      const d = flags('<prop att="platform" val="linux" action="flag" color="red" backcolor="#00F" style="bold underline"/>');
+      assert.deepEqual(d.rules, [
+        { att: 'platform', val: 'linux', action: 'flag', flag: { color: 'red', backcolor: '#00F', style: ['bold', 'underline'] } },
+      ]);
+    });
+
+    it('keeps a flag rule with no details as a plain rule', () => {
+      assert.deepEqual(flags('<prop att="platform" val="linux" action="flag"/>').rules, [{ att: 'platform', val: 'linux', action: 'flag' }]);
+    });
+
+    it('carries no flag details on an action that is not flag', () => {
+      assert.deepEqual(flags('<prop att="audience" val="a" action="include" color="red"/>').rules, [{ att: 'audience', val: 'a', action: 'include' }]);
+    });
+
+    // The values reach an inline style and a class name in a host, so only what the spec allows is taken.
+    it('drops a style token the spec does not list and a color that is not a name or a hex value', () => {
+      const d = flags('<prop att="audience" val="a" action="flag" color="red;x:y" backcolor="url(x)" style="bold shout italics"/>');
+      assert.deepEqual(d.rules[0].flag, { style: ['bold', 'italics'] });
+    });
+
+    it('reads the text of a startflag and an endflag that name no image', () => {
+      const d = flags(
+        '<prop att="audience" val="a" action="flag"><startflag><alt-text>START</alt-text></startflag><endflag><alt-text>END</alt-text></endflag></prop>',
+      );
+      assert.deepEqual(d.rules[0].flag, { startText: 'START', endText: 'END' });
+    });
+
+    it('does not read a startflag that names an image (images are not rendered)', () => {
+      const d = flags('<prop att="audience" val="a" action="flag"><startflag imageref="x.png"><alt-text>IMG</alt-text></startflag></prop>');
+      assert.deepEqual(d.rules, [{ att: 'audience', val: 'a', action: 'flag' }]);
+    });
+
+    it('reads a revprop as a flag rule on rev', () => {
+      const d = flags('<revprop val="r2" action="flag" color="green"><startflag><alt-text>NEW</alt-text></startflag></revprop>');
+      assert.deepEqual(d.rules, [{ att: 'rev', val: 'r2', action: 'flag', flag: { color: 'green', startText: 'NEW' } }]);
+    });
+
+    it('ignores a revprop with no val or an action other than flag', () => {
+      assert.deepEqual(flags('<revprop action="flag" color="red"/><revprop val="r" action="exclude"/>').rules, []);
+    });
+
+    it('reads style-conflict', () => {
+      assert.deepEqual(flags('<style-conflict foreground-conflict-color="red" background-conflict-color="#ccc"/>').styleConflict, {
+        color: 'red',
+        backcolor: '#ccc',
+      });
+      assert.equal(flags('<prop att="audience" val="a" action="exclude"/>').styleConflict, undefined);
+    });
+  });
+
+  describe('ditavalFlagFor', () => {
+    const FLAGS =
+      '<prop att="platform" val="linux" action="flag" color="red" style="bold"><startflag><alt-text>LINUX</alt-text></startflag></prop>' +
+      '<prop att="platform" val="mac" action="flag" color="blue" backcolor="yellow" style="italics"/>' +
+      '<prop att="audience" action="flag" style="underline"><endflag><alt-text>END</alt-text></endflag></prop>' +
+      '<revprop val="r2" action="flag" backcolor="green"/>';
+    const flag = (body: string, values: Record<string, string[]>) => ditavalFlagFor(flags(body), values);
+
+    it('is nothing for no file, no flags, or an element no rule names', () => {
+      assert.equal(ditavalFlagFor(undefined, { platform: ['linux'] }), undefined);
+      assert.equal(flag(FLAGS, {}), undefined);
+      assert.equal(flag(FLAGS, { platform: ['win'] }), undefined);
+      assert.equal(flag('<prop att="platform" val="linux" action="exclude"/>', { platform: ['linux'] }), undefined);
+    });
+
+    it('takes the flag of the value, the way DITA-OT\'s flag filter does', () => {
+      assert.deepEqual(flag(FLAGS, { platform: ['linux'] }), { color: 'red', style: ['bold'], startText: 'LINUX' });
+    });
+
+    it('takes the attribute default for a value with no rule of its own, and the value\'s own rule over it', () => {
+      assert.deepEqual(flag(FLAGS, { audience: ['admin'] }), { style: ['underline'], endText: 'END' });
+      const both = '<prop att="audience" action="flag" color="red"/><prop att="audience" val="a" action="flag" color="blue"/>';
+      assert.deepEqual(flag(both, { audience: ['a'] }), { color: 'blue' });
+    });
+
+    it('does not flag by a value whose own rule is include, exclude or passthrough, even with a flag default', () => {
+      const body = '<prop att="audience" action="flag" color="red"/><prop att="audience" val="a" action="include"/>';
+      assert.equal(flag(body, { audience: ['a'] }), undefined);
+    });
+
+    it('unites the flags of every value and every attribute the element carries', () => {
+      assert.deepEqual(flag(FLAGS, { platform: ['linux', 'mac'], audience: ['x'], rev: ['r2'] }), {
+        color: 'red',
+        backcolor: 'yellow',
+        style: ['bold', 'italics', 'underline'],
+        startText: 'LINUX',
+        endText: 'END',
+      });
+    });
+
+    it('reads rev, which no include/exclude rule touches', () => {
+      assert.deepEqual(flag(FLAGS, { rev: ['r2'] }), { backcolor: 'green' });
+    });
+
+    it('does not read base, importance or status', () => {
+      assert.equal(flag('<prop att="status" val="new" action="flag" color="red"/>', { status: ['new'] }), undefined);
+    });
+
+    it('reads a props specialization by the name the rule gives', () => {
+      assert.deepEqual(flag('<prop att="region" val="eu" action="flag" color="red"/>', { region: ['eu'] }), { color: 'red' });
+    });
+
+    describe('style-conflict (FilterUtils.checkConflict)', () => {
+      const two = '<prop att="platform" val="linux" action="flag" color="red" backcolor="#111"/><prop att="platform" val="mac" action="flag" color="blue" backcolor="#222"/>';
+      const values = { platform: ['linux', 'mac'] };
+
+      it('uses the conflict color when two flags disagree', () => {
+        const f = flag(two + '<style-conflict foreground-conflict-color="black" background-conflict-color="gray"/>', values);
+        assert.deepEqual(f, { color: 'black', backcolor: 'gray' });
+      });
+
+      it('leaves two flags that agree alone', () => {
+        const same = '<prop att="platform" val="linux" action="flag" color="red"/><prop att="platform" val="mac" action="flag" color="red"/>';
+        assert.deepEqual(flag(same + '<style-conflict foreground-conflict-color="black"/>', values), { color: 'red' });
+      });
+
+      it('takes the first in file order when they disagree and no conflict color is set', () => {
+        assert.deepEqual(flag(two, values), { color: 'red', backcolor: '#111' });
+      });
+
+      it('judges color and backcolor apart', () => {
+        const f = flag(two + '<style-conflict background-conflict-color="gray"/>', values);
+        assert.deepEqual(f, { color: 'red', backcolor: 'gray' });
+      });
+    });
   });
 });

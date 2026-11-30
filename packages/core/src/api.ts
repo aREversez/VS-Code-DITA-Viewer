@@ -34,6 +34,7 @@ export type { SiteNavEntry, SiteXmlRenderInput, SiteXmlRenderResult } from './si
 export {
   PROFILE_ATTRS,
   ditavalAction,
+  ditavalFlagFor,
   ditavalProfileAttrs,
   isEmptyFilter,
   isExcluded,
@@ -45,7 +46,7 @@ export {
   profileValuesOfKeys,
   pruneExcluded,
 } from './profiling';
-export type { Ditaval, DitavalAction, DitavalRule, ProfileFilter, ProfileGroup, ProfileValues } from './profiling';
+export type { Ditaval, DitavalAction, DitavalFlag, DitavalRule, ProfileFilter, ProfileGroup, ProfileValues } from './profiling';
 export { collectMapEntries, collectDitamapRefs, getMapTitleText } from './render/mapTypeMap';
 // The parser and renderer entry points a host that renders by itself needs, and
 // what they take and return. Everything the VS Code viewer imports from the

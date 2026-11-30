@@ -258,7 +258,7 @@ Phase 1 is done when all of these hold:
 
 ## 4. Phase 2 design — Capabilities
 
-Status: draft 1 · 2026-11-27 · measured at `d0d7e25` (core 0.4.0). Steps 1, 2 (2a to 2c), 3 (3a, 3b), 4, 5, 6 (6a, 6b), 7 and 8a, 8b implemented (8c audited, not decided; F3 probed) (2c measured at the commit that adds it); the decisions in 4.9 were taken as recommended.
+Status: draft 1 · 2026-11-27 · measured at `d0d7e25` (core 0.4.0). Steps 1, 2 (2a to 2c), 3 (3a, 3b), 4, 5, 6 (6a, 6b), 7 and 8a, 8b implemented (8c decided: 8c-0 global default and 8c-1 flag reader and resolver in core implemented, 8c-2 preview drawing next; F3 probed) (2c measured at the commit that adds it); the decisions in 4.9 were taken as recommended.
 
 ### 4.1 Goals and non-goals
 
@@ -420,6 +420,14 @@ Step 8c-0 as built (found by the 8c audit; a filtering gap, not a flag one):
 - It is read into `Ditaval.defaultAction` (the last one wins), not into `rules`: `DitavalRule.att` stays a string, so the public type does not change for obsidian-dita. `ditavalAction` falls back to it after the attribute's own default, `isEmptyFilter` and the completeness shortcut count it, and the host payload carries it as `defaultAction` to the webview's own copy of the lookup. Book and Docsite renders in the extension pass no filter (the webview filters), so there was no host prune to change.
 - An existing row of `ditavalAgreement.test.ts`, "a prop with no att is not a global default", pinned the old answer in both readers; it now says the opposite, with the spec's example and the include/attribute-default overrides beside it. The webview table test stamps only what the renderer stamps (the ten attributes and the names the file adds): a default acts on every value the script is shown, so a harness that stamped `region` for a file that never names it modelled something the renderer does not do.
 - Not done: the duplicate-condition check does not report two att-less props (the spec calls it an error; structural validation is out of scope), and a specialization the DITAVAL never names is not read, where DITA-OT also learns it from `@specializations`. Both are in COVERAGE.md.
+
+Step 8c-1 as built (core only; no host draws a flag yet):
+
+- Decision (the user left 8c to me): implement the subset a preview can show, record the rest as unsupported. Done: `color`, `backcolor`, `style`, text `<startflag>` / `<endflag>`, `<revprop>`, `<style-conflict>`. Not done, in COVERAGE.md: `imageref` flags (nothing to load an image from in a preview), `changebar` (print only), `add-outputclass` and subject-scheme flagging (DITA-OT's own), `passthrough` (never changes what is shown).
+- `parseDitaval` puts the details on the rule (`DitavalRule.flag`, optional, so the public type only grows) and `<style-conflict>` on `Ditaval.styleConflict`. A `<revprop val action="flag">` is a rule on `rev`, as `DitaValReader.readProp` makes it (`attName = REV`). Colors must be a name or `#hex` and styles one of the five the spec lists: the values end up in an inline style and a class name in the webview, so anything else is dropped rather than passed on.
+- `ditavalFlagFor(ditaval, values)` follows `FilterUtils.getFlags` / `extCheckFlag`: for each value of each attribute the element carries (`rev` included, `base` / `importance` / `status` not), the rule of the value, else the attribute's own rule, and it counts only when that rule is a flag; the flags are united. `checkConflict` is followed for colors that differ: the conflict color when the file gives one. Deviation: DITA-OT writes one wrapper per flag, this resolves one merged flag, and without a conflict color the first color in file order wins. Judged apart for color and backcolor (DITA-OT blanks the color when only the background conflicts and no foreground conflict color is set, which looks like an accident).
+- A `<prop att="rev" action="flag">` is invalid by the spec but resolves here, as in DITA-OT; the include/exclude lookup still ignores `rev`.
+- Pure and portable: exported from `api.ts` and `portable.ts`, listed in `PORTABLE_PURE`, called in the tripwire. Kill tests: the file did not compile before the change (`ditavalFlagFor`, `DitavalRule.flag`, `Ditaval.styleConflict` missing). Mutations that each fail at least one test: own-rule-over-attribute-default, the conflict color, the `imageref` skip, the style whitelist, reading `rev`.
 
 **Windows.** `brokenRefs.ts` and `refEdits` choose `path/win32` or `path/posix` by a platform argument today. In core they take `path: PathOps` from the host. The portable path stays POSIX-only (3.8); the Windows tests build a `PathOps` over `path.win32` in the test helper.
 

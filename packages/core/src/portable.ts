@@ -45,7 +45,7 @@ export { parseDita, parseDitamap, preprocessEntities } from './parser/ditaParser
 export { MAP_STANDARD_TAG_TO_BASETYPE } from './parser/mapTagMap';
 export { lookupNamedEntity } from './parser/namedEntities';
 export { STANDARD_TAG_TO_BASETYPE } from './parser/standardTagMap';
-export { PROFILE_ATTRS, ditavalAction, ditavalProfileAttrs, isEmptyFilter, isExcluded, isValueExcluded, parseDitaval, profileGroups, profileKey, profileValuesOf, profileValuesOfKeys, pruneExcluded } from './profiling';
+export { PROFILE_ATTRS, ditavalAction, ditavalFlagFor, ditavalProfileAttrs, isEmptyFilter, isExcluded, isValueExcluded, parseDitaval, profileGroups, profileKey, profileValuesOf, profileValuesOfKeys, pruneExcluded } from './profiling';
 export { collectIndextermChips, findTopLevelIndextermsInSubtree } from './render/baseTypeMap';
 export { computeKeyrefSpacing, needsSpace } from './render/cjkSpacing';
 export { createBookRoleLabeler, extractText, getDisplayNameInfo, getMapTitleText, renderMapDocument } from './render/mapTypeMap';
