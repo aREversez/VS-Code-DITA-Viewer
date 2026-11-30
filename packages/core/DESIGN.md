@@ -43,7 +43,7 @@ Explicit non-goal: core is **not a DITA-OT replacement**. It does not aim at pub
 | Phase | Goal | Status | Exit criteria (summary) |
 | --- | --- | --- | --- |
 | 1. Decouple | Core runs with no Node built-ins and no process-wide state, behind injected I/O | Done: released as `core-0.4.0` | Portable entry bundles for the browser; Node and in-memory platforms render byte-identical HTML; two engines in one process do not interact; both consumers unchanged. Details in 3.7. |
-| 2. Capabilities | Fill in the DITA semantics hosts need, as host-neutral functions that return structured data | Done except the release (4.8 item 8): steps 1 to 9 implemented, criteria 1 to 7 checked in "Step 9 as built"; the version bump and tag are the maintainer's | Each capability is an engine function with fixture tests; a coverage table says supported / partial / unsupported; host features (e.g. the VS Code map checks) contain no DITA logic of their own. |
+| 2. Capabilities | Fill in the DITA semantics hosts need, as host-neutral functions that return structured data | Done except the release (4.8 item 8): steps 1 to 9 implemented, criteria 1 to 7 checked in "Step 9 as built"; released as `core-0.5.0` (criterion 8) | Each capability is an engine function with fixture tests; a coverage table says supported / partial / unsupported; host features (e.g. the VS Code map checks) contain no DITA logic of their own. |
 | 3. Ecosystem | An outside developer can use core without reading the extension's source | Roadmap only | Consumer-facing README and API reference; stable API tier separated from internals; three examples run in CI; semver policy written down. |
 
 Order matters: Phase 2 features are written against the engine interfaces from Phase 1, and Phase 3 documents an API that Phase 2 has finished changing.
@@ -258,7 +258,7 @@ Phase 1 is done when all of these hold:
 
 ## 4. Phase 2 design — Capabilities
 
-Status: draft 1 · 2026-11-27 · measured at `d0d7e25` (core 0.4.0). Steps 1 to 9 implemented (8c: global default, flag reader and resolver, preview drawing; F3 probed; 9: ownership check, revprop fix, docs) (2c measured at the commit that adds it); the decisions in 4.9 were taken as recommended.
+Status: draft 1 · 2026-11-27 · measured at `983a948` (core 0.5.0). Steps 1 to 9 implemented (8c: global default, flag reader and resolver, preview drawing; F3 probed; 9: ownership check, revprop fix, docs) (2c measured at the commit that adds it); the decisions in 4.9 were taken as recommended.
 
 ### 4.1 Goals and non-goals
 

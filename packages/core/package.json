@@ -1,6 +1,6 @@
 {
   "name": "@dita-viewer/core",
-  "version": "0.4.0",
+  "version": "0.5.0",
   "description": "Host-agnostic DITA engine: parsing, key and reference resolution, conditional processing, diagnostics, project analysis and HTML rendering. Shared by the VS Code DITA Viewer and obsidian-dita.",
   "keywords": [
     "dita",

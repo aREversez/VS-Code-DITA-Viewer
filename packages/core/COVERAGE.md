@@ -8,7 +8,7 @@ Statuses: **supported** (a passing test pins it), **partial** (works for the com
 **unsupported** (not done; stated whether it is planned), **unverified** (not yet probed; the step that will probe it; none is left),
 **out of scope** (decided not to do).
 
-Measured at core 0.4.0. Tests are under `packages/core/test/`; the probes written for this table are in
+Measured at core 0.5.0. Tests are under `packages/core/test/`; the probes written for this table are in
 `coverage/referenceResolution.test.ts`, where a skipped test states the behaviour DITA 1.3 asks for and the step
 that switches it on (none is left).
 
