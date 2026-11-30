@@ -98,7 +98,7 @@ Duplicate topics (same file referenced multiple times) are shown with a skip mes
 Content carrying DITA's `select-atts` group (`props`, `platform`, `product`, `audience`, `otherprops`, `deliveryTarget` — the `filter-atts` member DITA 1.3 added, deprecating the DITA 1.2 `@print` — `base`, `importance`, `rev`, `status`) is highlighted with a small label naming the attribute/value that matched, mirroring Oxygen's own conditional-processing display. Two toolbar buttons control this, available in both topic and map/book preview:
 
 - **Flags** (on by default) — toggles the highlighting on/off without a re-render.
-- **Filter** — opens a panel listing every attribute/value combination found in the document as checkboxes; unchecking one actually hides the matching content, for previewing what a given build/audience would see. The panel's **DITAVAL** row loads a `.ditaval` file (**Choose…** / **Change…** / **Clear**): the values it excludes are unticked and greyed out and their content is hidden, exactly as a DITA-OT build with that file would leave it out; hand-picked boxes stay as they were underneath, so clearing the file restores them. The chosen file is remembered per document.
+- **Filter** — opens a panel listing every attribute/value combination found in the document as checkboxes; unchecking one actually hides the matching content, for previewing what a given build/audience would see. The panel's **DITAVAL** row loads a `.ditaval` file (**Choose…** / **Change…** / **Clear**): the values it excludes are unticked and greyed out and their content is hidden, exactly as a DITA-OT build with that file would leave it out; hand-picked boxes stay as they were underneath, so clearing the file restores them. The chosen file is remembered per document. A `<prop action="flag">` (with `color`, `backcolor`, `style`, or a text `<startflag>` / `<endflag>`) and a `<revprop>` colour and mark the flagged content in the preview.
 
 In map/book view, a `topicref`'s own profiling attributes (set directly in the ditamap source) cascade down to every descendant `topicref` that doesn't set its own value for the same attribute — a child's own value replaces, rather than merges with, an inherited one. This is a separate scope from a topic's own inline profiling: opening a `.dita` file directly only ever reads that file's own markup, regardless of what any ditamap referencing it says.
 
@@ -467,6 +467,28 @@ location for verification.
   not detected. This applies to the DITA-OT transform path; the preview
   resolves keys in child nodes normally.
   (CHANGELOG 1.0.9 feature note, `media/dita-ot-plugins/com.dita-viewer.cjk-spacing/plugin.xml:17`)
+
+### Conditional processing (DITAVAL)
+
+- **Export as HTML ignores the DITAVAL and the Filter panel.** The preview hides
+  what the file excludes and draws its flags, but Export as HTML (a topic or a
+  map) takes no filter, so the exported file holds everything, unflagged. Use
+  the DITA-OT Transform with the `.ditaval` for a filtered build.
+  (`@dita-viewer/core`, `COVERAGE.md`, "Single-topic preview with a profile / DITAVAL filter")
+
+- **Flags are drawn in the preview only, and in part.** Flags that name an
+  image (`imageref`), `changebar` and `passthrough` are not drawn, and the
+  outline rows do not show flags. Where several flags apply to one element the
+  preview draws one merged flag (the first colour in file order, or the
+  `<style-conflict>` colour), where DITA-OT wraps the content once per flag.
+  (`@dita-viewer/core`, `profiling.ts`, `ditavalFlagFor`)
+
+- **A props specialization the DITAVAL never names is not read.** The preview
+  learns which attribute names to filter on from the `<prop att>` values in the
+  file, not from the topic's `@specializations` as DITA-OT does. A
+  `<prop action="exclude"/>` with no `att` therefore keeps a directly written
+  `region="eu"` that no rule mentions, where DITA-OT would exclude it.
+  (`@dita-viewer/core`, `profiling.ts`, `ditavalProfileAttrs`)
 
 ### Key scope
 

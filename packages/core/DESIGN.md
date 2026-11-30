@@ -43,7 +43,7 @@ Explicit non-goal: core is **not a DITA-OT replacement**. It does not aim at pub
 | Phase | Goal | Status | Exit criteria (summary) |
 | --- | --- | --- | --- |
 | 1. Decouple | Core runs with no Node built-ins and no process-wide state, behind injected I/O | Done: released as `core-0.4.0` | Portable entry bundles for the browser; Node and in-memory platforms render byte-identical HTML; two engines in one process do not interact; both consumers unchanged. Details in 3.7. |
-| 2. Capabilities | Fill in the DITA semantics hosts need, as host-neutral functions that return structured data | Designed (section 4); steps 1 and 2 (2a to 2c) implemented | Each capability is an engine function with fixture tests; a coverage table says supported / partial / unsupported; host features (e.g. the VS Code map checks) contain no DITA logic of their own. |
+| 2. Capabilities | Fill in the DITA semantics hosts need, as host-neutral functions that return structured data | Done except the release (4.8 item 8): steps 1 to 9 implemented, criteria 1 to 7 checked in "Step 9 as built"; the version bump and tag are the maintainer's | Each capability is an engine function with fixture tests; a coverage table says supported / partial / unsupported; host features (e.g. the VS Code map checks) contain no DITA logic of their own. |
 | 3. Ecosystem | An outside developer can use core without reading the extension's source | Roadmap only | Consumer-facing README and API reference; stable API tier separated from internals; three examples run in CI; semver policy written down. |
 
 Order matters: Phase 2 features are written against the engine interfaces from Phase 1, and Phase 3 documents an API that Phase 2 has finished changing.
@@ -258,7 +258,7 @@ Phase 1 is done when all of these hold:
 
 ## 4. Phase 2 design — Capabilities
 
-Status: draft 1 · 2026-11-27 · measured at `d0d7e25` (core 0.4.0). Steps 1, 2 (2a to 2c), 3 (3a, 3b), 4, 5, 6 (6a, 6b), 7 and 8a, 8b implemented (8c decided and implemented: 8c-0 global default, 8c-1 flag reader and resolver in core, 8c-2 preview drawing; F3 probed) (2c measured at the commit that adds it); the decisions in 4.9 were taken as recommended.
+Status: draft 1 · 2026-11-27 · measured at `d0d7e25` (core 0.4.0). Steps 1 to 9 implemented (8c: global default, flag reader and resolver, preview drawing; F3 probed; 9: ownership check, revprop fix, docs) (2c measured at the commit that adds it); the decisions in 4.9 were taken as recommended.
 
 ### 4.1 Goals and non-goals
 
@@ -437,6 +437,21 @@ Step 8c-2 as built (the preview draws flags; extension only):
 - Not done: flags on outline rows, in Export as HTML (it takes no DITAVAL) and in the Obsidian preview (`packages/core/styles/dita-content.css` has no flag rules, and the plugin does not call the resolver).
 
 Step 9 correction to 8c-1: it ignored a `<revprop>` with no `val`. DITA 1.3.2 (ditaval-revprop) makes that the default for any `rev` value, and DITA-OT keys it (REV, null) like an attribute default. Found while rewriting the COVERAGE `rev` rows against the spec; the reader now keeps it as a rule on `rev` with no `val`. The same reading says a revprop's actions are include, passthrough and flag, so there is no revprop exclude.
+
+Step 9 as built (closing the phase):
+
+- `check:analysis-ownership` (`scripts/check-analysis-ownership.cjs`, wired into `verify` after `check:cycles`): fails when a non-test file under `src/` imports `sax`, is named after a module of the 4.2 table that moved, declares its own profiling attribute list, defines a DITAVAL reader or lookup, or reads `<prop>` elements by hand. The webview filter script keeps its own lookup (a page cannot import core) and is exempt from the last two rules; the agreement tables pin that copy. It checks the usual ways a copy returns, not intent.
+- The step also fixed one defect of 8c-1 (a `<revprop>` with no `val`, see the correction above) and corrected two wrong COVERAGE rows: `rev` is not filterable (a revprop has no exclude), and book and site in the extension are filtered by the webview, not pruned in the host.
+- Exit criteria, measured at the Step 9 commits:
+  1. **Holds.** The 4.2 modules are gone from `src/` apart from `findDitaReferences.ts` (stays by design, step 7); `check:cycles` and `check:analysis-ownership` are green, and the latter fails on each planted violation (12 tests, three mutations of the script each fail one).
+  2. **Holds.** `test/analysis/checksConformance.test.ts`, `test/platform/crawlConformance.test.ts` and `graphConformance.test.ts` compare the Node disk with the in-memory platform for every corpus map (issues, unreferenced result, crawl, graph); part of `npm run test:core`, green.
+  3. **Holds.** `test/platform/tripwire.test.ts` calls every pure export, `runChecks`, `crawlMaps` and `analysisHostFromFileSystem` among them, over a platform that throws; `exportKinds.test.ts` classifies them. Green.
+  4. **Holds for what can run here.** `check:completeness` hashes `8d7b74f761f0bc4441f80852aaa8c798` at `d0d7e25` (built with its own core linked) and at the Step 9 tip, and `oxygen-diff.cjs` over the committed sample report hashes `e0176206c9b7a5c8d02667b694084256` at both. Not run: `:run` needs an Oxygen installation and `:real` a private map and an Oxygen report, neither available here.
+  5. **Holds.** Every row of COVERAGE.md has a status and evidence; each `partial` / `unsupported` row says what is missing (checked by reading the table: 23 rows in the two tables, and the two out-of-scope notes).
+  6. **Holds.** `check:core-pack` and `check:core-portable` green.
+  7. **Holds for the 29 names, with one caveat that is not Phase 2's.** obsidian-dita `main` (on core 0.2.3) was installed with the packed tarball, changing only its dependency line: every import resolves, its 390 tests pass, and its typecheck reports one error, `completionEnv.ts(84)`: a `KeySpace` literal without the `scopes` field that `423a63a` (2026-11-01, in core 0.2.4) made required. The same single error appears against the `core-0.4.0` tag, so Phase 2 adds none. Fixing it means one line in obsidian-dita (`scopes`), outside this repository; reported to the maintainer, not changed here.
+  8. **Not done.** The release is the maintainer's: version bump and `core-0.5.0` tag.
+- README: the core README's opening sentence and the npm description now carry the scope of 1.1 plus project analysis, because Phase 1's criteria are met and the capabilities are tested. The extension README's tagline is unchanged. Its Known limitations gained "Conditional processing (DITAVAL)": Export as HTML ignores the DITAVAL and Filter panel, flags are partial and preview-only, a specialization the file never names is not read.
 
 **Windows.** `brokenRefs.ts` and `refEdits` choose `path/win32` or `path/posix` by a platform argument today. In core they take `path: PathOps` from the host. The portable path stays POSIX-only (3.8); the Windows tests build a `PathOps` over `path.win32` in the test helper.
 

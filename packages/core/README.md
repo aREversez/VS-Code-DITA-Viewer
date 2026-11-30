@@ -1,6 +1,6 @@
 # @dita-viewer/core
 
-Host-neutral DITA parsing and HTML rendering. It lives in the
+A host-agnostic DITA processing engine: DITA parsing, key and reference resolution, conditional processing (profiling and DITAVAL, with flags), diagnostics, project analysis (completeness checks, unreferenced resources, broken references, the reference graph) and HTML rendering for preview and in-app display. It lives in the
 [VS Code DITA Viewer](https://github.com/aREversez/VS-Code-DITA-Viewer)
 repository, under `packages/core`, and is shared with
 [obsidian-dita](https://github.com/aREversez/obsidian-dita), which installs it
