@@ -531,8 +531,15 @@ describe('flags of a .ditaval', () => {
       assert.deepEqual(d.rules, [{ att: 'rev', val: 'r2', action: 'flag', flag: { color: 'green', startText: 'NEW' } }]);
     });
 
-    it('ignores a revprop with no val or an action other than flag', () => {
-      assert.deepEqual(flags('<revprop action="flag" color="red"/><revprop val="r" action="exclude"/>').rules, []);
+    // DITA 1.3.2 langRef/ditaval/ditaval-revprop: "If the val attribute is absent, then the revprop element
+    // declares a default behavior for any value in the rev attribute"; DITA-OT: readProp keys it (REV, null).
+    it('reads a revprop with no val as the flag for any rev value', () => {
+      assert.deepEqual(flags('<revprop action="flag" color="red"/>').rules, [{ att: 'rev', action: 'flag', flag: { color: 'red' } }]);
+    });
+
+    // Allowed actions of a revprop are include, passthrough and flag (no exclude): the others change nothing here.
+    it('ignores a revprop whose action is not flag', () => {
+      assert.deepEqual(flags('<revprop val="r" action="exclude"/><revprop val="r" action="include" color="red"/>').rules, []);
     });
 
     it('reads style-conflict', () => {
@@ -582,6 +589,12 @@ describe('flags of a .ditaval', () => {
         startText: 'LINUX',
         endText: 'END',
       });
+    });
+
+    it('flags any rev value by a revprop with no val, and a value\'s own revprop wins over it', () => {
+      const body = '<revprop action="flag" color="red"/><revprop val="r2" action="flag" color="blue"/>';
+      assert.deepEqual(flag(body, { rev: ['r1'] }), { color: 'red' });
+      assert.deepEqual(flag(body, { rev: ['r2'] }), { color: 'blue' });
     });
 
     it('reads rev, which no include/exclude rule touches', () => {

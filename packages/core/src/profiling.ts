@@ -213,9 +213,11 @@ export function parseDitaval(xml: string): Ditaval {
     if (node.name === 'prop' || node.name === 'revprop') {
       if (!a.action || !ACTIONS.has(a.action)) return;
       if (node.name === 'revprop') {
-        // A revprop is a flag on rev (DITA-OT: readProp gives it att REV); it has no other action.
-        if (a.action !== 'flag' || !a.val) return;
-        const rule: DitavalRule = { att: 'rev', val: a.val, action: 'flag' };
+        // A revprop is a flag on rev (DITA-OT: readProp gives it att REV). Its actions are include, passthrough and
+        // flag, so only flag changes anything here; with no val it is the default for any rev value (ditaval-revprop).
+        if (a.action !== 'flag') return;
+        const rule: DitavalRule = { att: 'rev', action: 'flag' };
+        if (a.val) rule.val = a.val;
         rules.push(rule);
         startFlag(rule, a);
         return;

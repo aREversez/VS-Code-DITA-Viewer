@@ -384,6 +384,7 @@ describe('Filter panel: DITAVAL flags', () => {
       ['no conflict color: first wins', '<val><prop att="platform" val="linux" action="flag" color="red"/><prop att="platform" val="windows" action="flag" color="blue"/></val>'],
       ['start and end text across attributes', '<val><prop att="audience" val="admin" action="flag"><startflag><alt-text>A</alt-text></startflag></prop><prop att="product" val="pro" action="flag"><endflag><alt-text>P</alt-text></endflag></prop></val>'],
       ['revprop', '<val><revprop val="r2" action="flag" color="green" style="overline"/></val>'],
+      ['revprop with no val is the default, its own value wins', '<val><revprop action="flag" color="gray"/><revprop val="r2" action="flag" color="green"/></val>'],
       ['specialization', '<val><prop att="region" val="eu" action="flag" color="orange"/></val>'],
       ['status is not read', '<val><prop att="status" val="draft" action="flag" color="red"/></val>'],
     ];
