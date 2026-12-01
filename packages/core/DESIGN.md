@@ -1,7 +1,7 @@
 # @dita-viewer/core — Design: toward a host-agnostic DITA engine
 
 Status: draft 1 · 2026-11-26 · Phase 1 implemented 2026-11-27 · measured at `e739149` (core 0.3.0)
-Phase 1 is designed in full (section 3). Phase 2 is designed in section 4; step 1, step 2 (2a to 2c), step 3 (3a, 3b), step 4, step 5 and step 6 (6a, 6b) are implemented; the 4.9 decisions were taken as recommended. Phase 3 is roadmap only (section 1) and is meant to be designed later.
+Phase 1 is designed in full (section 3). Phase 2 is designed in section 4; step 1, step 2 (2a to 2c), step 3 (3a, 3b), step 4, step 5 and step 6 (6a, 6b) are implemented; the 4.9 decisions were taken as recommended. Phase 3 is designed in section 5 (draft 1, 2026-12-01, awaiting the maintainer's acceptance; decisions D1 to D6 in 5.3); nothing of it is implemented.
 
 ## 0. How to use this document
 
@@ -44,7 +44,7 @@ Explicit non-goal: core is **not a DITA-OT replacement**. It does not aim at pub
 | --- | --- | --- | --- |
 | 1. Decouple | Core runs with no Node built-ins and no process-wide state, behind injected I/O | Done: released as `core-0.4.0` | Portable entry bundles for the browser; Node and in-memory platforms render byte-identical HTML; two engines in one process do not interact; both consumers unchanged. Details in 3.7. |
 | 2. Capabilities | Fill in the DITA semantics hosts need, as host-neutral functions that return structured data | Done except the release (4.8 item 8): steps 1 to 9 implemented, criteria 1 to 7 checked in "Step 9 as built"; released as `core-0.5.0` (criterion 8) | Each capability is an engine function with fixture tests; a coverage table says supported / partial / unsupported; host features (e.g. the VS Code map checks) contain no DITA logic of their own. |
-| 3. Ecosystem | An outside developer can use core without reading the extension's source | Roadmap only | Consumer-facing README and API reference; stable API tier separated from internals; three examples run in CI; semver policy written down. |
+| 3. Ecosystem | An outside developer can use core without reading the extension's source | Designed in section 5 (draft 1, awaiting acceptance); not started | Consumer-facing README and API reference; stable API tier separated from internals; three examples run in CI; semver policy written down. |
 
 Order matters: Phase 2 features are written against the engine interfaces from Phase 1, and Phase 3 documents an API that Phase 2 has finished changing.
 
@@ -83,6 +83,8 @@ Candidate work items:
 
 Exit criteria: a developer can follow the README to render a map in Node and in a browser; the examples run in CI; the stable tier and the semver policy are documented.
 
+The design is section 5. It corrects two figures of this brief (the surface is 190 runtime names, not about 125; obsidian-dita imports 30 runtime names, not 29) and turns the three decisions below into options with costs (5.3).
+
 ### 1.6 Decisions
 
 Made:
@@ -92,7 +94,7 @@ Made:
 - I/O stays synchronous (see 3.8).
 - The release that ends Phase 1 is `core-0.4.0` (additive public API grows; the repository's convention is that a growing API is a minor bump).
 
-Deferred: package name and scope (Phase 3); async I/O (only if a real host cannot preload files; would need its own design); validation scope (Phase 2).
+Deferred: package name and scope (Phase 3; options in 5.3, D1, awaiting the maintainer); async I/O (only if a real host cannot preload files; would need its own design); validation scope (Phase 2).
 
 ## 2. Working agreements (all phases)
 
@@ -563,6 +565,294 @@ Merge (step 3b part 2), done on the maintainer's instruction to follow the recom
 
 A rule is taken at its word: `<prop att="id" ...>` filters elements by `id`, as the old reader did. The spec limits `att` to conditional-processing attributes and props specializations, but an instance file does not say which attributes are specializations.
 
+## 5. Phase 3 design — Ecosystem
+
+Status: draft 1 · 2026-12-01 · measured at `933175b` (core 0.5.0, tag `core-0.5.0`). Nothing is implemented. The decisions D1 to D6 in 5.3 are the maintainer's; the rest of the section assumes the recommended answers and says where an answer would change it.
+
+### 5.1 Goals and non-goals
+
+Goals:
+
+- **G1.** A small stable tier of the API, written down and enforced by a test, and an `/internal` tier with no promise, reached without breaking any pinned consumer (5.5).
+- **G2.** A developer can go from `npm install` to a rendered map in Node and in a browser from the README alone, and every snippet in it is run by CI.
+- **G3.** Three examples in `examples/` (Node CLI, browser app, non-editor server) that are workspace packages, built and run in CI.
+- **G4.** A semver policy and the criteria for 1.0 written down, and a go or no-go on 1.0 recorded at the end.
+- **G5.** The three decisions the brief defers to the start of this phase (package name and scope, separate repository, 1.0) taken explicitly, with their costs on the page.
+
+Non-goals:
+
+- New DITA capability, and any change to rendered output. A rendering change found on the way is reported and gets its own step, as in Phase 2.
+- The gaps recorded as not Phase 3 (Export as HTML ignoring the DITAVAL, flags outside the extension preview, the unsupported flag kinds, a specialization the DITAVAL never names, the Oxygen parity runs, the untested vscode glue). They are inputs to the 1.0 criteria (5.8, session 4), not work items.
+- Async I/O, structural validation, a documentation site beyond rendered Markdown and a generated reference (D6).
+- Moving the repository or renaming the package. Both are decisions (D1, D2); if the answer is "do it", it is its own design and its own sessions, not a step of this section.
+
+Preconditions (DESIGN 0, item 5): Phase 2 criteria 1 to 7 were checked and 8 is done (`npm view` lists 0.5.0 as `latest`, published 2026-11-30). What remains unrun is `check:completeness:run` and `:real`, which need the maintainer's Oxygen; they are inputs to the 1.0 criteria.
+
+### 5.2 Current state (measured) and corrections to the 1.5 brief
+
+Measured on 2026-12-01 on a fresh clone of `origin/dev` (`933175b`), after `npm ci` and `npm run build:core`. `npm run build:core && npm run check:completeness | md5sum` is `8d7b74f761f0bc4441f80852aaa8c798`, the baseline in the brief. obsidian-dita was cloned fresh at `main` = `aa5907a` (its 0.3.1 release).
+
+- **The surface is 190 runtime names, not "about 125".** 125 was the figure at 0.4.0; 0.5.0 added 65. With types the root exports 297 names (190 values, 107 type-only). `/portable` has 142 values: 51 root names are not there at top level (50 are engine methods; `BASE_TYPE_RENDERERS` is Node-only), and `createEngine`, `createMemoryFileSystem` and `posixPath` are added. `/node` has 2. `Engine` has 50 methods.
+- **Appendix A's consumer command undercounts.** It reads single-line imports only, and prints 76 for the extension. A script that also reads multi-line imports, `import type` and `type` specifiers finds 139 distinct names (103 runtime, 36 type-only; 138 from the root, 1 from `/node`). The tiering session adds that script as `scripts/list-core-imports.cjs` and Appendix A points to it.
+- **Who uses the 190 runtime names** (the extension's `src/` and tests, obsidian-dita's `packages/obsidian-plugin` `src/` and tests):
+
+  | Used by | Names |
+  | --- | --- |
+  | both consumers' source | 15 |
+  | obsidian-dita only | 15 |
+  | the extension's source only | 88 |
+  | tests only (the extension's) | 11 |
+  | no file of either consumer | 61 |
+
+- **obsidian-dita** is a monorepo (`packages/obsidian-plugin`). It pins `@dita-viewer/core` at exactly `0.5.0` there, imports **30 runtime and 12 type names**, all from the root entry (Appendix A's 29 was at 0.2.3), plus the stylesheet `@dita-viewer/core/styles/dita-content.css`. It uses neither `/portable` nor `/node`. The tracked `main.js` and `styles.css` at its root are build outputs, rebuilt in a commit after each bump.
+- **The extension is the heavy user of internals**: 69 files import the package, 103 runtime names in `src/`; 80 of them are outside the first-cut stable tier below. Its tests and one script (`scripts/extract-dita-class.cjs`) also read core's `dist/*.js` files by path; the layout of `dist/` is not API, but something in this repository depends on it.
+- **Consumers observe rendered HTML.** obsidian-dita has golden HTML tests. Its bump to 0.5.0 (`a94c2d8`) re-recorded `topic.html` because core commit `20f5f94` changed the link text of an `<xref keyref>` whose target has no title. That is a correct change in a minor release, and it is also a consumer-visible change that no signature records. D5 decides what the policy says about it.
+- **A type became required in a patch release once**: `KeySpace.scopes` (core 0.2.4, commit `423a63a`) broke obsidian-dita's typecheck (the caveat in 4.8, item 7). The policy in 5.4 is written around that case.
+- **Release history**: 0.0.0-stage on 2026-10-24 to 0.5.0 on 2026-11-30, 11 versions in 37 days; the root grew 125 to 190 in the last minor.
+- **Documentation as it is.** `packages/core/README.md` opens with a consumer-oriented paragraph and an origin table (which files were copied from which commit), then "Changing the shared files", the entry points, "Two builds" and "Publishing". There is no quickstart for Node (the only snippet is the in-memory one). Two statements need checking by the docs session: "keep the version at 0.x until the host-token and selector gaps are closed", and `git push --follow-tags` (README and the header of `release-core.yml`), where the working agreement pushes the tag by name. Core has no `CHANGELOG.md` (the root one is the extension's). The tarball ships `dist`, `dist-esm`, `styles`, the README and the licence: `COVERAGE.md` and `DESIGN.md` are not in it, so a relative link from the npm page leads nowhere.
+- **Build and CI shape**: workspaces are `packages/*`; `.vscodeignore` excludes `packages/**` but would not exclude `examples/**`; `lint` covers `src/`, `packages/core/src/` and `scripts/`; `release-core.yml` runs `npm ci` for the whole repository; CI has Node 20 and 22 on three operating systems, a vsix `package` job (which also runs `check:core-pack`) and a Playwright `visual` job with a cached Chromium.
+- **An observation, not a defect of this phase**: `findUnreferencedResources` is exported and tested, but the extension does not call it. `unreferencedResourcesUi.ts` imports its parts (`listFilteredFiles`, `normalizeFilters`, `referencedPaths`) and assembles the search itself. Not changed here; it matters only for the evidence rule in 5.4, and I would like to know if there is a reason (progress, cancellation).
+
+### 5.3 Decisions (options, costs, recommendation)
+
+**D1. Package name and scope.**
+
+| Option | Cost | Note |
+| --- | --- | --- |
+| A. Keep `@dita-viewer/core`. | None now. | `dita-viewer` is also the name of the extension, so the scope reads as a product name. A scope is a namespace, not a claim about content, and the brand already spans three artifacts (extension, plugin, engine). |
+| B. Rename now, before the docs promote the name. | New package, republish, `npm deprecate` on the old one, which stays on the registry for good. 69 + 24 files change an import specifier (mechanical), plus the stylesheet subpath, `release-core.yml`, `check-core-pack.mjs`, the trusted-publisher setup (owner, repository and workflow must match), obsidian-dita's pin and every doc. | I checked the registry: `dita-engine`, `dita-core`, `@dita/core`, `@dita/engine`, `@dita-js/core`, `@ditajs/core`, `@dita-engine/core` all answer 404 (no package). That does not show that a scope is free to claim; I cannot check scope ownership without logging in. No name was reserved. |
+| C. Keep it for 1.0 and publish a second, neutral package later that re-exports it. | A second package to maintain; two names forever. | Only worth it if the name turns out to cost adoption, which nothing measured shows. |
+
+Recommendation: **A**, and record that after 1.0 the name does not change. The cost of B grows with every release, so if the maintainer wants B it should be decided before the docs session (5.8, session 2), because that is where the name is promoted.
+
+**D2. Separate repository: are the 1.6 triggers met?** Two or more are needed.
+
+| Trigger (1.6) | Measured 2026-12-01 | Met |
+| --- | --- | --- |
+| A third-party consumer or contributor exists | None found. A GitHub code search for `@dita-viewer/core` lists this repository only; it does not list obsidian-dita (the maintainer's own) either, so it is weak evidence. npm downloads and dependents could not be read from this environment, and GitHub's contributors API is not enabled in this session. | No (maintainer to confirm) |
+| The API is tiered and near 1.0 | Not tiered yet; 65 names were added in the last minor. | No, expected to be true after session 1 and decided in session 4 |
+| Core changes no longer need paired extension changes | Last 200 commits (2026-10-30 to 2026-11-30): 43 touch core and something else, 43 touch core alone, 114 touch only the rest. 50% of core-touching commits are paired, the same share as on 2026-11-26 (20 of 40). Of the last 60: 20 paired, 36 core-only. | No |
+| The docs and examples need their own site | The plan (5.6, 5.7) is rendered Markdown plus a generated reference, built in this repository's CI. | No |
+
+Zero or one of four. Options: stay; split now; split at 1.0. Cost of splitting now, beyond the list in 1.6: the extension's `*` workspace link becomes a version range, so a core change stops reaching the extension at its next build (the loop that has carried Phases 1 and 2), the examples and CI would be built in the new repository while the API is still moving, and half of core's commits would become two commits in two repositories. Cost of staying: examples add CI time to every push (5.7) and a core tag and an extension tag share a history. Recommendation: **stay**; measure the four triggers again in session 4 and record the numbers.
+
+**D3. Readiness for 1.0.**
+
+| Option | For | Against |
+| --- | --- | --- |
+| A. 1.0 at the end of this phase. | A clear signal; the tiering exists. | The tier will have survived no release cycle; the surface changed by 65 names in the last minor; the Oxygen parity runs have never been run by an agent; the name decision is fresh. |
+| B. Stay 0.x through the phase, write the criteria, decide in session 4. | Costs nothing; the criteria get measured. | 0.x tells consumers "may change", which is accurate today. |
+| C. Do not promise 1.0. | Nothing to maintain. | The brief's goal (an outside developer can rely on it) needs a promise somewhere; the policy in 5.4 gives one for the stable tier even on 0.x. |
+
+Recommendation: **B**. Proposed criteria, each checked in session 4 and recorded as a table with its measured state:
+
+1. The stable tier exists, is pinned by the API report, and has had at least one release (0.6.x) in which no stable name or signature changed except by addition.
+2. The deprecated root aliases are removed in a release (0.7.0) with the paired obsidian-dita patch verified (5.5).
+3. The README quickstarts and the three examples run in CI, and every stable name appears in an example, a snippet or obsidian-dita's imports.
+4. The semver policy and a core `CHANGELOG.md` are published in the tarball.
+5. `check:completeness:run` and `:real` have been run by the maintainer once against this release; any diff is explained.
+6. The synchronous I/O contract (1.6) is part of the 1.0 promise, written as such: an async host would need a new entry, not a change.
+7. D1 is final, D5 is written, and the 1.6 triggers are re-measured.
+
+**D4. Shape of the tiers.**
+
+| Option | Note |
+| --- | --- |
+| A. Two tiers: stable at the entries, internal at `/internal` (and `/portable/internal`). | What the brief says. All 30 names obsidian-dita imports fit the stable tier; the editor-support helpers it uses (`collectIds`, `collectRefEntries`, `complete`, `collectMapSymbols` and friends) are real capabilities, so they are stable rather than a third tier. |
+| B. Three tiers: stable, a stable-but-optional `/editor` subpath for language-service helpers, internal. | Nicer for tree shaping and docs, more subpaths to keep working in four resolution modes (`check-core-pack` has three today), and obsidian-dita would have to change imports for 17 names. |
+| C. One subpath per capability (`/render`, `/analysis`, `/profiling`, ...). | Best shape for a reference, worst for a package whose consumers all import from the root today. |
+
+Recommendation: **A**, with the engine settled the same way (5.4): `Engine` has 50 methods, 11 of them stable.
+
+**D5. What is promised about rendered HTML.** Options: (A) nothing, as a bug fix may change it; (B) the class names and structure that `dita-content.css` and `TOKENS.md` select on are part of the stable contract, and any other change to the output is allowed in a minor release with a CHANGELOG entry "Output", never in a patch release; (C) output is frozen between majors. C would have blocked `20f5f94`, which was a correct DITA fix. Recommendation: **B**. It matches what a host actually depends on (the stylesheet, which it ships next to the HTML) and gives golden-test owners a place to look.
+
+**D6. Tool for the generated API reference.**
+
+| Option | Cost |
+| --- | --- |
+| A. TypeDoc over the entries, HTML into `docs/api` in CI, uploaded as a CI artifact (publishing it to GitHub Pages is a later, separate choice). | One devDependency (not a runtime dependency, so the `sax`-only rule holds). I believe it takes several entry points and can exclude `/internal`, but I have not run it; step B3 starts with a throwaway run and falls back to option B if it cannot. |
+| B. A script over the TypeScript compiler API (already a devDependency) that writes `API.md` from the built `.d.ts` and the JSDoc. | About 200 lines to own; no new dependency; the same walk feeds the API report (5.4). |
+| C. No reference; the `.d.ts` and JSDoc are the reference. | Cheapest; the brief asks for a generated reference. |
+
+Recommendation: **A**, with B as the fallback; the API report in 5.4 is a separate script either way.
+
+### 5.4 Interfaces: tiers, entries and policy
+
+**Entries.** One new pair, in the shape the package already has (3.5):
+
+| Entry | Tier | Platform |
+| --- | --- | --- |
+| `@dita-viewer/core` | stable (plus deprecated aliases until 0.7.0) | installs the Node default runtime, as now |
+| `@dita-viewer/core/portable` | stable (plus deprecated aliases until 0.7.0) | no Node |
+| `@dita-viewer/core/node` | stable | Node |
+| `@dita-viewer/core/internal` | internal | installs the Node default runtime |
+| `@dita-viewer/core/portable/internal` | internal | no Node; pure internals, plus `asInternal(engine)` |
+| `.../styles/dita-content.css`, `.../styles/TOKENS.md` | stable (the selectors and the token list) | none |
+
+Each new entry gets `types`, `module` and `default` conditions and a `typesVersions` line, and `check-core-pack` covers it in all its resolution modes. A single `/internal` could not serve browser hosts, which is the reason the pair exists: the same reason the root and `/portable` are two entries.
+
+**Source of truth.** `src/apiTiers.ts` lists the stable runtime names and the stable type names, ASCII-sorted like `PORTABLE_PURE`; everything else is internal. A test classifies every export of every entry, fails on a name in neither tier, and a script (5.5) derives the type list from the signatures of the stable names, so a stable function cannot expose a type outside the stable tier.
+
+**Criteria for the stable tier.** A name is stable when all of these hold:
+
+1. It is something a host calls or constructs (an entry point, its input and result types, its options), not a building block of one.
+2. Something outside its own tests uses it: obsidian-dita, an example, or a README snippet. The extension's use alone is not evidence, because the extension is the main client of internals.
+3. Its signature mentions no internal type, and it is not a cache, budget, overlay or test hook.
+4. It has a one-line JSDoc summary, and a row in `COVERAGE.md` if it implements a DITA feature.
+
+Promotion is additive and may happen in any minor release. Demotion goes through the deprecation cycle.
+
+**First cut** (measured against the criteria; the tiering session regenerates and the maintainer reviews it). 50 root runtime names, plus 5 on the subpaths (`createEngine`, `createMemoryFileSystem`, `posixPath` on `/portable`; `nodePlatform`, `createNodeEngine` on `/node`):
+
+- Parse and render (7): `parseDita`, `parseDitamap`, `preprocessEntities`, `renderTopicXml`, `renderMapXml`, `renderBookXml`, `renderSiteXml`.
+- Keys, references and titles (15): `buildKeyMapForDocument`, `buildKeySpaceForDocument`, `getKeyDefs`, `createKeyScopeIndex`, `decodeHrefPart`, `splitRefFragment`, `collectIds`, `collectRefEntries`, `collectReferenceableFiles`, `toRelativeHref`, `IMAGE_EXT`, `offsetToLineCol`, `extractText`, `getDisplayNameInfo`, `getMapTitleText`.
+- Conditional processing (8): `parseDitaval`, `isExcluded`, `isEmptyFilter`, `ditavalAction`, `ditavalFlagFor`, `profileGroups`, `profileValuesOfKeys`, `pruneExcluded`.
+- Diagnostics, completion, outline (5): `collectDiagnostics`, `complete`, `collectMapSymbols`, `collectTopicSymbols`, `issueToDiagnostic`.
+- Project analysis (13): `crawlMaps`, `analysisHostFromFileSystem`, `runChecks`, `optionsFromSettings`, `CHECK_IDS`, `DEFAULT_COMPLETENESS_OPTIONS`, `MESSAGE_TEMPLATES`, `formatMessage`, `findUnreferencedResources`, `findBrokenRefs`, `proposeFixes`, `computeRefEdits`, `buildReferenceGraph`.
+- Read boundary (2): `setReadRoots`, `isPathInside`. Not in the brief: the HTTP example (5.7) shows that any host that serves paths needs them, so they pass criterion 1 and 2 through the example.
+
+All 30 runtime names obsidian-dita imports are in it. 23 of the extension's 103 are. Nine of the 50 have no consumer file today (`DEFAULT_COMPLETENESS_OPTIONS`, `analysisHostFromFileSystem`, `buildKeyMapForDocument`, `buildReferenceGraph`, `findUnreferencedResources`, `isEmptyFilter`, `isPathInside`, `issueToDiagnostic`, `pruneExcluded`); 5.7 assigns each to an example or a snippet so criterion 2 holds by the end of session 3. On the engine: 11 of its 50 methods are stable (`buildKeyMapForDocument`, `buildKeySpaceForDocument`, `collectDiagnostics`, `collectReferenceableFiles`, `isPathInside`, `renderBookXml`, `renderMapXml`, `renderSiteXml`, `renderTopicXml`, `setReadRoots`, `toRelativeHref`). The other 140 root names (everything outside the list: the render tables and caches, the overlays, the resolvers, the `@class` and XML-scan helpers, the language-position helpers) are internal. The extension keeps using them, from `/internal`.
+
+**The types.** A name used by a stable signature is stable. This is computed, not listed (5.5), and is not measured in this plan.
+
+**Semver policy** (goes into the README and the core `CHANGELOG.md` in session 2):
+
+- Covered: the stable names of every entry, the entry paths in the `exports` map, the stylesheet paths, the token list of `TOKENS.md`, and the rendered-HTML contract of D5.
+- Not covered: `/internal` and `/portable/internal`, the layout of `dist/`, deprecated aliases (they follow the deprecation rule), names ending in `ForTesting`, the wording of English messages (`Issue.message` is a convenience; the code and arguments are the contract), and anything the API report does not list.
+- While 0.x, a breaking change to a stable name is made only in a minor release and is listed under "Breaking" in the CHANGELOG; a removal or rename is preceded by a release that deprecates it. A patch release changes no stable signature and adds no required field to an input type.
+- Input and result types differ. A result type may gain fields. An input type, one a host builds (a `KeySpace` literal in obsidian-dita's `completionEnv.ts`, a render input), may gain optional fields only. This is the `KeySpace.scopes` lesson.
+- A deprecation is a `@deprecated` JSDoc tag and a CHANGELOG entry "Deprecated" that names the replacement. Core never logs (principle: no `console`), so a consumer that does not use TypeScript gets no warning; accepted while 0.x.
+- After 1.0 the word "minor" in the lines above becomes "major", and deprecations last at least one minor release.
+
+**API report.** `scripts/check-core-api.mjs` (part of `verify`) reads the built `.d.ts` of each entry through the TypeScript compiler API and writes one line per exported name (kind and normalized signature) to `packages/core/api/<entry>.api.txt`, committed. It fails when the committed file differs from the build; a change is a deliberate commit that a reviewer sees as a diff. The alternative, api-extractor, also gives release tags, but it takes one entry point per configuration, so it would need five of them, and the tiers here are subpaths and need no tags.
+
+### 5.5 Mechanism: moving names without breaking a pinned consumer
+
+The tension, stated plainly: principle 3 says existing exports keep their names, and tiering moves most of them. What resolves it is the order of operations, and the measured fact that obsidian-dita imports no internal name.
+
+**Rule: add before you remove; remove only in a paired, announced release.** Two core releases:
+
+1. **`core-0.6.0` adds.**
+   - `/internal` and `/portable/internal` exist and hold every internal-tier name (the same functions: the modules are shared).
+   - Every internal-tier name stays at the root and in `/portable`, unchanged at run time, as a deprecated alias:
+
+     ```ts
+     /** @deprecated Import from '@dita-viewer/core/internal'. */
+     export const classChain = internal.classChain;
+     /** @deprecated Import from '@dita-viewer/core/internal'. */
+     export type XNode = internal.XNode;
+     ```
+
+     A test requires `core[name] === internal[name]` for every alias, so an alias is the same function and not a copy, and requires the tag on every alias by reading the `.d.ts`.
+   - On `Engine`, the 39 non-stable methods are tagged `@deprecated` in the type; `asInternal(engine)` (from `/portable/internal`) returns the same object typed with all members. At run time nothing changes.
+   - The API report is added. The extension is migrated to the internal entries in the same release (its own patch, imports only). A script, `check:no-deprecated`, fails on any use of a deprecated name in `src/`: the guard is the TypeScript compiler's own deprecation diagnostic (code 6385). I probed that on a two-file project: a call to a `@deprecated` const and use of a `@deprecated` type alias each produce 6385, and the tag survives into the emitted `.d.ts`. ESLint's `@typescript-eslint/no-deprecated` exists (8.72.2 is installed) but needs type-aware linting, which `eslint.config.js` does not enable, so the script is the cheaper guard.
+2. **`core-0.7.0` removes.** The aliases leave the root and `/portable`, and the 39 members leave the `Engine` type. Gates:
+   - 0.6.0 has been released (at least one release contains the deprecation).
+   - The packed 0.7.0 tarball, installed into a fresh obsidian-dita `main` with only its dependency line changed, passes `npm run verify` (typecheck, tests including the goldens, build). Same method as 4.8, item 7.
+   - The extension's `verify` is green and `check:no-deprecated` still passes.
+   - The CHANGELOG "Breaking" lists every removed name with its `/internal` path.
+
+**The paired obsidian-dita patch.** Because obsidian-dita imports only stable names, both bumps are the shape of its earlier ones (`a94c2d8`): `packages/obsidian-plugin/package.json` and the lockfile, any golden that a rendering change in that release forces (none from tiering), a rebuilt `main.js` and `styles.css` in the commit after, and a line in its changelog. Its sources do not change. Were a name it imports ever demoted (criterion 2 of 5.4 makes that something to avoid, not something that cannot happen), its patch would change that import specifier to `@dita-viewer/core/internal`, and that patch would be a gate of the removal release, not a follow-up.
+
+**What this protects and what it does not.** A pinned consumer cannot break: it keeps the version it pins, and moving the pin costs one line, measured at zero source changes. A consumer that does not pin gets a full release of deprecation, visible in its editor; one that does not use TypeScript sees nothing until 0.7.0. No third-party consumer was found (D2), so the second case is a risk about the future, not a measured one.
+
+**Probes still to run, in step A3 before the alias form is committed to:** whether `export const x = internal.x` keeps tree shaking (the existing assertion in `check-core-pack` that a bundler drops the site and book renderers, diagnostics and completion must stay green, and the 86 KB parser-only bundle must not grow), and whether an interface turned into a type alias changes how a host that `extends` it compiles. If either fails, the fallback is to re-export from the module that declares the name and tag the declaration there, with the tag removed again at 0.7.0.
+
+### 5.6 Documentation
+
+- **Consumer README** (`packages/core/README.md`, which is also the npm page), in this order: what it is and what it is not (the DITA-OT non-goal of 1.1, with the coverage link); install; quickstart in Node (render a map to HTML; run the completeness checks); quickstart in a browser (`/portable`, `createMemoryFileSystem`, a preloaded file set); stability and versions (the policy of 5.4 in about twenty lines); where the reference, the coverage table, the changelog and the examples are; the stylesheet and tokens. Every fenced block tagged for it is compiled against the built package and run by `check:docs` (part of `verify`); a snippet that stops working fails CI.
+- **`ARCHITECTURE.md`** for maintainers: the origin table, "Changing the shared files", "Two builds", the runtime model (3.4), the layout, and the publishing steps. The first patch moves this text unchanged; wording fixes (the `--follow-tags` line, the 0.x sentence, once checked) are a second patch. `DESIGN.md` stays the design record.
+- **Generated reference** (D6): JSDoc summaries on every stable name (a test fails on a stable name without one), built in CI.
+- **Coverage published**: `COVERAGE.md` and the new `CHANGELOG.md` are added to `files`, so the npm page can link them relatively, and `check-core-pack` asserts they are in the tarball.
+- Release: a documentation-only patch release (`0.6.1`), because the README is what npm shows.
+
+### 5.7 Examples and CI
+
+Layout: `examples/node-cli`, `examples/browser-app`, `examples/http-server`, each `"private": true`, each depending on `"@dita-viewer/core": "*"` like the extension. Root `workspaces` becomes `["packages/*", "examples/*"]`; `.vscodeignore` gains `examples/**` and `check-package.cjs` asserts that the vsix has none; `lint`, `typecheck` and `check:cycles` cover `examples/`. A small sample project (a map, three topics, a keydef map, an image, a DITAVAL, one deliberately broken reference) lives once in `examples/sample/` and is not a copy of `test-dita-file/` (about 600 files). The examples use the workspace link, which goes through the package's `exports` map and `dist/` as an installed copy does; what it cannot show is the `files` list, which `check-core-pack` already covers in its own job.
+
+| Example | What it is | CI check | Stable names it is there to cover (together they cover the nine with no consumer today) |
+| --- | --- | --- | --- |
+| `node-cli` | `render <map> --out dir`, `check <map> [--ditaval f]`, `unreferenced <folder>`, on the Node platform | builds, runs on the sample, compares the HTML and the diagnostics with a committed expectation | `analysisHostFromFileSystem`, `crawlMaps`, `runChecks`, `issueToDiagnostic`, `DEFAULT_COMPLETENESS_OPTIONS`, `findUnreferencedResources`, `buildReferenceGraph`, `pruneExcluded`, `isEmptyFilter` |
+| `browser-app` | a page on `/portable` that reads a folder the user picks (`<input webkitdirectory>`) into `createMemoryFileSystem` and renders a map with the stylesheet | bundled with esbuild (a devDependency already) with no Node built-ins, loaded in Chromium through Playwright, the sample loaded through the app's loader function, asserted: the heading is in the DOM, no console error, no request for a Node module | `createEngine`, `createMemoryFileSystem`, `posixPath` |
+| `http-server` | `node:http` only, about a hundred lines: `/` lists maps, `/topic?path=` renders, `/check?map=` returns the diagnostics as JSON, `/dita-content.css` serves the stylesheet; every path goes through `setReadRoots` and `isPathInside` | started on an ephemeral port, three requests, a path-traversal request must be refused (this one is a kill test: it fails if the read roots are not set) | `setReadRoots`, `isPathInside`, `buildKeyMapForDocument` |
+
+Then a test (`check:stable-evidence`) that fails when a stable name appears in no example, no README snippet and no obsidian-dita import list (the committed list of 5.9, item 1).
+
+CI: one new job `examples` on `ubuntu-latest`, Node 22, which runs `npm ci`, `npm run build`, builds the three, runs them, and (for `browser-app`) installs Chromium with the cache pattern of the `visual` job. The examples are not part of the Windows and macOS matrix, because their subject is the API, not the path flavour; the core's own tests cover that. `release-core.yml` does not run them (it publishes the package, and `npm ci` there installs the examples' dependencies, which are none beyond the workspace).
+
+Untested by this plan, to be said plainly in the examples' own README: the real folder picker of the browser example (Playwright drives its loader, not the operating system dialog), and any browser other than Chromium.
+
+obsidian-dita stays the reference integration, linked from the README; no copy of it goes into `examples/`.
+
+### 5.8 Patch sequence
+
+Four sessions, in this order, each with its own patches. One step is one patch; moves never share a patch with behaviour changes; every commit compiles; the gates of the working agreements apply to each.
+
+**Session 1: tiering** (releases `core-0.6.0`; `0.7.0` is session 4).
+
+1. `scripts/list-core-imports.cjs`: prints, for the extension and a given obsidian-dita checkout, the names imported (runtime and type) by file kind. Appendix A points to it. No core change. Tested on four import shapes (single-line, multi-line, `import type`, a `type` specifier); the old Appendix A pattern misses the last three, which is why it printed 76 where the script finds 139.
+2. API report: `scripts/check-core-api.mjs` and the committed `api/*.api.txt` for today's root, `/portable` and `/node`, wired into `verify`. It is a pin: the patch says so, and shows a mutation (removing an export, changing a parameter type) that fails it.
+3. `src/apiTiers.ts`, `src/internal.ts`, `src/portableInternal.ts`, the `exports` and `typesVersions` entries and the `check-core-pack` modes. The root is unchanged. Tests: the classification (every export in a tier), the stable list contains the 30 obsidian-dita names (from a list committed with the obsidian-dita commit it was measured at), the stable types are closed under signatures. The probes of 5.5 run first.
+4. The deprecated aliases and the `Engine` tags, the CHANGELOG file with "Deprecated", the README section on stability. Test: identity of each alias, the tag on each.
+5. The extension moves to `/internal` (import specifiers only, no other edit) and `check:no-deprecated` goes into `verify`. `check:completeness` hash identical; the extension's bundle size measured before and after and reported.
+6. Release commit for `core-0.6.0` (version, lockfile, "measured at" mentions, API changes in the body). Mine to prepare, the maintainer's to tag.
+
+**Session 2: documentation** (release `0.6.1`).
+
+1. `ARCHITECTURE.md`: the provenance and maintainer text moved from the README, unchanged.
+2. README rewritten; `check:docs` first (it must fail on a broken snippet; shown by mutation).
+3. JSDoc on every stable name with its test, then the reference build (D6) and its CI step.
+4. `COVERAGE.md` and `CHANGELOG.md` in the tarball, the `check-core-pack` assertion, the wording fixes in 5.6 once checked.
+5. Release commit `0.6.1`.
+
+**Session 3: examples and CI** (no release; the examples are not published).
+
+1. Workspaces, `.vscodeignore`, `check-package` assertion, lint and typecheck coverage, the sample project, with no example yet.
+2. `node-cli` with its CI job and expectation files.
+3. `http-server`, with its traversal kill test.
+4. `browser-app` with the Playwright check.
+5. `check:stable-evidence`; README links to the examples.
+
+**Session 4: 1.0 readiness.**
+
+1. `core-0.7.0`: the removal, with the gates of 5.5 and the paired obsidian-dita patch prepared and verified through the tarball.
+2. The readiness table (D3's criteria, each with its measured state) and the re-measured 1.6 triggers, written into this section.
+3. The go or no-go. If go: the `1.0.0` release commit. If no go: the list of what is missing and which session closes it.
+
+### 5.9 Acceptance tests and exit criteria
+
+Phase 3 is done when all of these hold:
+
+1. **The tier is real.** `apiTiers.ts` is the one list; a test fails on an export in neither tier; each alias is identical to its internal export and tagged; the stable list contains every name obsidian-dita imports, from a committed list that records the commit and date it was measured at (the sandbox cannot clone at test time); the API report is committed and `verify` fails on a difference.
+2. **No pinned consumer breaks.** For each of `0.6.0` and `0.7.0`, the packed tarball in a fresh obsidian-dita `main` passes its `verify` with no source change; the extension's `verify` is green with `check:no-deprecated`; `check:completeness` hashes the same as the baseline at every step.
+3. **Bundle.** `check-core-pack` and `check-core-portable` are green with the new entries in all resolution modes, the tree-shaking assertions unchanged, and the parser-only bundle has not grown beyond what the report says.
+4. **Docs.** The README snippets run in `check:docs`; the reference builds in CI and has an entry for every stable name; `COVERAGE.md` and `CHANGELOG.md` are in the tarball.
+5. **Examples.** The three run in CI with the checks of 5.7; renaming a stable name they use turns CI red (shown once, by mutation); `check:stable-evidence` is green.
+6. **Policy.** The semver policy and the D5 statement are in the README and the CHANGELOG; the 1.0 criteria are a table with measured states.
+7. **Decisions recorded**: D1 to D6 with the maintainer's answers in 1.6, the 1.6 triggers re-measured, the 1.0 go or no-go.
+8. **Released**: `0.6.0`, `0.6.1`, `0.7.0`, and `1.0.0` only if D3's go.
+
+### 5.10 Risks and open questions
+
+- **Tree shaking.** A `const` alias may stop a bundler from dropping unused modules. Mitigation: the probe and the existing assertions (5.5); the fallback form is named.
+- **Aliases of types.** An interface becomes a type alias at the root. A host that merges or extends it may notice; probed in A3.
+- **No runtime warning.** JavaScript-only consumers learn of a deprecation from the CHANGELOG only. Accepted while 0.x; nothing measured says such a consumer exists.
+- **The stable tier is a first cut.** The maintainer reviews the list in session 1; promotion is additive. A name that the examples and snippets end up not using is a finding: either add the snippet or demote it (a deprecation cycle, because it will have shipped in 0.6.0).
+- **The extension is the heavy internal user.** 80 of its 103 names move to `/internal`. The migration is an import change only and has its own patch; the bundle size and the completeness hash are the checks.
+- **Engine members.** Narrowing the `Engine` type in 0.7.0 is a type-only break. If hosts of the portable entry exist that were not found, they are the people this affects; none was found.
+- **Doc rot.** Snippets are run, the reference is generated, and the examples are built; what is still hand-written (ARCHITECTURE, the policy) can drift. The API report diff is the prompt to update it.
+- **CI cost.** The `examples` job adds a Chromium install and three builds to every push. It runs in parallel with the others and is not in the three-operating-system matrix.
+- **Monorepo side effects.** `examples/*` in the workspaces changes the lockfile and the install of every job; the vsix must not contain them (asserted); `release-core.yml` installs them without running them.
+- **`dist/` layout.** `scripts/extract-dita-class.cjs` reads `dist/parser/*.js` and `dist/render/*.js` by path. If the tiering moves a module, `check:dita-class` catches it; the first tiering patch that moves files must say so.
+- **Writing for a consumer who is not there.** There is no known third-party user, so the quickstart and the examples are tested by their own CI and by the maintainer, not by an outsider. A reader who follows the README cold, before the `0.6.1` release, would be the first real test; that has no automated substitute.
+
+Open questions for the maintainer, with my answer to each:
+
+1. D1 to D6 above (name; repository; 1.0; tier shape; the HTML promise; the reference tool): all "recommended".
+2. Is there a reason `unreferencedResourcesUi.ts` assembles the unreferenced-resource search from its parts rather than calling `findUnreferencedResources` (5.2)? If not, a later step should switch it, so that the stable name has a host user.
+3. Should the removal release (0.7.0) come before the 1.0 decision, as placed in session 4, or at the end of session 1 as soon as one release carries the deprecation? I chose session 4 so that documentation and examples are written against the final surface, but both orders satisfy the rule of 5.5.
+4. Do you want a docs host (GitHub Pages) from the generated reference now, or later? I left it out; it would add a workflow and a published URL.
+
 ## Appendix A — Re-measuring the facts
 
 Run from `packages/core`:
@@ -584,7 +874,8 @@ grep -rnE "^let |^const [A-Za-z_]+ *(:[^=]+)?= *new (Map|Set|WeakMap)" src
 # public surface
 npm run check:core-pack                # prints the runtime export count (125 on 2026-11-26)
 
-# consumers (from the repository root)
+# consumers (from the repository root). This one-liner reads single-line imports only: on 2026-12-01 it prints 76 for the extension,
+# where multi-line imports, `import type` and `type` specifiers bring the count to 139 (5.2). Phase 3 step 1 adds scripts/list-core-imports.cjs.
 grep -rhoE "import (type )?\{[^}]*\} from '@dita-viewer/core'" src | tr ',' '\n' | sort -u | wc -l
 
 # how often core and extension change together (last 200 commits)
@@ -592,3 +883,5 @@ git log -200 --name-only --format=%h
 ```
 
 Facts on 2026-11-26 at `e739149`: 14 `fs` calls in 6 files (7 files import `fs`); 13 files import `path`; about 95 path call sites; 125 runtime exports; the extension imports about 48 distinct names from core; obsidian-dita (pinned to 0.2.3) imports 29 names (18 values, 11 types): `buildKeyMapForDocument`, `collectDiagnostics`, `collectIds`, `collectRefEntries`, `complete`, `decodeHrefPart`, `ditavalAction`, `getKeyDefs`, `isExcluded`, `offsetToLineCol`, `parseDitaval`, `profileGroups`, `profileValuesOfKeys`, `renderBookXml`, `renderMapXml`, `renderSiteXml`, `renderTopicXml`, `splitRefFragment`, plus the types `CompletionEnv`, `DitaDiagnostic`, `DitaNode`, `Ditaval`, `DocSymbolSpec`, `ProfileFilter`, `ProfileGroup`, `RoleLabelFormatter`, `SiteNavEntry`, `Suggestion`, `SuggestionKind`. Those 29 names are the minimum compatibility surface for step-by-step verification.
+
+Facts on 2026-12-01 at `933175b` (core 0.5.0): 190 runtime exports at the root plus 107 type-only (297), 142 at `/portable`, 2 at `/node`; `Engine` has 50 methods; the extension imports 139 distinct names from core (103 runtime, 36 type-only) in 69 files; obsidian-dita (`main` = `aa5907a`, pinned to core 0.5.0) imports 30 runtime and 12 type names from the root plus the stylesheet; of the 190 runtime names, 15 are used by both consumers' source, 15 by obsidian-dita only, 88 by the extension's source only, 11 by tests only and 61 by no file of either; 43 of the last 200 commits touch core and something else, 43 core alone (window 2026-10-30 to 2026-11-30). `check:completeness` hashes `8d7b74f761f0bc4441f80852aaa8c798`.
