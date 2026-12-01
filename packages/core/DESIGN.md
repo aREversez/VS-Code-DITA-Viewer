@@ -877,7 +877,7 @@ Still open: D1 to D6 (5.3), all with a recommendation. A reply of "accept" takes
 
 ### 5.11 Session 1 as built
 
-Status: step 1 implemented; steps 2 to 6 not started. Based on origin/dev `f4004bf` plus the two docs commits that were still unapplied (draft 2 and 1.7), so the series applies in order.
+Status: steps 1 and 2 implemented; steps 3 to 6 not started. Based on origin/dev `f4004bf` plus the two docs commits that were still unapplied (draft 2 and 1.7), so the series applies in order.
 
 **Step 1: `scripts/list-core-imports.cjs`.**
 
@@ -885,6 +885,15 @@ Status: step 1 implemented; steps 2 to 6 not started. Based on origin/dev `f4004
 - Test: `src/test/editor/listCoreImports.test.ts` (7 cases, run by `npm test`). It had nothing to run against before (the script did not exist). Mutation: taking multi-line handling out of the script fails 2 of the 7 cases.
 - Measured with it on 2026-12-01 (`933175b`): the extension's source imports 103 runtime and 35 type-only root names, plus `nodePlatform` from `/node`; with its tests 117 runtime and 36 type-only. obsidian-dita (`aa5907a`) imports 30 runtime and 12 type-only root names, source and tests alike. These agree with 5.2 except for one correction: draft 1 said 36 type-only for the extension, which counted `nodePlatform` as a type.
 - Deviation from 5.8: none. Appendix A now points to the script, and 5.2 carries the correction.
+
+**Step 2: the API report pin.**
+
+- `scripts/check-core-api.mjs` reads the built `.d.ts` of every entry that `packages/core/package.json` "exports" gives a `types` file (today `.`, `./portable`, `./node`; a new entry is picked up without a script change) through the TypeScript compiler API, and writes `packages/core/api/<entry>.api.txt`, committed: one `name | kind | declaration` line per export, sorted, with comments and layout removed. `npm run check:core-api` (it builds core first) compares and fails on any difference; `-- --write` rewrites after a deliberate change. It is in `verify` after `check:core-portable`, and in the CI `test` job after `check:cycles`.
+- **It is a pin.** It records the shape of the surface, nothing about behaviour. A mutation fails it as intended: adding an optional parameter to `offsetToLineCol` in core fails it for `.` and `./portable` with a `-`/`+` pair of lines; deleting `export { IMAGE_EXT }` from `portable.ts` fails it for `./portable`. The tests (`src/test/editor/checkCoreApi.test.ts`, 10 cases) run it on small fixtures; with the script moved away 9 of the 10 fail (the tenth, an unresolvable export must exit non-zero, passes vacuously and also asserts the message).
+- Measured on `d0770e1`: `.` has 297 names, 190 runtime and 107 type-only; `./portable` has 304 names, 142 runtime and 162 type-only; `./node` has 2, both runtime. These are the numbers of 5.2, which the script reproduces independently.
+- **Deviations from 5.4, both additions.** (1) A value that an entry exports only as a type (`export type *` on `/portable`) is marked `[type-only export]` and is not counted as runtime. A first version counted the 51 root names that `/portable` re-exports through `export type *` as runtime (193 instead of 142), and the pin would not have seen one of them losing its runtime export; fixed in the same patch. (2) A second block, `## reachable, not exported`, lists the types a signature mentions that the entry does not export (26 for `.`, 28 for `./portable`, 9 for `./node`), with their declarations, so a change inside one of them is a diff too. Without it a field added to such a type would pass.
+- **What the pin does not see.** `export declare const f: typeof internal.f` records `typeof internal.f`, not the signature behind it; step 4's deprecated aliases will be written so that this does not hide a change (or the report gets the resolved type, decided there). Anything outside the `.d.ts`: run-time behaviour, the rendered HTML, `dist/` layout.
+- The tarball does not contain `api/` (`files` is unchanged).
 
 ## Appendix A — Re-measuring the facts
 
