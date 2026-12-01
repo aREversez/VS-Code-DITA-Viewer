@@ -98,4 +98,24 @@ describe('scripts/list-core-imports.cjs', () => {
     assert.strictEqual(oldNames.size, 1);
     assert.strictEqual(names(run()).length, 4);
   });
+
+  it('drops a name that is not an identifier, such as a multi-line import written inside a string literal', () => {
+    // The raw text below is what the script would read if it scanned a file whose fixtures write import
+    // statements into strings: the match crosses the string boundary and the names come out as `\n  parseDita`,
+    // which is not an identifier. Such a name must not be counted (DESIGN.md 5.11).
+    write('a.ts', `const fixture = "import {\\n  parseDita,\\n  complete,\\n} from '@dita-viewer/core';";\n`);
+    assert.deepStrictEqual(names(run()), []);
+  });
+
+  it('skips its own test file wherever the tree is scanned, and a suffix given with --exclude', () => {
+    // The script's own test file writes import statements inside string literals as fixtures, so it is
+    // skipped by path suffix wherever it appears in the scanned tree; without that the numbers recorded in
+    // DESIGN.md 5.11 would not reproduce at HEAD (118/45 instead of 117/36).
+    write('src/test/editor/listCoreImports.test.ts', `const fixtures = "import { parseDita, complete } from '@dita-viewer/core';";\n`);
+    write('vendor/generated.ts', "import { parseDita } from '@dita-viewer/core';\n");
+    assert.deepStrictEqual(names(run()), ['parseDita']); // the vendor file is read, the fixture file is not
+    const excluded = spawnSync(process.execPath, [SCRIPT, root, '--exclude', 'vendor/generated.ts', '--json'], { encoding: 'utf8' });
+    assert.strictEqual(excluded.status, 0, excluded.stderr);
+    assert.deepStrictEqual(Object.keys((JSON.parse(excluded.stdout as string) as Report).specifiers), []);
+  });
 });

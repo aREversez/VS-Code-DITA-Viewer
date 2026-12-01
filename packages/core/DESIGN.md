@@ -882,8 +882,9 @@ Status: steps 1 and 2 implemented; steps 3 to 6 not started. Based on origin/dev
 **Step 1: `scripts/list-core-imports.cjs`.**
 
 - Reads single- and multi-line imports, `import type`, `type` specifiers, `export ... from`, `import * as`, `require()`, `import()` and a side-effect import of a subpath; groups names by specifier; tells source from tests; with `--dist` splits the root names into runtime exports and the rest from core's built entry.
-- Test: `src/test/editor/listCoreImports.test.ts` (7 cases, run by `npm test`). It had nothing to run against before (the script did not exist). Mutation: taking multi-line handling out of the script fails 2 of the 7 cases.
+- Test: `src/test/editor/listCoreImports.test.ts` (9 cases, run by `npm test`). It had nothing to run against before (the script did not exist). Mutation: taking multi-line handling out of the script fails 2 of the 9 cases.
 - Measured with it on 2026-12-01 (`933175b`): the extension's source imports 103 runtime and 35 type-only root names, plus `nodePlatform` from `/node`; with its tests 117 runtime and 36 type-only. obsidian-dita (`aa5907a`) imports 30 runtime and 12 type-only root names, source and tests alike. These agree with 5.2 except for one correction: draft 1 said 36 type-only for the extension, which counted `nodePlatform` as a type.
+- **The script skips its own test file** (`src/test/editor/listCoreImports.test.ts`, by path suffix, wherever the tree is scanned; `--exclude <suffix>` adds more), and drops a name that is not an identifier. Without the skip, re-measuring at HEAD read the fixture imports written inside that file's string literals and printed 118/45 instead of 117/36; with it, `node scripts/list-core-imports.cjs src --dist packages/core/dist` at HEAD reproduces 103/35 and 117/36 with nothing deleted by hand. Step 3's tiering classifies from a re-measurement, so this is the command to re-run.
 - Deviation from 5.8: none. Appendix A now points to the script, and 5.2 carries the correction.
 
 **Step 2: the API report pin.**

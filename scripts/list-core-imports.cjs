@@ -13,10 +13,18 @@
 // by syntax.
 //
 // Usage:
-//   node scripts/list-core-imports.cjs <dir>... [--dist packages/core/dist] [--json]
+//   node scripts/list-core-imports.cjs <dir>... [--dist packages/core/dist] [--exclude <path-suffix>]... [--json]
+//
+// Files it does not read: this script's own test file, src/test/editor/listCoreImports.test.ts, is skipped
+// wherever it appears in the scanned tree (matched by path suffix). Its fixtures write import statements
+// inside string literals, which the parser would count, so without the skip the numbers recorded in
+// DESIGN.md 5.11 would not reproduce at HEAD (measured: 118/45 instead of 117/36). `--exclude` adds more
+// path-suffix exclusions for the same situation in another tree.
 //
 // What it cannot see: an import assembled at run time, and a specifier inside a template string that is not
-// an import (it would be read as one).
+// an import (it would be read as one). A name that is not an identifier (a quoted import name, or a match
+// that crossed a string boundary, such as `\n  parseDita` from a multi-line fixture written inside a string)
+// is dropped rather than counted.
 const fs = require('fs');
 const path = require('path');
 
@@ -24,6 +32,10 @@ const PKG = '@dita-viewer/core';
 const SKIP_DIR = new Set(['node_modules', 'dist', 'dist-test', 'dist-esm', 'out', '.git', '.vscode-test']);
 const SOURCE_EXT = /\.(ts|tsx|js|cjs|mjs)$/;
 const TEST_PATH = /(^|[\\/])(test|tests|test-e2e|test-visual|e2e)([\\/])|\.(test|spec)\.[cm]?[jt]sx?$/;
+// An import name is an identifier; anything else is a quoted name or a match that crossed a string boundary.
+const IDENT = /^[A-Za-z_$][\w$]*$/;
+// Not consumers: this script's own test file writes import statements inside string literals as fixtures.
+const SELF_FIXTURES = ['src/test/editor/listCoreImports.test.ts'];
 
 const isCore = (spec) => spec === PKG || spec.startsWith(PKG + '/');
 
@@ -57,7 +69,8 @@ function parseCoreImports(source) {
         part = part.replace(/^type\s+/, '');
       }
       const name = part.split(/\s+as\s+/)[0].trim();
-      if (name) uses.push({ spec, name, typeOnly });
+      if (!IDENT.test(name)) continue;
+      uses.push({ spec, name, typeOnly });
     }
   }
   const star = /\b(?:import|export)\s+(type\s+)?\*\s*(?:as\s+[A-Za-z_$][\w$]*\s*)?from\s*(['"])([^'"]+)\2/g;
@@ -82,12 +95,19 @@ function walk(dir, out) {
   return out;
 }
 
+/** True for a file the scanner must not read as a consumer (a path suffix match, forward slashes). */
+function skipped(file, excludes) {
+  const normalized = file.replace(/\\/g, '/');
+  return SELF_FIXTURES.concat(excludes.map((e) => e.replace(/\\/g, '/'))).some((s) => normalized.endsWith(s));
+}
+
 /** Collects every use under `dirs`. Returns { files, uses: [{ file, test, spec, name, typeOnly }] }. */
-function collect(dirs) {
+function collect(dirs, excludes = []) {
   const uses = [];
   let files = 0;
   for (const dir of dirs) {
     for (const file of walk(path.resolve(dir), [])) {
+      if (skipped(file, excludes)) continue;
       files++;
       const test = TEST_PATH.test(path.relative(path.resolve(dir), file)) || TEST_PATH.test(file);
       for (const u of parseCoreImports(fs.readFileSync(file, 'utf8'))) uses.push({ file, test, ...u });
@@ -130,18 +150,20 @@ function splitByRuntime(bySpec, distDir, only) {
 
 function main(argv) {
   const dirs = [];
+  const excludes = [];
   let dist = null;
   let json = false;
   for (let i = 0; i < argv.length; i++) {
     if (argv[i] === '--dist') dist = argv[++i];
+    else if (argv[i] === '--exclude') excludes.push(argv[++i]);
     else if (argv[i] === '--json') json = true;
     else dirs.push(argv[i]);
   }
   if (dirs.length === 0) {
-    console.error('Usage: node scripts/list-core-imports.cjs <dir>... [--dist packages/core/dist] [--json]');
+    console.error('Usage: node scripts/list-core-imports.cjs <dir>... [--dist packages/core/dist] [--exclude <path-suffix>]... [--json]');
     return 2;
   }
-  const { files, uses } = collect(dirs);
+  const { files, uses } = collect(dirs, excludes);
   const bySpec = summarize(uses);
   const report = { files, specifiers: {} };
   for (const [spec, names] of Object.entries(bySpec)) {
