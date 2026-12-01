@@ -1,7 +1,7 @@
 # @dita-viewer/core — Design: toward a host-agnostic DITA engine
 
 Status: draft 1 · 2026-11-26 · Phase 1 implemented 2026-11-27 · measured at `e739149` (core 0.3.0)
-Phase 1 is designed in full (section 3). Phase 2 is designed in section 4; step 1, step 2 (2a to 2c), step 3 (3a, 3b), step 4, step 5 and step 6 (6a, 6b) are implemented; the 4.9 decisions were taken as recommended. Phase 3 is designed in section 5 (draft 1, 2026-12-01, awaiting the maintainer's acceptance; decisions D1 to D6 in 5.3); nothing of it is implemented.
+Phase 1 is designed in full (section 3). Phase 2 is designed in section 4; step 1, step 2 (2a to 2c), step 3 (3a, 3b), step 4, step 5 and step 6 (6a, 6b) are implemented; the 4.9 decisions were taken as recommended. Phase 3 is designed in section 5 (draft 2, 2026-12-01; D1 to D6 in 5.3 await the maintainer's answer); nothing of it is implemented.
 
 ## 0. How to use this document
 
@@ -44,7 +44,7 @@ Explicit non-goal: core is **not a DITA-OT replacement**. It does not aim at pub
 | --- | --- | --- | --- |
 | 1. Decouple | Core runs with no Node built-ins and no process-wide state, behind injected I/O | Done: released as `core-0.4.0` | Portable entry bundles for the browser; Node and in-memory platforms render byte-identical HTML; two engines in one process do not interact; both consumers unchanged. Details in 3.7. |
 | 2. Capabilities | Fill in the DITA semantics hosts need, as host-neutral functions that return structured data | Done except the release (4.8 item 8): steps 1 to 9 implemented, criteria 1 to 7 checked in "Step 9 as built"; released as `core-0.5.0` (criterion 8) | Each capability is an engine function with fixture tests; a coverage table says supported / partial / unsupported; host features (e.g. the VS Code map checks) contain no DITA logic of their own. |
-| 3. Ecosystem | An outside developer can use core without reading the extension's source | Designed in section 5 (draft 1, awaiting acceptance); not started | Consumer-facing README and API reference; stable API tier separated from internals; three examples run in CI; semver policy written down. |
+| 3. Ecosystem | An outside developer can use core without reading the extension's source | Designed in section 5 (draft 2, D1 to D6 awaiting answers); not started | Consumer-facing README and API reference; stable API tier separated from internals; three examples run in CI; semver policy written down. |
 
 Order matters: Phase 2 features are written against the engine interfaces from Phase 1, and Phase 3 documents an API that Phase 2 has finished changing.
 
@@ -567,14 +567,14 @@ A rule is taken at its word: `<prop att="id" ...>` filters elements by `id`, as 
 
 ## 5. Phase 3 design — Ecosystem
 
-Status: draft 1 · 2026-12-01 · measured at `933175b` (core 0.5.0, tag `core-0.5.0`). Nothing is implemented. The decisions D1 to D6 in 5.3 are the maintainer's; the rest of the section assumes the recommended answers and says where an answer would change it.
+Status: draft 2 · 2026-12-01 · measured at `933175b` (core 0.5.0, tag `core-0.5.0`). Draft 1 was applied as `f4004bf`; draft 2 records three answers given on 2026-12-01 (the two open questions the maintainer delegated, and a GitHub Pages site, 5.6) and changes nothing else. Nothing is implemented. D1 to D6 in 5.3 still await the maintainer's answer; the rest of the section assumes the recommended ones and says where an answer would change it.
 
 ### 5.1 Goals and non-goals
 
 Goals:
 
 - **G1.** A small stable tier of the API, written down and enforced by a test, and an `/internal` tier with no promise, reached without breaking any pinned consumer (5.5).
-- **G2.** A developer can go from `npm install` to a rendered map in Node and in a browser from the README alone, and every snippet in it is run by CI.
+- **G2.** A developer can go from `npm install` to a rendered map in Node and in a browser from the README alone, every snippet in it is run by CI, and the same material plus the API reference is published as a GitHub Pages site (5.6).
 - **G3.** Three examples in `examples/` (Node CLI, browser app, non-editor server) that are workspace packages, built and run in CI.
 - **G4.** A semver policy and the criteria for 1.0 written down, and a go or no-go on 1.0 recorded at the end.
 - **G5.** The three decisions the brief defers to the start of this phase (package name and scope, separate repository, 1.0) taken explicitly, with their costs on the page.
@@ -583,7 +583,7 @@ Non-goals:
 
 - New DITA capability, and any change to rendered output. A rendering change found on the way is reported and gets its own step, as in Phase 2.
 - The gaps recorded as not Phase 3 (Export as HTML ignoring the DITAVAL, flags outside the extension preview, the unsupported flag kinds, a specialization the DITAVAL never names, the Oxygen parity runs, the untested vscode glue). They are inputs to the 1.0 criteria (5.8, session 4), not work items.
-- Async I/O, structural validation, a documentation site beyond rendered Markdown and a generated reference (D6).
+- Async I/O, structural validation, a documentation site beyond the one GitHub Pages site of 5.6 (no custom domain, no per-version docs, no search).
 - Moving the repository or renaming the package. Both are decisions (D1, D2); if the answer is "do it", it is its own design and its own sessions, not a step of this section.
 
 Preconditions (DESIGN 0, item 5): Phase 2 criteria 1 to 7 were checked and 8 is done (`npm view` lists 0.5.0 as `latest`, published 2026-11-30). What remains unrun is `check:completeness:run` and `:real`, which need the maintainer's Oxygen; they are inputs to the 1.0 criteria.
@@ -611,7 +611,7 @@ Measured on 2026-12-01 on a fresh clone of `origin/dev` (`933175b`), after `npm 
 - **Release history**: 0.0.0-stage on 2026-10-24 to 0.5.0 on 2026-11-30, 11 versions in 37 days; the root grew 125 to 190 in the last minor.
 - **Documentation as it is.** `packages/core/README.md` opens with a consumer-oriented paragraph and an origin table (which files were copied from which commit), then "Changing the shared files", the entry points, "Two builds" and "Publishing". There is no quickstart for Node (the only snippet is the in-memory one). Two statements need checking by the docs session: "keep the version at 0.x until the host-token and selector gaps are closed", and `git push --follow-tags` (README and the header of `release-core.yml`), where the working agreement pushes the tag by name. Core has no `CHANGELOG.md` (the root one is the extension's). The tarball ships `dist`, `dist-esm`, `styles`, the README and the licence: `COVERAGE.md` and `DESIGN.md` are not in it, so a relative link from the npm page leads nowhere.
 - **Build and CI shape**: workspaces are `packages/*`; `.vscodeignore` excludes `packages/**` but would not exclude `examples/**`; `lint` covers `src/`, `packages/core/src/` and `scripts/`; `release-core.yml` runs `npm ci` for the whole repository; CI has Node 20 and 22 on three operating systems, a vsix `package` job (which also runs `check:core-pack`) and a Playwright `visual` job with a cached Chromium.
-- **An observation, not a defect of this phase**: `findUnreferencedResources` is exported and tested, but the extension does not call it. `unreferencedResourcesUi.ts` imports its parts (`listFilteredFiles`, `normalizeFilters`, `referencedPaths`) and assembles the search itself. Not changed here; it matters only for the evidence rule in 5.4, and I would like to know if there is a reason (progress, cancellation).
+- **An observation, not a defect of this phase**: `findUnreferencedResources` is exported and tested, but the extension does not call it. `unreferencedResourcesUi.ts` imports its parts (`listFilteredFiles`, `normalizeFilters`, `referencedPaths`, `computeUnreferencedFiles`) and assembles the search itself. Not changed here. There is a reason, found on reading both: `findUnreferencedResources(query, host)` is one call with no progress or cancellation hook, while the command adds folders to a scan one at a time (`addFolder`) and is cancellable through a `CancellationToken`. Decided in 5.10.
 
 ### 5.3 Decisions (options, costs, recommendation)
 
@@ -632,7 +632,7 @@ Recommendation: **A**, and record that after 1.0 the name does not change. The c
 | A third-party consumer or contributor exists | None found. A GitHub code search for `@dita-viewer/core` lists this repository only; it does not list obsidian-dita (the maintainer's own) either, so it is weak evidence. npm downloads and dependents could not be read from this environment, and GitHub's contributors API is not enabled in this session. | No (maintainer to confirm) |
 | The API is tiered and near 1.0 | Not tiered yet; 65 names were added in the last minor. | No, expected to be true after session 1 and decided in session 4 |
 | Core changes no longer need paired extension changes | Last 200 commits (2026-10-30 to 2026-11-30): 43 touch core and something else, 43 touch core alone, 114 touch only the rest. 50% of core-touching commits are paired, the same share as on 2026-11-26 (20 of 40). Of the last 60: 20 paired, 36 core-only. | No |
-| The docs and examples need their own site | The plan (5.6, 5.7) is rendered Markdown plus a generated reference, built in this repository's CI. | No |
+| The docs and examples need their own site | The plan (5.6, 5.7) is a GitHub Pages site built and deployed from this repository's CI, and examples that live in it. | No |
 
 Zero or one of four. Options: stay; split now; split at 1.0. Cost of splitting now, beyond the list in 1.6: the extension's `*` workspace link becomes a version range, so a core change stops reaching the extension at its next build (the loop that has carried Phases 1 and 2), the examples and CI would be built in the new repository while the API is still moving, and half of core's commits would become two commits in two repositories. Cost of staying: examples add CI time to every push (5.7) and a core tag and an extension tag share a history. Recommendation: **stay**; measure the four triggers again in session 4 and record the numbers.
 
@@ -670,7 +670,7 @@ Recommendation: **A**, with the engine settled the same way (5.4): `Engine` has 
 
 | Option | Cost |
 | --- | --- |
-| A. TypeDoc over the entries, HTML into `docs/api` in CI, uploaded as a CI artifact (publishing it to GitHub Pages is a later, separate choice). | One devDependency (not a runtime dependency, so the `sax`-only rule holds). I believe it takes several entry points and can exclude `/internal`, but I have not run it; step B3 starts with a throwaway run and falls back to option B if it cannot. |
+| A. TypeDoc over the entries, HTML into `docs/api` in CI, published on the GitHub Pages site (5.6). | One devDependency (not a runtime dependency, so the `sax`-only rule holds). I believe it takes several entry points and can exclude `/internal`, but I have not run it; step B3 starts with a throwaway run and falls back to option B if it cannot. |
 | B. A script over the TypeScript compiler API (already a devDependency) that writes `API.md` from the built `.d.ts` and the JSDoc. | About 200 lines to own; no new dependency; the same walk feeds the API report (5.4). |
 | C. No reference; the `.d.ts` and JSDoc are the reference. | Cheapest; the brief asks for a generated reference. |
 
@@ -764,7 +764,8 @@ The tension, stated plainly: principle 3 says existing exports keep their names,
 - **`ARCHITECTURE.md`** for maintainers: the origin table, "Changing the shared files", "Two builds", the runtime model (3.4), the layout, and the publishing steps. The first patch moves this text unchanged; wording fixes (the `--follow-tags` line, the 0.x sentence, once checked) are a second patch. `DESIGN.md` stays the design record.
 - **Generated reference** (D6): JSDoc summaries on every stable name (a test fails on a stable name without one), built in CI.
 - **Coverage published**: `COVERAGE.md` and the new `CHANGELOG.md` are added to `files`, so the npm page can link them relatively, and `check-core-pack` asserts they are in the tarball.
-- Release: a documentation-only patch release (`0.6.1`), because the README is what npm shows.
+- **GitHub Pages site** (asked for by the maintainer, 2026-12-01). Content: a landing page and quickstart from the README, the generated reference (D6), and pages rendered from `COVERAGE.md`, `CHANGELOG.md`, `ARCHITECTURE.md` and the stability policy, with links to the examples' source on GitHub. It is a project page (`https://areversez.github.io/VS-Code-DITA-Viewer/`), latest version only. Workflow `docs.yml`: on every push and pull request it builds the site and runs `check:docs` and a link check over the built pages (`check:docs-site`, offline: it fails on an internal link that leads nowhere), so a broken site is caught before a release; it deploys only on a `core-*` tag, or by hand (`workflow_dispatch`), so the site describes what is on npm. It uses GitHub's own `upload-pages-artifact` and `deploy-pages` actions with `pages: write` and `id-token: write` on a `github-pages` environment, and it is a separate workflow from `release-core.yml`, so the npm trusted-publisher setup is not touched. How the Markdown becomes HTML is decided in the throwaway run of step B3: TypeDoc's project documents if the version in use supports them, otherwise a small script with one devDependency (`marked`). Two things only the maintainer can do: switch Settings, Pages, Source to "GitHub Actions" once, and accept that the URL becomes a public surface.
+- Release: a documentation-only patch release (`0.6.1`), because the README is what npm shows; the first Pages deploy happens at its tag.
 
 ### 5.7 Examples and CI
 
@@ -803,7 +804,8 @@ Four sessions, in this order, each with its own patches. One step is one patch; 
 2. README rewritten; `check:docs` first (it must fail on a broken snippet; shown by mutation).
 3. JSDoc on every stable name with its test, then the reference build (D6) and its CI step.
 4. `COVERAGE.md` and `CHANGELOG.md` in the tarball, the `check-core-pack` assertion, the wording fixes in 5.6 once checked.
-5. Release commit `0.6.1`.
+5. The Pages site: the build script, `check:docs-site` (first; it must fail on a broken link, shown by mutation), then `docs.yml`.
+6. Release commit `0.6.1`.
 
 **Session 3: examples and CI** (no release; the examples are not published).
 
@@ -826,7 +828,7 @@ Phase 3 is done when all of these hold:
 1. **The tier is real.** `apiTiers.ts` is the one list; a test fails on an export in neither tier; each alias is identical to its internal export and tagged; the stable list contains every name obsidian-dita imports, from a committed list that records the commit and date it was measured at (the sandbox cannot clone at test time); the API report is committed and `verify` fails on a difference.
 2. **No pinned consumer breaks.** For each of `0.6.0` and `0.7.0`, the packed tarball in a fresh obsidian-dita `main` passes its `verify` with no source change; the extension's `verify` is green with `check:no-deprecated`; `check:completeness` hashes the same as the baseline at every step.
 3. **Bundle.** `check-core-pack` and `check-core-portable` are green with the new entries in all resolution modes, the tree-shaking assertions unchanged, and the parser-only bundle has not grown beyond what the report says.
-4. **Docs.** The README snippets run in `check:docs`; the reference builds in CI and has an entry for every stable name; `COVERAGE.md` and `CHANGELOG.md` are in the tarball.
+4. **Docs.** The README snippets run in `check:docs`; the reference builds in CI and has an entry for every stable name; `COVERAGE.md` and `CHANGELOG.md` are in the tarball; the Pages site builds on every push, passes its link check, and is deployed from the `0.6.1` tag.
 5. **Examples.** The three run in CI with the checks of 5.7; renaming a stable name they use turns CI red (shown once, by mutation); `check:stable-evidence` is green.
 6. **Policy.** The semver policy and the D5 statement are in the README and the CHANGELOG; the 1.0 criteria are a table with measured states.
 7. **Decisions recorded**: D1 to D6 with the maintainer's answers in 1.6, the 1.6 triggers re-measured, the 1.0 go or no-go.
@@ -841,17 +843,19 @@ Phase 3 is done when all of these hold:
 - **The extension is the heavy internal user.** 80 of its 103 names move to `/internal`. The migration is an import change only and has its own patch; the bundle size and the completeness hash are the checks.
 - **Engine members.** Narrowing the `Engine` type in 0.7.0 is a type-only break. If hosts of the portable entry exist that were not found, they are the people this affects; none was found.
 - **Doc rot.** Snippets are run, the reference is generated, and the examples are built; what is still hand-written (ARCHITECTURE, the policy) can drift. The API report diff is the prompt to update it.
+- **Pages.** The build and the links can be tested here; the deploy cannot, so the first real deploy is at the `0.6.1` tag, and a failure there is fixed by a workflow patch and a manual `workflow_dispatch`, not by a release. The repository setting is the maintainer's. A published site is a promise to keep the URL alive; the tag-only deploy keeps it from showing unreleased behaviour.
 - **CI cost.** The `examples` job adds a Chromium install and three builds to every push. It runs in parallel with the others and is not in the three-operating-system matrix.
 - **Monorepo side effects.** `examples/*` in the workspaces changes the lockfile and the install of every job; the vsix must not contain them (asserted); `release-core.yml` installs them without running them.
 - **`dist/` layout.** `scripts/extract-dita-class.cjs` reads `dist/parser/*.js` and `dist/render/*.js` by path. If the tiering moves a module, `check:dita-class` catches it; the first tiering patch that moves files must say so.
 - **Writing for a consumer who is not there.** There is no known third-party user, so the quickstart and the examples are tested by their own CI and by the maintainer, not by an outsider. A reader who follows the README cold, before the `0.6.1` release, would be the first real test; that has no automated substitute.
 
-Open questions for the maintainer, with my answer to each:
+Decisions taken on the maintainer's delegation (2026-12-01):
 
-1. D1 to D6 above (name; repository; 1.0; tier shape; the HTML promise; the reference tool): all "recommended".
-2. Is there a reason `unreferencedResourcesUi.ts` assembles the unreferenced-resource search from its parts rather than calling `findUnreferencedResources` (5.2)? If not, a later step should switch it, so that the stable name has a host user.
-3. Should the removal release (0.7.0) come before the 1.0 decision, as placed in session 4, or at the end of session 1 as soon as one release carries the deprecation? I chose session 4 so that documentation and examples are written against the final surface, but both orders satisfy the rule of 5.5.
-4. Do you want a docs host (GitHub Pages) from the generated reference now, or later? I left it out; it would add a workflow and a published URL.
+1. **`unreferencedResourcesUi.ts` stays as it is.** The one-shot `findUnreferencedResources` has no progress, cancellation or incremental add, which the command needs, so assembling the search from its parts is a reason and not drift. The stable name gets its evidence from `node-cli` (5.7). If the function later gains an optional progress and cancellation option (an addition to an input type, allowed by 5.4), switching the extension is a feature step of its own, outside Phase 3.
+2. **The removal release (0.7.0) is in session 4**, after `0.6.0` (deprecation) and `0.6.1` (docs), so that at least one release carries the deprecation, and the README, the reference and the examples are written against the final surface.
+3. **A GitHub Pages site is in**, in session 2 (5.6).
+
+Still open: D1 to D6 (5.3), all with a recommendation. A reply of "accept" takes the recommendations; any D answered differently changes only the paragraphs named there.
 
 ## Appendix A — Re-measuring the facts
 
