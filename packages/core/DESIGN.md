@@ -1,7 +1,7 @@
 # @dita-viewer/core — Design: toward a host-agnostic DITA engine
 
 Status: draft 1 · 2026-11-26 · Phase 1 implemented 2026-11-27 · measured at `e739149` (core 0.3.0)
-Phase 1 is designed in full (section 3). Phase 2 is designed in section 4; step 1, step 2 (2a to 2c), step 3 (3a, 3b), step 4, step 5 and step 6 (6a, 6b) are implemented; the 4.9 decisions were taken as recommended. Phase 3 is designed in section 5 (draft 2, 2026-12-01; D1 to D6 in 5.3 await the maintainer's answer); nothing of it is implemented.
+Phase 1 is designed in full (section 3). Phase 2 is designed in section 4; step 1, step 2 (2a to 2c), step 3 (3a, 3b), step 4, step 5 and step 6 (6a, 6b) are implemented; the 4.9 decisions were taken as recommended. Phase 3 is designed in section 5 (draft 2, accepted 2026-12-01; session 1 in progress, see 5.11); nothing of it is implemented.
 
 ## 0. How to use this document
 
@@ -44,7 +44,7 @@ Explicit non-goal: core is **not a DITA-OT replacement**. It does not aim at pub
 | --- | --- | --- | --- |
 | 1. Decouple | Core runs with no Node built-ins and no process-wide state, behind injected I/O | Done: released as `core-0.4.0` | Portable entry bundles for the browser; Node and in-memory platforms render byte-identical HTML; two engines in one process do not interact; both consumers unchanged. Details in 3.7. |
 | 2. Capabilities | Fill in the DITA semantics hosts need, as host-neutral functions that return structured data | Done: steps 1 to 9 implemented, criteria 1 to 7 checked in "Step 9 as built", released as `core-0.5.0` (criterion 8). The gaps it left on purpose are listed in 1.7 | Each capability is an engine function with fixture tests; a coverage table says supported / partial / unsupported; host features (e.g. the VS Code map checks) contain no DITA logic of their own. |
-| 3. Ecosystem | An outside developer can use core without reading the extension's source | Designed in section 5 (draft 2, D1 to D6 awaiting answers); not started | Consumer-facing README and API reference; stable API tier separated from internals; three examples run in CI; semver policy written down. |
+| 3. Ecosystem | An outside developer can use core without reading the extension's source | Designed in section 5 (accepted 2026-12-01); session 1 (tiering) in progress, see 5.11 | Consumer-facing README and API reference; stable API tier separated from internals; three examples run in CI; semver policy written down. |
 
 Order matters: Phase 2 features are written against the engine interfaces from Phase 1, and Phase 3 documents an API that Phase 2 has finished changing.
 
@@ -92,9 +92,10 @@ Made:
 - Direction and three-phase structure as in 1.1–1.3 (maintainer, 2026-11-26).
 - Core stays in this repository for now. Revisit when **two or more** of these hold: a third-party consumer or contributor exists; the API is tiered and near 1.0; core changes no longer need paired extension changes (on 2026-11-26, 20 of the last 200 commits touched both and 20 touched core alone; core has lived in this repository since 2026-10-25); the docs and examples need their own site. If it is split later: `git filter-repo --subdirectory-filter packages/core` to keep history, update `repository`/`homepage`/`bugs` in `package.json`, redo the npm trusted-publisher setup (owner, repository and workflow filename must match exactly), switch the extension from the workspace `*` to a real version range, and have the extension take `dita-content.css` from core instead of keeping its own copy (which removes the need for the `hostTokens` drift test).
 - I/O stays synchronous (see 3.8).
+- Phase 3 decisions D1 to D6 (5.3) accepted as recommended (maintainer, 2026-12-01): keep `@dita-viewer/core`; stay in this repository; stay on 0.x with 1.0 decided in session 4; two tiers; the stylesheet's class names and structure are the HTML contract; TypeDoc for the reference (own script as fallback). Delegated and decided the same day: `unreferencedResourcesUi.ts` unchanged, removal release in session 4, a GitHub Pages site (5.10, 5.6).
 - The release that ends Phase 1 is `core-0.4.0` (additive public API grows; the repository's convention is that a growing API is a minor bump).
 
-Deferred: package name and scope (Phase 3; options in 5.3, D1, awaiting the maintainer); async I/O (only if a real host cannot preload files; would need its own design); validation scope (Phase 2).
+Deferred: (none from Phase 3; D1 to D6 were accepted as recommended on 2026-12-01, so the name `@dita-viewer/core` stays and the name is not to change after 1.0); async I/O (only if a real host cannot preload files; would need its own design); validation scope (Phase 2).
 
 ### 1.7 Known gaps carried out of Phase 2
 
@@ -584,7 +585,7 @@ A rule is taken at its word: `<prop att="id" ...>` filters elements by `id`, as 
 
 ## 5. Phase 3 design — Ecosystem
 
-Status: draft 2 · 2026-12-01 · measured at `933175b` (core 0.5.0, tag `core-0.5.0`). Draft 1 was applied as `f4004bf`; draft 2 records three answers given on 2026-12-01 (the two open questions the maintainer delegated, and a GitHub Pages site, 5.6) and changes nothing else. Nothing is implemented. D1 to D6 in 5.3 still await the maintainer's answer; the rest of the section assumes the recommended ones and says where an answer would change it.
+Status: draft 2, accepted 2026-12-01 · measured at `933175b` (core 0.5.0, tag `core-0.5.0`). Draft 1 was applied as `f4004bf`; draft 2 records three answers given on 2026-12-01 (the two open questions the maintainer delegated, and a GitHub Pages site, 5.6) and changes nothing else. Nothing is implemented. D1 to D6 in 5.3 were accepted as recommended by the maintainer on 2026-12-01 ("accept"); the section is the plan, and 5.11 records what has been built.
 
 ### 5.1 Goals and non-goals
 
@@ -610,7 +611,7 @@ Preconditions (DESIGN 0, item 5): Phase 2 criteria 1 to 7 were checked and 8 is 
 Measured on 2026-12-01 on a fresh clone of `origin/dev` (`933175b`), after `npm ci` and `npm run build:core`. `npm run build:core && npm run check:completeness | md5sum` is `8d7b74f761f0bc4441f80852aaa8c798`, the baseline in the brief. obsidian-dita was cloned fresh at `main` = `aa5907a` (its 0.3.1 release).
 
 - **The surface is 190 runtime names, not "about 125".** 125 was the figure at 0.4.0; 0.5.0 added 65. With types the root exports 297 names (190 values, 107 type-only). `/portable` has 142 values: 51 root names are not there at top level (50 are engine methods; `BASE_TYPE_RENDERERS` is Node-only), and `createEngine`, `createMemoryFileSystem` and `posixPath` are added. `/node` has 2. `Engine` has 50 methods.
-- **Appendix A's consumer command undercounts.** It reads single-line imports only, and prints 76 for the extension. A script that also reads multi-line imports, `import type` and `type` specifiers finds 139 distinct names (103 runtime, 36 type-only; 138 from the root, 1 from `/node`). The tiering session adds that script as `scripts/list-core-imports.cjs` and Appendix A points to it.
+- **Appendix A's consumer command undercounts.** It reads single-line imports only, and prints 76 for the extension. A script that also reads multi-line imports, `import type` and `type` specifiers finds 139 distinct names: 103 runtime and 35 type-only from the root, and `nodePlatform` from `/node` (draft 1 of this section called that last one a type; corrected when the script was written). The script is `scripts/list-core-imports.cjs` (tiering step 1) and Appendix A points to it.
 - **Who uses the 190 runtime names** (the extension's `src/` and tests, obsidian-dita's `packages/obsidian-plugin` `src/` and tests):
 
   | Used by | Names |
@@ -874,6 +875,17 @@ Decisions taken on the maintainer's delegation (2026-12-01):
 
 Still open: D1 to D6 (5.3), all with a recommendation. A reply of "accept" takes the recommendations; any D answered differently changes only the paragraphs named there.
 
+### 5.11 Session 1 as built
+
+Status: step 1 implemented; steps 2 to 6 not started. Based on origin/dev `f4004bf` plus the two docs commits that were still unapplied (draft 2 and 1.7), so the series applies in order.
+
+**Step 1: `scripts/list-core-imports.cjs`.**
+
+- Reads single- and multi-line imports, `import type`, `type` specifiers, `export ... from`, `import * as`, `require()`, `import()` and a side-effect import of a subpath; groups names by specifier; tells source from tests; with `--dist` splits the root names into runtime exports and the rest from core's built entry.
+- Test: `src/test/editor/listCoreImports.test.ts` (7 cases, run by `npm test`). It had nothing to run against before (the script did not exist). Mutation: taking multi-line handling out of the script fails 2 of the 7 cases.
+- Measured with it on 2026-12-01 (`933175b`): the extension's source imports 103 runtime and 35 type-only root names, plus `nodePlatform` from `/node`; with its tests 117 runtime and 36 type-only. obsidian-dita (`aa5907a`) imports 30 runtime and 12 type-only root names, source and tests alike. These agree with 5.2 except for one correction: draft 1 said 36 type-only for the extension, which counted `nodePlatform` as a type.
+- Deviation from 5.8: none. Appendix A now points to the script, and 5.2 carries the correction.
+
 ## Appendix A — Re-measuring the facts
 
 Run from `packages/core`:
@@ -896,7 +908,9 @@ grep -rnE "^let |^const [A-Za-z_]+ *(:[^=]+)?= *new (Map|Set|WeakMap)" src
 npm run check:core-pack                # prints the runtime export count (125 on 2026-11-26)
 
 # consumers (from the repository root). This one-liner reads single-line imports only: on 2026-12-01 it prints 76 for the extension,
-# where multi-line imports, `import type` and `type` specifiers bring the count to 139 (5.2). Phase 3 step 1 adds scripts/list-core-imports.cjs.
+# where multi-line imports, `import type` and `type` specifiers bring the count to 139 (5.2). Use the script instead:
+#   node scripts/list-core-imports.cjs src --dist packages/core/dist
+#   node scripts/list-core-imports.cjs <obsidian-dita checkout>/packages/obsidian-plugin --dist packages/core/dist
 grep -rhoE "import (type )?\{[^}]*\} from '@dita-viewer/core'" src | tr ',' '\n' | sort -u | wc -l
 
 # how often core and extension change together (last 200 commits)
@@ -905,4 +919,4 @@ git log -200 --name-only --format=%h
 
 Facts on 2026-11-26 at `e739149`: 14 `fs` calls in 6 files (7 files import `fs`); 13 files import `path`; about 95 path call sites; 125 runtime exports; the extension imports about 48 distinct names from core; obsidian-dita (pinned to 0.2.3) imports 29 names (18 values, 11 types): `buildKeyMapForDocument`, `collectDiagnostics`, `collectIds`, `collectRefEntries`, `complete`, `decodeHrefPart`, `ditavalAction`, `getKeyDefs`, `isExcluded`, `offsetToLineCol`, `parseDitaval`, `profileGroups`, `profileValuesOfKeys`, `renderBookXml`, `renderMapXml`, `renderSiteXml`, `renderTopicXml`, `splitRefFragment`, plus the types `CompletionEnv`, `DitaDiagnostic`, `DitaNode`, `Ditaval`, `DocSymbolSpec`, `ProfileFilter`, `ProfileGroup`, `RoleLabelFormatter`, `SiteNavEntry`, `Suggestion`, `SuggestionKind`. Those 29 names are the minimum compatibility surface for step-by-step verification.
 
-Facts on 2026-12-01 at `933175b` (core 0.5.0): 190 runtime exports at the root plus 107 type-only (297), 142 at `/portable`, 2 at `/node`; `Engine` has 50 methods; the extension imports 139 distinct names from core (103 runtime, 36 type-only) in 69 files; obsidian-dita (`main` = `aa5907a`, pinned to core 0.5.0) imports 30 runtime and 12 type names from the root plus the stylesheet; of the 190 runtime names, 15 are used by both consumers' source, 15 by obsidian-dita only, 88 by the extension's source only, 11 by tests only and 61 by no file of either; 43 of the last 200 commits touch core and something else, 43 core alone (window 2026-10-30 to 2026-11-30). `check:completeness` hashes `8d7b74f761f0bc4441f80852aaa8c798`.
+Facts on 2026-12-01 at `933175b` (core 0.5.0): 190 runtime exports at the root plus 107 type-only (297), 142 at `/portable`, 2 at `/node`; `Engine` has 50 methods; the extension imports 139 distinct names from core (103 runtime and 35 type-only from the root, `nodePlatform` from `/node`) in 69 files; obsidian-dita (`main` = `aa5907a`, pinned to core 0.5.0) imports 30 runtime and 12 type names from the root plus the stylesheet; of the 190 runtime names, 15 are used by both consumers' source, 15 by obsidian-dita only, 88 by the extension's source only, 11 by tests only and 61 by no file of either; 43 of the last 200 commits touch core and something else, 43 core alone (window 2026-10-30 to 2026-11-30). `check:completeness` hashes `8d7b74f761f0bc4441f80852aaa8c798`.
