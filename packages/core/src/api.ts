@@ -83,25 +83,7 @@ export { TOPIC_RENDER_CACHE_MAX_BYTES, clearTopicRenderCache, collectText, rende
 export { collectMapSymbols, collectTopicSymbols, collectUnknownElements, findConrefTargetOffset, findEnclosingKeydefKeys, findIdAttrAt, findKeyDefinitionOffset, findKeysAttrAt, findRefAttrAt, findUnclosedTag, getAttributesForTag, getAutoCloseTag, getCloseTagCompletion, getCompletionContext, getMapRefName, stripSameDocumentFragmentPrefix } from './language/ditaLanguageUtils';
 export type { DocSymbolSpec } from './language/ditaLanguageUtils';
 
-/**
- * Host tokens the stylesheet reads (styles/dita-content.css). A host defines
- * these on the element that carries the rendered content; styles/TOKENS.md
- * says what each one means.
- */
-export const HOST_TOKENS = [
-  '--dita-fg',
-  '--dita-fg-muted',
-  '--dita-bg',
-  '--dita-bg-elevated',
-  '--dita-border',
-  '--dita-focus',
-  '--dita-hover-bg',
-  '--dita-selected-fg',
-  '--dita-link',
-  '--dita-code-bg',
-  '--dita-code-inline-bg',
-  '--dita-font',
-] as const;
+export { HOST_TOKENS } from './hostTokens';
 export type { AnalysisWarning, WarningSink } from './warnings';
 
 // Project-analysis foundations, moved from the extension (DESIGN.md 4.2, step 3a):

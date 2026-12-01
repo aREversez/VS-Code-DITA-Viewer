@@ -10,7 +10,7 @@
 // level there; this entry installs none, so the runtime-dependent names exist
 // only on an engine.
 
-export { HOST_TOKENS } from './api';
+export { HOST_TOKENS } from './hostTokens';
 export { MESSAGE_TEMPLATES, fill, formatMessage, msg } from './analysis/mapCheckMessages';
 export { PROFILING_ATTRS, TOPICREF_TAGS, URL_RE, classOf, hasNavTitle, isDitaHref, isMapTag, keyrefSyntax, profileValueOf, pruneExcludedXNodes, scanXml, walk } from './analysis/mapXmlScan';
 export { crawlMaps } from './analysis/mapCrawl';
