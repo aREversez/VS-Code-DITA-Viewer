@@ -877,7 +877,7 @@ Still open: D1 to D6 (5.3), all with a recommendation. A reply of "accept" takes
 
 ### 5.11 Session 1 as built
 
-Status: steps 1 to 4 implemented; steps 5 and 6 not started. Steps 1 to 3 are on origin/dev (`d0770e1`, `f287459`, `cec7742`); step 4 is built on `cec7742`.
+Status: steps 1 to 5 implemented; step 6 (the release commit of `core-0.6.0`) not started. Steps 1 to 4 are on origin/dev (`d0770e1`, `f287459`, `cec7742`, `42d33d3`); step 5 is built on `42d33d3`.
 
 **Step 1: `scripts/list-core-imports.cjs`.**
 
@@ -938,6 +938,16 @@ Status: steps 1 to 4 implemented; steps 5 and 6 not started. Steps 1 to 3 are on
 - **Mutations shown to fail:** removing the tag from one root alias (2 tests); from one engine member (1); a name dropped from the CHANGELOG (1); a `@deprecated` tag on the stable `parseDita` (3); and the Node leak above (the two portable checks).
 - **Measured.** The identity of each alias is `apiTiers.test.ts` (`internal[n] === root[n]` for the 139). `check-core-pack` still reports 86 KB for the parser-only bundle. The extension's `dist/extension.js` went from 679,311 to 679,813 bytes (+502) with this patch alone; step 5 measures again. `check:completeness` output is byte-identical (`8d7b74f7...`).
 - **Not done here:** nothing imports the internal entries yet (step 5), and no guard stops a new use of a deprecated name (`check:no-deprecated`, step 5).
+
+**Step 5: the extension moves to the internal entries, and `check:no-deprecated`.**
+
+- **Migration.** 48 files of `src/` (tests included) changed, 57 import or re-export statements, 152 names. Each name that is not stable now comes from `@dita-viewer/core/internal`; a statement that mixed stable and internal names is split in two, the stable names staying where they were. Specifiers only: no name, no call and no other line changed. It was done with a one-off script over the TypeScript AST (not committed) that reads `STABLE_RUNTIME` and `STABLE_TYPES` from the built `apiTiers.js`; `npm run typecheck` is green. Forms not touched on purpose: `import('@dita-viewer/core').DitaNode` (stable) and the import lines that sit inside string fixtures of `checkAnalysisOwnership.test.ts`. The imports of `/portable` and `/node` were already stable names.
+- **`scripts/check-no-deprecated.mjs`** (`npm run check:no-deprecated`, after `check:core-tiers` in `verify` and in the CI `test` job; it builds core first). It reads the compiler's deprecation diagnostic (6385, a suggestion diagnostic that `tsc` does not print) through the language service for every file of `tsconfig.json`, and keeps those whose declaration is in `packages/core`. A deprecation of `vscode` or of another library is counted and ignored: that is a different question and would make this gate fail for reasons that are not core's. Before the migration it reports 630 uses (names and positions listed); after it, none.
+- **Tests** (`src/test/editor/checkNoDeprecated.test.ts`, 5 cases on a fixture project): a deprecated call fails with file, line and column; a deprecated type used only in a type position fails; the stable names and the same names from the internal twin pass; a deprecation outside core is ignored and counted; test files are read. With the script moved away 4 of the 5 fail (a first version of the fifth asserted only the exit status and passed vacuously there; it now asserts the position).
+- **Mutation on the real tree.** Putting `comparablePath` in `src/hostPath.ts` back on the root entry fails the check with the two positions and the name.
+- **Measured.** `dist/extension.js` went from 679,813 to 679,311 bytes (-502) with this patch: step 4's +502 (the aliases kept in the bundle) is gone and the size is the one from before step 4, as the extension no longer touches an alias. `check:completeness` output is byte-identical (`8d7b74f7...`).
+- **Not covered.** The extension was not started in VS Code; its end-to-end suite is in `npm test` (see the verify run in the commit message) but a bundler resolving `@dita-viewer/core/internal` in a packaged vsix is exercised only by `npm run build` here. `src/test-visual` and the e2e project are typechecked by `verify`, not run.
+- **Next.** Step 6: the release commit for `core-0.6.0` (version in `packages/core/package.json` and the lockfile, the "measured at" mentions, the commit body listing the API changes). Releases are the maintainer's.
 
 ## Appendix A — Re-measuring the facts
 

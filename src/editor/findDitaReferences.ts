@@ -8,10 +8,11 @@ import { hostPath } from '../hostPath';
 import * as vscode from 'vscode';
 import { readFileSync } from 'fs';
 import { basename, dirname, resolve } from 'path';
-import { collectDitamapRefs, decodeHrefPart, parseDitamap, preprocessEntities, collectMapEntries, getMapTitleText } from '@dita-viewer/core';
+import { decodeHrefPart, parseDitamap, preprocessEntities, getMapTitleText } from '@dita-viewer/core';
+import { collectDitamapRefs, collectMapEntries } from '@dita-viewer/core/internal';
 import { formatLocalizedRole } from '../language/bookRoleL10n';
 import { buildKeyMap } from './keyMap';
-import { hrefMatchesTarget } from '@dita-viewer/core';
+import { hrefMatchesTarget } from '@dita-viewer/core/internal';
 import { getActiveDitaUri } from './exportHtml';
 
 export interface ReferencingMapEntry {

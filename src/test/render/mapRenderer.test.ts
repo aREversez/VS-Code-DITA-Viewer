@@ -1,11 +1,13 @@
 import * as assert from 'assert';
 import {
   getMapTitleText,
-  renderMapDocument,
   parseDitamap,
   preprocessEntities,
   type DitaNode,
 } from '@dita-viewer/core';
+import {
+  renderMapDocument,
+} from '@dita-viewer/core/internal';
 import { expandDitamapRefs } from '../../editor/ditaRenderUtils';
 
 function parseAndRender(xml: string): string {

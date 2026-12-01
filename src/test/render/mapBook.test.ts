@@ -2,7 +2,8 @@ import * as assert from 'assert';
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, statSync, utimesSync, writeFileSync } from 'fs';
 import { tmpdir } from 'os';
 import { join, resolve } from 'path';
-import { buildKeySpace, collectMapEntries, type MapEntry, parseDitamap, preprocessEntities } from '@dita-viewer/core';
+import { parseDitamap, preprocessEntities } from '@dita-viewer/core';
+import { buildKeySpace, collectMapEntries, type MapEntry } from '@dita-viewer/core/internal';
 import {
   renderBookPlaceholder,
   renderBookError,

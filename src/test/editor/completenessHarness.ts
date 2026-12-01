@@ -11,7 +11,8 @@
 import { nodePlatform } from '@dita-viewer/core/node';
 import { access, readFile, readdir, stat } from 'fs/promises';
 import { basename, relative, resolve, sep } from 'path';
-import { DitavalFilter, parseDitavalFilter } from '@dita-viewer/core';
+import { DitavalFilter } from '@dita-viewer/core';
+import { parseDitavalFilter } from '@dita-viewer/core/internal';
 import { AnalysisHost, crawlMaps } from '@dita-viewer/core';
 import {
   CompletenessOptions,

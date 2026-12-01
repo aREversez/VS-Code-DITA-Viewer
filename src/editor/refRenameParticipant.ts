@@ -21,12 +21,14 @@ import * as vscode from 'vscode';
 import { readFile } from 'fs/promises';
 import {
   computeRefEdits,
-  mayReferenceRenamed,
-  stripBom,
   type RenameEntry,
   type FileInput,
 } from '@dita-viewer/core';
-import { MAX_SCANNED_FILES } from '@dita-viewer/core';
+import {
+  mayReferenceRenamed,
+  stripBom,
+} from '@dita-viewer/core/internal';
+import { MAX_SCANNED_FILES } from '@dita-viewer/core/internal';
 import { openFileDocuments, workspaceEditForRefEdits } from './refEditWorkspaceEdit';
 
 export function registerRefRenameParticipant(context: vscode.ExtensionContext): void {

@@ -1,4 +1,4 @@
-import { comparablePath } from '@dita-viewer/core';
+import { comparablePath } from '@dita-viewer/core/internal';
 import { nodePlatform } from '@dita-viewer/core/node';
 
 /**

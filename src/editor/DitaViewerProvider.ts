@@ -4,10 +4,12 @@ import * as vscode from 'vscode';
 import {
   parseDita,
   preprocessEntities,
+} from '@dita-viewer/core';
+import {
   renderDocument,
   buildRenderContext,
   trackSourceReads,
-} from '@dita-viewer/core';
+} from '@dita-viewer/core/internal';
 import { dirname, join, resolve } from 'path';
 import { randomBytes } from 'crypto';
 import { getWebviewScript } from './webview/topicScript';

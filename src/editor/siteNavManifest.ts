@@ -2,8 +2,9 @@
 // Split out of ditaRenderUtils.ts, which re-exports every name here.
 
 import { resolve } from 'path';
-import type { MapEntry } from '@dita-viewer/core';
-import { decodeHrefPart, URL_SCHEME_RE } from '@dita-viewer/core';
+import type { MapEntry } from '@dita-viewer/core/internal';
+import { decodeHrefPart } from '@dita-viewer/core';
+import { URL_SCHEME_RE } from '@dita-viewer/core/internal';
 
 /**
  * Resolves one map entry's href to the absolute path renderBookParts (and

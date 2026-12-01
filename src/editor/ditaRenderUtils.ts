@@ -9,6 +9,9 @@ export { findTextMatches } from './searchText';
 // Re-exported so existing importers keep resolving these from this module;
 // they are now defined in refResolvers.ts.
 export {
+  decodeHrefPart,
+} from '@dita-viewer/core';
+export {
   readImageDimensions,
   IMAGE_DIMENSIONS_CACHE_MAX,
   clearImageDimensionsCache,
@@ -21,10 +24,9 @@ export {
   DEFAULT_NOTE_LABELS,
   ZH_NOTE_LABELS,
   makeIsInCurrentBook,
-  decodeHrefPart,
   expandDitamapRefs,
-} from '@dita-viewer/core';
-export type { FileReader } from '@dita-viewer/core';
+} from '@dita-viewer/core/internal';
+export type { FileReader } from '@dita-viewer/core/internal';
 // Webview script builders now live under ./webview/. Re-exported from here so
 // existing importers keep resolving them via this module (P5 forwarding barrel);
 // this file itself no longer references any of the moved scripts.
@@ -73,13 +75,15 @@ export {
 // in ./topicRender. Re-exported here so providers and tests keep resolving
 // everything from this module.
 export {
+  TopicXmlRenderInput,
+  ParsedTopicResult,
+  renderTopicXml,
+} from '@dita-viewer/core';
+export {
   collectText,
   buildTitleMap,
   TopicRenderInput,
   TopicRenderResult,
-  TopicXmlRenderInput,
-  ParsedTopicResult,
-  renderTopicXml,
   renderTopicToHtml,
   stampFiles,
   collectDitamapFilesUpward,
@@ -89,7 +93,7 @@ export {
   topicRenderCacheBytesHeld,
   setTopicRenderCacheBudgetForTesting,
   renderTopicCached,
-} from '@dita-viewer/core';
+} from '@dita-viewer/core/internal';
 // The host-side href opener moved out of topicRender (which stays host-free);
 // re-exported so providers and tests keep resolving it from this module.
 export { openHrefTarget } from './openHrefTarget';

@@ -13,20 +13,23 @@ import * as vscode from 'vscode';
 import { promises as fsp } from 'fs';
 import { basename, dirname } from 'path';
 import { crawlMaps } from '@dita-viewer/core';
-import { parseDitavalFilter, DitavalFilter } from '@dita-viewer/core';
+import { DitavalFilter } from '@dita-viewer/core';
+import { parseDitavalFilter } from '@dita-viewer/core/internal';
 import {
-  CheckId,
   CompletenessOptions,
-  DEFAULT_ENABLED_CHECKS,
   Issue,
   IssueCategory,
   ProfilingPreferences,
-  normalizeEnabled,
   optionsFromSettings,
-  resolveStoredPath,
   runChecks,
-  toStoredPath,
 } from '@dita-viewer/core';
+import {
+  CheckId,
+  DEFAULT_ENABLED_CHECKS,
+  normalizeEnabled,
+  resolveStoredPath,
+  toStoredPath,
+} from '@dita-viewer/core/internal';
 import { nodePlatform } from '@dita-viewer/core/node';
 import { Msg, MsgCode, formatMessage } from '@dita-viewer/core';
 import {

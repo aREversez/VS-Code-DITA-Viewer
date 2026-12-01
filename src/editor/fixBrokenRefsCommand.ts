@@ -17,17 +17,20 @@ import * as vscode from 'vscode';
 import { existsSync } from 'fs';
 import { readFile } from 'fs/promises';
 import {
-  type ChosenFix,
   type FixPlan,
   type FixProposal,
+  findBrokenRefs,
+  proposeFixes,
+} from '@dita-viewer/core';
+import {
+  type ChosenFix,
   MAX_INDEXED_FILES,
   MAX_SCANNED_FILES,
   buildFileIndex,
-  findBrokenRefs,
-  proposeFixes,
   toRenames,
-} from '@dita-viewer/core';
-import { type FileInput, computeRefEdits, stripBom } from '@dita-viewer/core';
+} from '@dita-viewer/core/internal';
+import { type FileInput, computeRefEdits } from '@dita-viewer/core';
+import { stripBom } from '@dita-viewer/core/internal';
 import { dirtyFileDocuments, openFileDocuments, saveRefEdits, workspaceEditForRefEdits } from './refEditWorkspaceEdit';
 
 const FIX_CMD = 'ditaViewer.fixBrokenReferences';

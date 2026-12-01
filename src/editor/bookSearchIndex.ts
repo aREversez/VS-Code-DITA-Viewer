@@ -22,13 +22,15 @@
 
 import { existsSync } from 'fs';
 import {
-  readSourceText,
   DitaNode,
   parseDita,
   preprocessEntities,
+} from '@dita-viewer/core';
+import {
+  readSourceText,
   findTopLevelIndextermsInSubtree,
   collectIndextermChips,
-} from '@dita-viewer/core';
+} from '@dita-viewer/core/internal';
 import { stampFiles, findTextMatches } from './ditaRenderUtils';
 import type { DocsiteNavEntry } from './ditaRenderUtils';
 

@@ -2,10 +2,12 @@ import * as vscode from 'vscode';
 import {
   parseDitamap,
   preprocessEntities,
+} from '@dita-viewer/core';
+import {
   renderMapDocument,
   collectMapEntries,
   trackSourceReads,
-} from '@dita-viewer/core';
+} from '@dita-viewer/core/internal';
 import { openSourceBesidePreview } from './sourceEditorOpener';
 import { discoverTemplates, discoverTemplateRoots, templateDisplayName, templateWantsOutline, SiteTemplate, TemplateRoot } from './siteTemplates';
 import { buildTemplateStyleText, templateBodyAttrs, templateDataAttr } from './templateStyle';

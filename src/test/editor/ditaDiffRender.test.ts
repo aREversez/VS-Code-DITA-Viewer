@@ -1,6 +1,7 @@
 import * as assert from 'assert';
 import { load } from 'cheerio';
-import { parseDita, DitaNode, RenderContext, renderElement } from '@dita-viewer/core';
+import { parseDita, DitaNode } from '@dita-viewer/core';
+import { RenderContext, renderElement } from '@dita-viewer/core/internal';
 import { diffTopics, DiffTopicsInput, swapAlignedRows } from '../../editor/ditaDiffEngine';
 import { renderDiffColumns, injectFragmentAttrs, diffColumnLangAttr } from '../../editor/ditaDiffRender';
 

@@ -31,12 +31,14 @@ import {
 import {
   CrawlResult,
   UnreferencedFilters,
-  computeUnreferencedFiles,
   crawlMaps,
+} from '@dita-viewer/core';
+import {
+  computeUnreferencedFiles,
   listFilteredFiles,
   normalizeFilters,
   referencedPaths,
-} from '@dita-viewer/core';
+} from '@dita-viewer/core/internal';
 import { clearCompletenessResults } from './completenessCheckUi';
 import {
   MapCheckDeps,

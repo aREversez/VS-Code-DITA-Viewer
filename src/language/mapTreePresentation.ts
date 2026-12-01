@@ -5,7 +5,8 @@
  * tables worth pinning down -- which name a row answers to, and which icon
  * marks its DITA type -- can be unit-tested against parsed fixtures.
  */
-import { DitaNode, getDisplayNameInfo, getMapTitleText, isDitamapRef } from '@dita-viewer/core';
+import { DitaNode, getDisplayNameInfo, getMapTitleText } from '@dita-viewer/core';
+import { isDitamapRef } from '@dita-viewer/core/internal';
 
 export interface MapTreeLabelContext {
   /** True for the root row: the main map itself rather than one of its references. */

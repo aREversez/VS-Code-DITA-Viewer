@@ -16,7 +16,7 @@ import {
   buildKeySpace,
   keySourceMaps,
   isKeyContextAvailable,
-} from '@dita-viewer/core';
+} from '@dita-viewer/core/internal';
 import { dirname } from 'path';
 import { stampFiles, collectDitamapFilesUpward } from './ditaRenderUtils';
 import { getKeyContextMap, reportKeyContextMissing } from './keyContext';

@@ -53,6 +53,8 @@ jobs:
       # Every export of every entry is stable (packages/core/src/apiTiers.ts) or internal, and a stable
       # signature mentions no internal name (DESIGN.md 5.4, 5.5).
       - run: npm run check:core-tiers
+      # The extension imports the names that are not stable from /internal; a new use of a deprecated name fails here (DESIGN.md 5.5).
+      - run: npm run check:no-deprecated
       # VS Code integration tests need a display server on Linux;
       # @vscode/test-electron 3.x requires Node >= 22
       - name: E2E tests (Linux)

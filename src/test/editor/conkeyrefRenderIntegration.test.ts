@@ -3,7 +3,8 @@ import { mkdtempSync, mkdirSync, writeFileSync, rmSync, readFileSync } from 'fs'
 import { tmpdir } from 'os';
 import { join } from 'path';
 import { renderTopicXml } from '../../editor/ditaRenderUtils';
-import { buildRenderContext, buildKeySpace, getKeyDefs, renderDocument } from '@dita-viewer/core';
+import { getKeyDefs } from '@dita-viewer/core';
+import { buildRenderContext, buildKeySpace, renderDocument } from '@dita-viewer/core/internal';
 
 /**
  * P3 integration: conkeyref resolved end-to-end through the shared render

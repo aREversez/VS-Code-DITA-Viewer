@@ -12,7 +12,7 @@ import {
   trackSourceReads,
   noteSourceDependencies,
   dependsOn,
-} from '@dita-viewer/core';
+} from '@dita-viewer/core/internal';
 import { stampFiles } from '../../editor/ditaRenderUtils';
 
 describe('source stamps (disk)', () => {

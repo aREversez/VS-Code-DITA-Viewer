@@ -8,7 +8,8 @@
 
 import { readFileSync } from 'fs';
 import { basename } from 'path';
-import { ditavalProfileAttrs, parseDitaval } from '@dita-viewer/core';
+import { parseDitaval } from '@dita-viewer/core';
+import { ditavalProfileAttrs } from '@dita-viewer/core/internal';
 import type { Ditaval, DitavalAction, DitavalFlag } from '@dita-viewer/core';
 
 export interface DitavalRulePayload {

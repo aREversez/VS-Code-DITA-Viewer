@@ -25,9 +25,11 @@ import {
   DitaNode,
   parseDitamap,
   preprocessEntities,
+} from '@dita-viewer/core';
+import {
   createBookRoleLabeler,
   isDitamapRef,
-} from '@dita-viewer/core';
+} from '@dita-viewer/core/internal';
 import { expandDitamapRefs, decodeHrefPart, makeFileTitleResolver, makeFileTopicTypeResolver } from '../editor/ditaRenderUtils';
 import { acquireDitaFileWatcher, ditaWatchBase } from '../editor/ditaFileWatcher';
 import { onKeyContextChanged } from '../editor/keyContext';

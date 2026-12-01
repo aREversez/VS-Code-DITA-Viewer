@@ -1,7 +1,8 @@
 import * as assert from 'assert';
 import { readFileSync } from 'fs';
 import { join } from 'path';
-import { MESSAGE_TEMPLATES, CHECK_IDS, DEFAULT_ENABLED_CHECKS, fill, formatMessage, msg } from '@dita-viewer/core';
+import { MESSAGE_TEMPLATES, CHECK_IDS, formatMessage } from '@dita-viewer/core';
+import { DEFAULT_ENABLED_CHECKS, fill, msg } from '@dita-viewer/core/internal';
 
 // The UI modules import `vscode`, so (like mapToolbarOrder.test.ts) the
 // wiring is asserted on source/manifest text.

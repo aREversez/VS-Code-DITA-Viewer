@@ -20,7 +20,8 @@
  */
 import { readFileSync } from 'fs';
 import { dirname, relative, resolve, sep } from 'path';
-import { parseDitamap, preprocessEntities, collectMapEntries } from '@dita-viewer/core';
+import { parseDitamap, preprocessEntities } from '@dita-viewer/core';
+import { collectMapEntries } from '@dita-viewer/core/internal';
 import type { SiteTemplate } from './siteTemplates';
 import { buildTemplateStyleText, templateDataAttr } from './templateStyle';
 import { renderChrome, wrapShell } from './templateChrome';

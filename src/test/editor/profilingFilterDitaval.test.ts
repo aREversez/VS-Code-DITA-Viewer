@@ -1,5 +1,6 @@
 import * as assert from 'assert';
-import { PROFILE_ATTRS, ditavalFlagFor, ditavalProfileAttrs, isExcluded, parseDitaval, profileValuesOfKeys } from '@dita-viewer/core';
+import { ditavalFlagFor, isExcluded, parseDitaval, profileValuesOfKeys } from '@dita-viewer/core';
+import { PROFILE_ATTRS, ditavalProfileAttrs } from '@dita-viewer/core/internal';
 import { getProfilingFilterScript } from '../../editor/webview/profilingFilterScript';
 
 /**

@@ -10,7 +10,7 @@ import * as vscode from 'vscode';
 import { promises as fsp } from 'fs';
 import { AnalysisHost } from '@dita-viewer/core';
 import { getActiveDitaUri } from './activeDitaUri';
-import { readSourceText } from '@dita-viewer/core';
+import { readSourceText } from '@dita-viewer/core/internal';
 
 export interface MapCheckDeps {
   /** The map the navigator is showing, when the active editor gives no better answer. */

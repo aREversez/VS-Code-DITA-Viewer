@@ -15,8 +15,18 @@ import {
   collectMapSymbols,
   collectRefEntries,
   collectTopicSymbols,
-  collectUnknownElements,
   DocSymbolSpec,
+  offsetToLineCol,
+  splitRefFragment,
+  collectReferenceableFiles,
+  WalkEntry,
+  parseDita,
+  parseDitamap,
+  preprocessEntities,
+  DitaNode,
+} from '@dita-viewer/core';
+import {
+  collectUnknownElements,
   findConrefTargetOffset,
   findEnclosingKeydefKeys,
   findIdAttrAt,
@@ -29,21 +39,14 @@ import {
   getCloseTagCompletion,
   getCompletionContext,
   isExternalRef,
-  offsetToLineCol,
-  splitRefFragment,
-  collectReferenceableFiles,
-  WalkEntry,
-  parseDita,
-  parseDitamap,
-  preprocessEntities,
-  DitaNode,
   STANDARD_TAG_TO_BASETYPE,
   MAP_STANDARD_TAG_TO_BASETYPE,
-} from '@dita-viewer/core';
+} from '@dita-viewer/core/internal';
 import { buildKeyMap, getKeySourceMaps } from '../editor/DitaViewerProvider';
 import { onKeyContextChanged } from '../editor/keyContext';
 import { decodeHrefPart } from '../editor/ditaRenderUtils';
-import { findBrokenRefs, refTargetOf } from '@dita-viewer/core';
+import { findBrokenRefs } from '@dita-viewer/core';
+import { refTargetOf } from '@dita-viewer/core/internal';
 import { scanMarkup } from './xmlTagBalance';
 import { isDiffVirtualScheme } from '../editor/diffScheme';
 

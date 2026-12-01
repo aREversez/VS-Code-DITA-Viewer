@@ -2,8 +2,10 @@
 // Split out of ditaRenderUtils.ts, which re-exports every name here.
 
 import { dirname, resolve } from 'path';
-import type { MapEntry, RefErrorTexts } from '@dita-viewer/core';
-import { decodeHrefPart, renderTopicCached } from '@dita-viewer/core';
+import type { RefErrorTexts } from '@dita-viewer/core';
+import type { MapEntry } from '@dita-viewer/core/internal';
+import { decodeHrefPart } from '@dita-viewer/core';
+import { renderTopicCached } from '@dita-viewer/core/internal';
 import type { BookPart } from './bookPatch';
 import { escapeAttr, escapeHtml } from './htmlEscape';
 import { computeManifestEntryPositions, resolveBookTopicPath } from './siteNavManifest';
