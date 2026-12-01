@@ -877,7 +877,7 @@ Still open: D1 to D6 (5.3), all with a recommendation. A reply of "accept" takes
 
 ### 5.11 Session 1 as built
 
-Status: steps 1 and 2 implemented; steps 3 to 6 not started. Based on origin/dev `f4004bf` plus the two docs commits that were still unapplied (draft 2 and 1.7), so the series applies in order.
+Status: steps 1 to 3 implemented; steps 4 to 6 not started. Step 1 and 2 are on origin/dev (`d0770e1`, `f287459`); step 3 is built on `ecc8268` (with the two fix commits that followed step 2).
 
 **Step 1: `scripts/list-core-imports.cjs`.**
 
@@ -897,6 +897,35 @@ Status: steps 1 and 2 implemented; steps 3 to 6 not started. Based on origin/dev
 - The header of each report records the TypeScript version it was generated with (today 5.9.3). The declaration text depends on how that version prints `.d.ts` files, so after a TypeScript upgrade the check can fail with only the version line changed; that failure is reported as `differs only in the TypeScript version line (...) no declaration changed`, and `npm run check:core-api -- --write` is the mechanical regeneration — the version line in the diff is the audit trail that no declaration moved.
 - Run on Windows on 2026-12-01: `node scripts/check-core-api.mjs` passes (3 entries match; the paths in a report are forward slashes and a CRLF checkout is accepted, both now confirmed on Windows, not only by the unit test on Linux). The CI workflow step itself is still unrun.
 - The tarball does not contain `api/` (`files` is unchanged).
+
+**Step 3: the tier entries.**
+
+*Probes first (5.5), both passed.*
+
+- **Alias form and tree shaking.** I rebuilt a scratch copy of `dist-esm` whose `api.js` exports the 51 stable names directly and the other 139 as `export const x = internal.x`, and bundled it with esbuild the way `check-core-pack` does. A parser-only bundle went from 87,068 to 86,118 bytes, and the site renderer and the diagnostics are still dropped; an import of `renderTopicXml` and `collectDiagnostics` went from 218,660 to 217,010 bytes. esbuild is the only bundler installed here, so rollup and webpack are untested; the 5.5 fallback (re-export from the declaring module and tag it there) stays available if one of them keeps the aliases.
+- **Interface to type alias.** `export type Box<T> = internal.Box<T>` in place of the interface compiles for `interface X extends Box<string>`, `class C implements Plain`, generic use and object literals. Only reopening an interface by declaration merging stops working. The extension has no such use (none of the 35 core types its source imports is extended, implemented or merged in `src/`, and it has no `declare module` for the package); obsidian-dita's `PluginCompletionEnv extends CompletionEnv` is an `extends`, which works.
+
+*What was built.*
+
+- `src/apiTiers.ts`: `STABLE_RUNTIME` (51 names), `STABLE_SUBPATH` (`/portable`: `createEngine`, `createMemoryFileSystem`, `posixPath`; `/node`: `createNodeEngine`, `nodePlatform`) and `STABLE_TYPES` (101), ASCII-sorted.
+- `src/internal.ts` and `src/portableInternal.ts`: every other export, re-exported from the module that declares it (generated once from `api.ts` and `portable.ts`, kept by hand). The root is unchanged: `api/index.api.txt`, `api/portable.api.txt` and `api/node.api.txt` have no diff, which is the check that nothing moved. New reports `api/internal.api.txt` (149 names: 139 runtime, 10 type-only) and `api/portable-internal.api.txt` (109: 99 runtime, 10 type-only).
+- Two moves with no behaviour change, in a commit of their own before the entries, so that step 4 does not create an import cycle: `HOST_TOKENS` into `src/hostTokens.ts`, and the Node default-runtime install into `src/nodeDefault.ts`, which `index.ts` and `internal.ts` both import. A second install would replace the default runtime and drop the source overlays and caches the first one holds; the test below fails if the install is written inline in `internal.ts`.
+- `package.json`: `./internal` and `./portable/internal` in `exports` (`types`, `module`, `default`) and in `typesVersions`.
+- `scripts/check-core-tiers.mjs` (`npm run check:core-tiers`, in `verify` and the CI `test` job): classifies every export of `.` and `./portable` as stable or as exported by the internal twin, fails on a name in neither or both, follows the root's stable run-time names through interfaces, aliases, `typeof` queries and heritage clauses and fails when one reaches an internal name, fails on a stable type that no stable signature mentions, and checks the 30 names obsidian-dita imports (`test/fixtures/obsidian-dita-imports.json`, measured with the step 1 script on `aa5907a`) plus its 12 types. It reuses the TypeScript walk of `check-core-api.mjs`, whose `kindOf`, `referencedDeclarations` and `valuePaths` are now exported.
+- Tests: `test/apiTiers.test.ts` (8 cases: lists sorted, every root run-time export in exactly one tier, the internal entry is the root minus the stable names and each is the same function, the portable and node entries, the 30 names, one default runtime) and `src/test/editor/checkCoreTiers.test.ts` (13 cases on fixture packages).
+- `check-core-pack` and `check:core-portable` cover the new entries: tarball files, a CommonJS and an ES module consumer, `/internal` sharing the root's runtime (`setReadRoots` on the root is seen by `isReadAllowed` from `/internal`), a browser bundle of `/portable/internal` with no Node built-in and no Node globals, and TypeScript resolution under node16 and node10 (the latter only through `typesVersions`).
+
+*Measured.* The root's 190 run-time names are 51 stable and 139 internal; its 107 type-only names are 97 stable and 10 internal. `/portable` has 304 names (142 run-time); its internal twin 109. `check-core-pack` still reports 86 KB for a parser-only bundle. `check:completeness` output is byte-identical (`8d7b74f7...`).
+
+*Mutations shown to fail.* A new export added to `api.ts` and listed nowhere fails `apiTiers.test.ts` (2 cases) and `check-core-tiers`; the install written inline in `internal.ts` fails the one-runtime case; making the walk ignore heritage clauses fails the heritage case; an `import 'fs'` in `portableInternal.ts` fails `check:core-portable`; deleting the `typesVersions` line of `portable/internal` fails the node10 consumer in `check-core-pack`.
+
+*Deviations from 5.4 and 5.8.*
+
+1. **51 stable run-time names, not 50.** `ISSUE_CATEGORIES` is in: a stable type, `IssueCategory`, is `(typeof ISSUE_CATEGORIES)[number]`, so a host that names the type must be able to name the constant. This is what "closed under signatures" costs, and it is why the closure is computed. The other 50 are the first cut of 5.4 unchanged; `CHECK_IDS`, `DEFAULT_COMPLETENESS_OPTIONS` and `MESSAGE_TEMPLATES` were already in it.
+2. **The type list comes from symbols, not names.** My first list matched identifiers in the API report and was wrong for `MapEntry`: the crawl's `MapEntry` is exported as `CrawlMapEntry`, and the root's `MapEntry` is the map renderer's, which no stable signature mentions. `CrawlMapEntry` is stable (`CrawlResult` has it); `MapEntry` is internal.
+3. **Criterion 2 of 5.4 is not met by every stable name yet.** Nine of the 50 have no consumer outside their own tests today (5.4 lists them) and `ISSUE_CATEGORIES` has none either; session 3 assigns each to an example or a snippet and its `check:stable-evidence` enforces it. Until then the list is the first cut, not a verified one.
+
+*What the check does not see.* The members of `Engine` and `EngineFunctions` (an engine has all 50 methods, 39 of them not stable): step 4 tags those in the type. Run-time behaviour, and anything outside the `.d.ts`. Nothing consumes the internal entries yet: the extension still imports from the root, and the root still exports everything, so a pinned consumer is untouched by this patch.
 
 ## Appendix A — Re-measuring the facts
 

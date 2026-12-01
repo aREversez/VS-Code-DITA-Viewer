@@ -30,10 +30,20 @@
       "module": "./dist-esm/index.js",
       "default": "./dist/index.js"
     },
+    "./internal": {
+      "types": "./dist/internal.d.ts",
+      "module": "./dist-esm/internal.js",
+      "default": "./dist/internal.js"
+    },
     "./portable": {
       "types": "./dist/portable.d.ts",
       "module": "./dist-esm/portable.js",
       "default": "./dist/portable.js"
+    },
+    "./portable/internal": {
+      "types": "./dist/portableInternal.d.ts",
+      "module": "./dist-esm/portableInternal.js",
+      "default": "./dist/portableInternal.js"
     },
     "./node": {
       "types": "./dist/node/index.d.ts",
@@ -46,7 +56,9 @@
   "typesVersions": {
     "*": {
       "portable": ["dist/portable.d.ts"],
-      "node": ["dist/node/index.d.ts"]
+      "node": ["dist/node/index.d.ts"],
+      "internal": ["dist/internal.d.ts"],
+      "portable/internal": ["dist/portableInternal.d.ts"]
     }
   },
   "files": [

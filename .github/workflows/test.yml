@@ -50,6 +50,9 @@ jobs:
       # The public surface of @dita-viewer/core is pinned in packages/core/api/*.api.txt (DESIGN.md 5.4):
       # a change to an export is a committed diff, not a side effect. Builds core, reads the .d.ts files.
       - run: npm run check:core-api
+      # Every export of every entry is stable (packages/core/src/apiTiers.ts) or internal, and a stable
+      # signature mentions no internal name (DESIGN.md 5.4, 5.5).
+      - run: npm run check:core-tiers
       # VS Code integration tests need a display server on Linux;
       # @vscode/test-electron 3.x requires Node >= 22
       - name: E2E tests (Linux)

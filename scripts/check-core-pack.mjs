@@ -90,10 +90,46 @@ async function checkPortable(entry, resolveDir, label) {
   }
 }
 
+// The internal twin of the portable entry has to stay free of Node as well: bundle it for a browser and call a
+// pure internal function in a context with no require, process or Buffer.
+async function checkPortableInternal(entry, resolveDir, label) {
+  const esbuild = createRequire(join(root, 'package.json'))('esbuild');
+  const vm = await import('node:vm');
+  let code;
+  try {
+    code = esbuild.buildSync({
+      stdin: { contents: `export * from ${JSON.stringify(entry)};`, resolveDir, loader: 'js' },
+      bundle: true, write: false, platform: 'browser', format: 'iife', globalName: 'DitaInternal', logLevel: 'silent',
+    }).outputFiles[0].text;
+  } catch (e) {
+    check(false, `${label}: bundles for a browser with no Node built-ins: ${(e.errors || []).map((x) => x.text).join('; ') || e.message}`);
+    return;
+  }
+  check(!/require\(["'](node:)?(fs|path|os|url|child_process|crypto|util|buffer)["']\)/.test(code), `${label}: the bundle requires no Node built-in (${Math.round(code.length / 1024)} KB)`);
+  try {
+    const sandbox = { TextEncoder, TextDecoder, console };
+    vm.createContext(sandbox);
+    vm.runInContext(code, sandbox);
+    const out = vm.runInContext(
+      `(() => {
+        if (typeof require !== 'undefined' || typeof process !== 'undefined' || typeof Buffer !== 'undefined') throw new Error('sandbox is not clean');
+        const I = DitaInternal;
+        return JSON.stringify({ chain: I.classChain('- topic/topic ').join(','), engineOnly: typeof I.renderTopicToHtml, pure: typeof I.parseDitavalFilter });
+      })()`,
+      sandbox,
+    );
+    const r = JSON.parse(out);
+    check(r.chain === 'topic/topic' && r.pure === 'function' && r.engineOnly === 'undefined', `${label}: a pure internal function runs with no require, process or Buffer, and the engine-bound ones are absent`);
+  } catch (e) {
+    check(false, `${label}: runs with no Node globals: ${e.message}`);
+  }
+}
+
 if (process.argv.includes('--portable')) {
   try {
     npm(['run', 'build', '-w', '@dita-viewer/core'], root);
     await checkPortable(join(pkgDir, 'dist-esm', 'portable.js'), pkgDir, 'portable entry');
+    await checkPortableInternal(join(pkgDir, 'dist-esm', 'portableInternal.js'), pkgDir, 'portable internal entry');
   } finally {
     rmSync(work, { recursive: true, force: true });
   }
@@ -138,6 +174,8 @@ try {
   check(has('dist-esm/index.js') && has('dist-esm/package.json'), 'tarball has dist-esm/index.js, the ES module build for bundlers');
   check(has('dist/portable.js') && has('dist/portable.d.ts') && has('dist-esm/portable.js'), 'tarball has the portable entry (CommonJS, types, ES module)');
   check(has('dist/node/index.js') && has('dist/node/index.d.ts') && has('dist-esm/node/index.js'), 'tarball has the node entry (CommonJS, types, ES module)');
+  check(has('dist/internal.js') && has('dist/internal.d.ts') && has('dist-esm/internal.js'), 'tarball has the internal entry (CommonJS, types, ES module)');
+  check(has('dist/portableInternal.js') && has('dist/portableInternal.d.ts') && has('dist-esm/portableInternal.js'), 'tarball has the portable internal entry (CommonJS, types, ES module)');
   check(has('styles/dita-content.css') && has('styles/TOKENS.md'), 'tarball has the stylesheet and the token contract');
   check(!files.some((f) => f.endsWith('.map')), 'tarball has no source maps');
   check(!files.some((f) => f.startsWith('src/') || f.startsWith('test/') || f.startsWith('dist-test/')), 'tarball has no src, test or dist-test');
@@ -207,6 +245,43 @@ console.log(Object.keys(core).length);`,
     check(false, `a Node ES module consumer can import the portable and node entries: ${e.stderr || e.message}`);
   }
   await checkPortable('@dita-viewer/core/portable', consumer, 'installed portable entry');
+  await checkPortableInternal('@dita-viewer/core/portable/internal', consumer, 'installed portable internal entry');
+
+  // The internal entries (DESIGN.md 5.4, 5.5): a name is on the root or on /internal, not on both; the Node one
+  // shares the root's default runtime (one install, not two); the portable one has no engine-bound name.
+  try {
+    const out = run('node', ['-e', `
+      const root = require('@dita-viewer/core');
+      const internal = require('@dita-viewer/core/internal');
+      const pi = require('@dita-viewer/core/portable/internal');
+      if (typeof internal.classChain !== 'function' || 'parseDita' in internal) throw new Error('internal surface');
+      if (typeof root.parseDita !== 'function') throw new Error('root surface');
+      if (root.classChain !== undefined && internal.classChain !== root.classChain) throw new Error('internal is not the root function while the root still exports it');
+      if (typeof pi.classChain !== 'function' || 'renderTopicToHtml' in pi || 'parseDita' in pi) throw new Error('portable internal surface');
+      root.setReadRoots(['/allowed']);
+      if (internal.isReadAllowed('/allowed/x') !== true || internal.isReadAllowed('/elsewhere/x') !== false) throw new Error('internal does not share the root runtime');
+      console.log('ok');`], consumer).trim();
+    check(out === 'ok', 'a CommonJS consumer can use the internal entries, and /internal shares the root runtime');
+  } catch (e) {
+    check(false, `a CommonJS consumer can use the internal entries: ${e.stderr || e.message}`);
+  }
+  try {
+    const out = run(process.execPath, ['--input-type=module', '-e', "import { classChain } from '@dita-viewer/core/internal'; import { classChain as pure } from '@dita-viewer/core/portable/internal'; console.log([typeof classChain, typeof pure].join());"], consumer).trim();
+    check(out === 'function,function', 'a Node ES module consumer can import the internal entries');
+  } catch (e) {
+    check(false, `a Node ES module consumer can import the internal entries: ${e.stderr || e.message}`);
+  }
+  // And the types, under both resolution modes below.
+  writeFileSync(
+    join(consumer, 'use-internal.ts'),
+    `import { classChain, type XNode, type Doctype } from '@dita-viewer/core/internal';
+import { classChain as pureChain, type XNode as PureNode } from '@dita-viewer/core/portable/internal';
+const a: string[] = classChain('- topic/topic ');
+const b: string[] = pureChain('- topic/topic ');
+export type { XNode, Doctype, PureNode };
+export { a, b };
+`,
+  );
 
   writeFileSync(
     join(consumer, 'use-subpaths.ts'),
@@ -230,7 +305,7 @@ export { node, html };
   );
   writeFileSync(
     join(consumer, 'tsconfig.json'),
-    JSON.stringify({ compilerOptions: { module: 'node16', moduleResolution: 'node16', target: 'es2022', strict: true, noEmit: true, skipLibCheck: false, types: ['node'] }, files: ['use.ts', 'use-subpaths.ts'] }),
+    JSON.stringify({ compilerOptions: { module: 'node16', moduleResolution: 'node16', target: 'es2022', strict: true, noEmit: true, skipLibCheck: false, types: ['node'] }, files: ['use.ts', 'use-subpaths.ts', 'use-internal.ts'] }),
   );
   try {
     run(process.execPath, [join(consumer, 'node_modules', 'typescript', 'bin', 'tsc'), '-p', 'tsconfig.json'], consumer);
@@ -244,7 +319,7 @@ export { node, html };
   // node16 or bundler resolution must still be able to import them.
   writeFileSync(
     join(consumer, 'tsconfig.node10.json'),
-    JSON.stringify({ compilerOptions: { module: 'commonjs', moduleResolution: 'node10', target: 'es2022', strict: true, noEmit: true, skipLibCheck: false, types: ['node'] }, files: ['use.ts', 'use-subpaths.ts'] }),
+    JSON.stringify({ compilerOptions: { module: 'commonjs', moduleResolution: 'node10', target: 'es2022', strict: true, noEmit: true, skipLibCheck: false, types: ['node'] }, files: ['use.ts', 'use-subpaths.ts', 'use-internal.ts'] }),
   );
   try {
     run(process.execPath, [join(consumer, 'node_modules', 'typescript', 'bin', 'tsc'), '-p', 'tsconfig.node10.json'], consumer);

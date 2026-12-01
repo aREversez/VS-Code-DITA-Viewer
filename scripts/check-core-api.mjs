@@ -65,7 +65,7 @@ function normalize(text) {
 
 const VALUE_KINDS = new Set(['function', 'const', 'let', 'var', 'class', 'enum', 'namespace']);
 
-function kindOf(decl) {
+export function kindOf(decl) {
   switch (decl.kind) {
     case ts.SyntaxKind.FunctionDeclaration:
       return 'function';
@@ -96,7 +96,7 @@ function declText(decl) {
 }
 
 /** Walks a declaration for type references that resolve to a declaration outside the exported set. */
-function referencedDeclarations(checker, program, decl) {
+export function referencedDeclarations(checker, program, decl) {
   const found = [];
   const visit = (node) => {
     if (ts.isTypeReferenceNode(node) || ts.isExpressionWithTypeArguments(node) || ts.isTypeQueryNode(node)) {
@@ -122,7 +122,7 @@ function referencedDeclarations(checker, program, decl) {
  * importer even when the declaration is a function (a bundler drops it, `import { a }` is an error as a value),
  * and the report must say so: that is what separates the root entry from /portable.
  */
-function valuePaths(checker, sf) {
+export function valuePaths(checker, sf) {
   const value = new Set();
   const typeOnly = new Set();
   const mark = (name, isType) => (isType ? typeOnly : value).add(name);
