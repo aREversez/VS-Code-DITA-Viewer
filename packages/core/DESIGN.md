@@ -877,7 +877,7 @@ Still open: D1 to D6 (5.3), all with a recommendation. A reply of "accept" takes
 
 ### 5.11 Session 1 as built
 
-Status: steps 1 to 3 implemented; steps 4 to 6 not started. Step 1 and 2 are on origin/dev (`d0770e1`, `f287459`); step 3 is built on `ecc8268` (with the two fix commits that followed step 2).
+Status: steps 1 to 4 implemented; steps 5 and 6 not started. Steps 1 to 3 are on origin/dev (`d0770e1`, `f287459`, `cec7742`); step 4 is built on `cec7742`.
 
 **Step 1: `scripts/list-core-imports.cjs`.**
 
@@ -926,6 +926,18 @@ Status: steps 1 to 3 implemented; steps 4 to 6 not started. Step 1 and 2 are on 
 3. **Criterion 2 of 5.4 is not met by every stable name yet.** Nine of the 50 have no consumer outside their own tests today (5.4 lists them) and `ISSUE_CATEGORIES` has none either; session 3 assigns each to an example or a snippet and its `check:stable-evidence` enforces it. Until then the list is the first cut, not a verified one.
 
 *What the check does not see.* The members of `Engine` and `EngineFunctions` (an engine has all 50 methods, 39 of them not stable): step 4 tags those in the type. Run-time behaviour, and anything outside the `.d.ts`. Nothing consumes the internal entries yet: the extension still imports from the root, and the root still exports everything, so a pinned consumer is untouched by this patch.
+
+**Step 4: the deprecated aliases, the engine tags, the CHANGELOG and the stability section.**
+
+- **Aliases.** In `api.ts` every name that is not stable is now `/** @deprecated Import from '@dita-viewer/core/internal'. It leaves this entry in 0.7.0. */ export const x = internal.x;` (139 run-time names) or `export type X = internal.X;` (10 types), generated from the old `export { ... } from` lines, which keep only the stable names. `portable.ts` does the same for its 99 pure internal names against `portableInternal` (its types come through `export type * from './api'`). The root keeps exactly the names it had: 297 (190 run-time, 107 type-only), and `/portable` 304. The emitted declaration is `export declare const classChain: typeof internal.classChain` with the tag; I checked that the tag survives into `dist/api.d.ts`.
+- **The pin and `typeof`.** The step 2 note left open whether `typeof internal.f` hides a signature change. It does not need a change to the report script: the target declaration is a reachable declaration of the alias, so it is listed in the root report's "reachable, not exported" block (26 entries became 156). Changing `classChain` to take an optional second parameter fails the root, `/portable`, `/internal` and `/portable/internal` reports, each with a `-`/`+` pair. A deprecated alias and its target move together, which is the point.
+- **`internalNames.ts`** (a commit of its own before the aliases). The list of internal re-exports that step 3 put in `internal.ts` moved to `src/internalNames.ts`, and `internal.ts` is `import './nodeDefault'; export * from './internalNames';`. My first version had `api.ts` import `internal.ts`, which installs the Node platform; `engine.ts` reads `api.ts`, so the portable entry reached `fs` and `path`, and `check:core-portable` and `check-core-pack` failed ("Could not resolve fs") before anything shipped. The names, the reports and the two entries are unchanged by the split.
+- **Engine.** `EngineFunctions` is the 11 stable methods (a mapped type) intersected with `DeprecatedEngineFunctions`, an interface of the 39 others written out with a `@deprecated` tag each, because a mapped type cannot carry a tag per member. `InternalEngine` has all 50, none tagged; `asInternal(engine)` returns the same object typed as it (a cast, no run-time change) and is exported with `InternalEngine` from `/portable/internal` only. A test fails if a member is missing from the interface or is stable.
+- **`CHANGELOG.md`** (new, not yet in the tarball: session 2) has "0.6.0 (unreleased)" with Added and Deprecated; the Deprecated list names all 149 names, and a test requires it to equal the set of tagged root exports. **README**: a "Stability and versions" section (the policy of 5.4 in a short list, which session 2's README rewrite keeps) and the two entries in "Entry points".
+- **Tests** (`test/deprecations.test.ts`, 6 cases; `apiTiers.test.ts` adjusted for `asInternal`): every root and `/portable` export is tagged exactly when it is not stable; the internal entries tag nothing; `Engine` has 50 methods plus `platform` and 39 tags; `InternalEngine` none; the CHANGELOG list equals the tagged set. `check-core-pack` also calls `asInternal` from a CommonJS consumer and type-checks it under node16 and node10.
+- **Mutations shown to fail:** removing the tag from one root alias (2 tests); from one engine member (1); a name dropped from the CHANGELOG (1); a `@deprecated` tag on the stable `parseDita` (3); and the Node leak above (the two portable checks).
+- **Measured.** The identity of each alias is `apiTiers.test.ts` (`internal[n] === root[n]` for the 139). `check-core-pack` still reports 86 KB for the parser-only bundle. The extension's `dist/extension.js` went from 679,311 to 679,813 bytes (+502) with this patch alone; step 5 measures again. `check:completeness` output is byte-identical (`8d7b74f7...`).
+- **Not done here:** nothing imports the internal entries yet (step 5), and no guard stops a new use of a deprecated name (`check:no-deprecated`, step 5).
 
 ## Appendix A — Re-measuring the facts
 

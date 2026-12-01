@@ -5,8 +5,10 @@
 // runtime. NOTHING HERE IS COVERED BY THE SEMVER POLICY.
 //
 // The internal names that need a platform (the render caches, the resolvers) are not here: they exist on an
-// engine, and asInternal(engine) (added with the deprecation of the root aliases) exposes them.
+// engine, and asInternal(engine) exposes them.
 
+export { asInternal } from './engine';
+export type { InternalEngine } from './engine';
 export { HOST_TOKENS } from './hostTokens';
 export { fill, msg } from './analysis/mapCheckMessages';
 export {

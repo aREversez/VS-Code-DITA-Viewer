@@ -8,14 +8,120 @@
 // counters, and neither touches the default runtime the Node entry installs.
 
 import * as api from './api';
+import type { STABLE_RUNTIME } from './apiTiers';
 import { RUNTIME_DEPENDENT, type RuntimeDependentName } from './exportKinds';
 import type { Platform } from './platform';
 import { createRuntime, withRuntime } from './runtime';
 
-export type EngineFunctions = { [K in RuntimeDependentName]: (typeof api)[K] };
+// An engine has all 50 methods; 11 of them are stable (apiTiers.ts) and the other 39 are internal (DESIGN.md 5.5).
+// The 39 stay on the type for one more release, tagged @deprecated; asInternal(engine) returns the same object
+// typed with all of them, untagged. At run time nothing differs.
+type StableName = (typeof STABLE_RUNTIME)[number];
+type StableEngineName = Extract<RuntimeDependentName, StableName>;
+type InternalEngineName = Exclude<RuntimeDependentName, StableName>;
+type StableEngineFunctions = { [K in StableEngineName]: (typeof api)[K] };
+type InternalEngineFunctions = { [K in InternalEngineName]: (typeof api)[K] };
+
+// Written out member by member because a mapped type cannot carry a JSDoc tag per member.
+// test/engineTiers.test.ts fails if a name is missing here, or listed here that is stable.
+interface DeprecatedEngineFunctions {
+  /** @deprecated Use asInternal(engine).buildKeySpace, from '@dita-viewer/core/portable/internal'. It leaves the Engine type in 0.7.0. */
+  buildKeySpace: InternalEngineFunctions['buildKeySpace'];
+  /** @deprecated Use asInternal(engine).buildRenderContext, from '@dita-viewer/core/portable/internal'. It leaves the Engine type in 0.7.0. */
+  buildRenderContext: InternalEngineFunctions['buildRenderContext'];
+  /** @deprecated Use asInternal(engine).clearAllSourceOverlays, from '@dita-viewer/core/portable/internal'. It leaves the Engine type in 0.7.0. */
+  clearAllSourceOverlays: InternalEngineFunctions['clearAllSourceOverlays'];
+  /** @deprecated Use asInternal(engine).clearImageDimensionsCache, from '@dita-viewer/core/portable/internal'. It leaves the Engine type in 0.7.0. */
+  clearImageDimensionsCache: InternalEngineFunctions['clearImageDimensionsCache'];
+  /** @deprecated Use asInternal(engine).clearSourceOverlay, from '@dita-viewer/core/portable/internal'. It leaves the Engine type in 0.7.0. */
+  clearSourceOverlay: InternalEngineFunctions['clearSourceOverlay'];
+  /** @deprecated Use asInternal(engine).clearTopicRenderCache, from '@dita-viewer/core/portable/internal'. It leaves the Engine type in 0.7.0. */
+  clearTopicRenderCache: InternalEngineFunctions['clearTopicRenderCache'];
+  /** @deprecated Use asInternal(engine).collectDitamapFilesUpward, from '@dita-viewer/core/portable/internal'. It leaves the Engine type in 0.7.0. */
+  collectDitamapFilesUpward: InternalEngineFunctions['collectDitamapFilesUpward'];
+  /** @deprecated Use asInternal(engine).collectDitamapRefs, from '@dita-viewer/core/portable/internal'. It leaves the Engine type in 0.7.0. */
+  collectDitamapRefs: InternalEngineFunctions['collectDitamapRefs'];
+  /** @deprecated Use asInternal(engine).collectMapEntries, from '@dita-viewer/core/portable/internal'. It leaves the Engine type in 0.7.0. */
+  collectMapEntries: InternalEngineFunctions['collectMapEntries'];
+  /** @deprecated Use asInternal(engine).collectMapKeys, from '@dita-viewer/core/portable/internal'. It leaves the Engine type in 0.7.0. */
+  collectMapKeys: InternalEngineFunctions['collectMapKeys'];
+  /** @deprecated Use asInternal(engine).dependsOn, from '@dita-viewer/core/portable/internal'. It leaves the Engine type in 0.7.0. */
+  dependsOn: InternalEngineFunctions['dependsOn'];
+  /** @deprecated Use asInternal(engine).expandDitamapRefs, from '@dita-viewer/core/portable/internal'. It leaves the Engine type in 0.7.0. */
+  expandDitamapRefs: InternalEngineFunctions['expandDitamapRefs'];
+  /** @deprecated Use asInternal(engine).getTopicScopeChains, from '@dita-viewer/core/portable/internal'. It leaves the Engine type in 0.7.0. */
+  getTopicScopeChains: InternalEngineFunctions['getTopicScopeChains'];
+  /** @deprecated Use asInternal(engine).isDitamapRef, from '@dita-viewer/core/portable/internal'. It leaves the Engine type in 0.7.0. */
+  isDitamapRef: InternalEngineFunctions['isDitamapRef'];
+  /** @deprecated Use asInternal(engine).isInsideAny, from '@dita-viewer/core/portable/internal'. It leaves the Engine type in 0.7.0. */
+  isInsideAny: InternalEngineFunctions['isInsideAny'];
+  /** @deprecated Use asInternal(engine).isKeyContextAvailable, from '@dita-viewer/core/portable/internal'. It leaves the Engine type in 0.7.0. */
+  isKeyContextAvailable: InternalEngineFunctions['isKeyContextAvailable'];
+  /** @deprecated Use asInternal(engine).isReadAllowed, from '@dita-viewer/core/portable/internal'. It leaves the Engine type in 0.7.0. */
+  isReadAllowed: InternalEngineFunctions['isReadAllowed'];
+  /** @deprecated Use asInternal(engine).keySourceMaps, from '@dita-viewer/core/portable/internal'. It leaves the Engine type in 0.7.0. */
+  keySourceMaps: InternalEngineFunctions['keySourceMaps'];
+  /** @deprecated Use asInternal(engine).makeConrefRangeResolver, from '@dita-viewer/core/portable/internal'. It leaves the Engine type in 0.7.0. */
+  makeConrefRangeResolver: InternalEngineFunctions['makeConrefRangeResolver'];
+  /** @deprecated Use asInternal(engine).makeConrefResolver, from '@dita-viewer/core/portable/internal'. It leaves the Engine type in 0.7.0. */
+  makeConrefResolver: InternalEngineFunctions['makeConrefResolver'];
+  /** @deprecated Use asInternal(engine).makeFileCache, from '@dita-viewer/core/portable/internal'. It leaves the Engine type in 0.7.0. */
+  makeFileCache: InternalEngineFunctions['makeFileCache'];
+  /** @deprecated Use asInternal(engine).makeFileTitleResolver, from '@dita-viewer/core/portable/internal'. It leaves the Engine type in 0.7.0. */
+  makeFileTitleResolver: InternalEngineFunctions['makeFileTitleResolver'];
+  /** @deprecated Use asInternal(engine).makeIsInCurrentBook, from '@dita-viewer/core/portable/internal'. It leaves the Engine type in 0.7.0. */
+  makeIsInCurrentBook: InternalEngineFunctions['makeIsInCurrentBook'];
+  /** @deprecated Use asInternal(engine).makeRefErrorResolver, from '@dita-viewer/core/portable/internal'. It leaves the Engine type in 0.7.0. */
+  makeRefErrorResolver: InternalEngineFunctions['makeRefErrorResolver'];
+  /** @deprecated Use asInternal(engine).noteSourceDependencies, from '@dita-viewer/core/portable/internal'. It leaves the Engine type in 0.7.0. */
+  noteSourceDependencies: InternalEngineFunctions['noteSourceDependencies'];
+  /** @deprecated Use asInternal(engine).readImageDimensions, from '@dita-viewer/core/portable/internal'. It leaves the Engine type in 0.7.0. */
+  readImageDimensions: InternalEngineFunctions['readImageDimensions'];
+  /** @deprecated Use asInternal(engine).readSourceText, from '@dita-viewer/core/portable/internal'. It leaves the Engine type in 0.7.0. */
+  readSourceText: InternalEngineFunctions['readSourceText'];
+  /** @deprecated Use asInternal(engine).renderDocument, from '@dita-viewer/core/portable/internal'. It leaves the Engine type in 0.7.0. */
+  renderDocument: InternalEngineFunctions['renderDocument'];
+  /** @deprecated Use asInternal(engine).renderElement, from '@dita-viewer/core/portable/internal'. It leaves the Engine type in 0.7.0. */
+  renderElement: InternalEngineFunctions['renderElement'];
+  /** @deprecated Use asInternal(engine).renderTopicCached, from '@dita-viewer/core/portable/internal'. It leaves the Engine type in 0.7.0. */
+  renderTopicCached: InternalEngineFunctions['renderTopicCached'];
+  /** @deprecated Use asInternal(engine).renderTopicToHtml, from '@dita-viewer/core/portable/internal'. It leaves the Engine type in 0.7.0. */
+  renderTopicToHtml: InternalEngineFunctions['renderTopicToHtml'];
+  /** @deprecated Use asInternal(engine).setSourceOverlay, from '@dita-viewer/core/portable/internal'. It leaves the Engine type in 0.7.0. */
+  setSourceOverlay: InternalEngineFunctions['setSourceOverlay'];
+  /** @deprecated Use asInternal(engine).setTopicRenderCacheBudgetForTesting, from '@dita-viewer/core/portable/internal'. It leaves the Engine type in 0.7.0. */
+  setTopicRenderCacheBudgetForTesting: InternalEngineFunctions['setTopicRenderCacheBudgetForTesting'];
+  /** @deprecated Use asInternal(engine).sourceOverlaySize, from '@dita-viewer/core/portable/internal'. It leaves the Engine type in 0.7.0. */
+  sourceOverlaySize: InternalEngineFunctions['sourceOverlaySize'];
+  /** @deprecated Use asInternal(engine).sourceStamp, from '@dita-viewer/core/portable/internal'. It leaves the Engine type in 0.7.0. */
+  sourceStamp: InternalEngineFunctions['sourceStamp'];
+  /** @deprecated Use asInternal(engine).stampFiles, from '@dita-viewer/core/portable/internal'. It leaves the Engine type in 0.7.0. */
+  stampFiles: InternalEngineFunctions['stampFiles'];
+  /** @deprecated Use asInternal(engine).topicRenderCacheBytesHeld, from '@dita-viewer/core/portable/internal'. It leaves the Engine type in 0.7.0. */
+  topicRenderCacheBytesHeld: InternalEngineFunctions['topicRenderCacheBytesHeld'];
+  /** @deprecated Use asInternal(engine).topicRenderCacheSize, from '@dita-viewer/core/portable/internal'. It leaves the Engine type in 0.7.0. */
+  topicRenderCacheSize: InternalEngineFunctions['topicRenderCacheSize'];
+  /** @deprecated Use asInternal(engine).trackSourceReads, from '@dita-viewer/core/portable/internal'. It leaves the Engine type in 0.7.0. */
+  trackSourceReads: InternalEngineFunctions['trackSourceReads'];
+}
+
+export type EngineFunctions = StableEngineFunctions & DeprecatedEngineFunctions;
 
 export interface Engine extends EngineFunctions {
   readonly platform: Platform;
+}
+
+/** The engine with every method typed and none tagged: the stable ones and the internal ones. */
+export interface InternalEngine extends StableEngineFunctions, InternalEngineFunctions {
+  readonly platform: Platform;
+}
+
+/**
+ * The same engine, typed with its internal methods. Nothing changes at run time. Internal methods may change in
+ * any release (DESIGN.md 5.4).
+ */
+export function asInternal(engine: Engine): InternalEngine {
+  return engine as unknown as InternalEngine;
 }
 
 export function createEngine(platform: Platform): Engine {

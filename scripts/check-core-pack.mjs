@@ -258,6 +258,8 @@ console.log(Object.keys(core).length);`,
       if (typeof root.parseDita !== 'function') throw new Error('root surface');
       if (root.classChain !== undefined && internal.classChain !== root.classChain) throw new Error('internal is not the root function while the root still exports it');
       if (typeof pi.classChain !== 'function' || 'renderTopicToHtml' in pi || 'parseDita' in pi) throw new Error('portable internal surface');
+      const engine = require('@dita-viewer/core/node').createNodeEngine();
+      if (pi.asInternal(engine) !== engine || typeof engine.topicRenderCacheSize !== 'function') throw new Error('asInternal');
       root.setReadRoots(['/allowed']);
       if (internal.isReadAllowed('/allowed/x') !== true || internal.isReadAllowed('/elsewhere/x') !== false) throw new Error('internal does not share the root runtime');
       console.log('ok');`], consumer).trim();
@@ -276,10 +278,13 @@ console.log(Object.keys(core).length);`,
     join(consumer, 'use-internal.ts'),
     `import { classChain, type XNode, type Doctype } from '@dita-viewer/core/internal';
 import { classChain as pureChain, type XNode as PureNode } from '@dita-viewer/core/portable/internal';
+import { createNodeEngine } from '@dita-viewer/core/node';
+import { asInternal } from '@dita-viewer/core/portable/internal';
+const cacheSize: number = asInternal(createNodeEngine()).topicRenderCacheSize();
 const a: string[] = classChain('- topic/topic ');
 const b: string[] = pureChain('- topic/topic ');
 export type { XNode, Doctype, PureNode };
-export { a, b };
+export { a, b, cacheSize };
 `,
   );
 

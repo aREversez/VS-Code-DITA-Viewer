@@ -44,12 +44,15 @@ describe('API tiers', () => {
 
   it('the portable entry is its stable names plus the portable internal entry, and no name is in both', () => {
     const subpath = new Set<string>(STABLE_SUBPATH['./portable']);
-    const internalNames = new Set(keys(portableInternal));
-    const placed = new Set([...keys(portableInternal), ...keys(portable).filter((n) => stable.has(n) || subpath.has(n))]);
+    // asInternal(engine) is the internal tier's own: there is no engine on the portable entry to name it.
+    const internalOnly = new Set(['asInternal']);
+    const internalNames = new Set(keys(portableInternal).filter((n) => !internalOnly.has(n)));
+    const placed = new Set([...internalNames, ...keys(portable).filter((n) => stable.has(n) || subpath.has(n))]);
     assert.deepStrictEqual(keys(portable), [...placed].sort(), 'a portable export is in neither tier');
+    for (const n of internalOnly) assert.ok(n in portableInternal && !(n in portable), `${n} is on the internal entry only`);
     for (const n of keys(portable)) assert.ok(!(stable.has(n) || subpath.has(n)) || !internalNames.has(n), `${n} is in both tiers`);
     for (const n of subpath) assert.ok(n in portable, `${n} is stable on /portable but not exported`);
-    for (const n of keys(portableInternal)) assert.strictEqual((portableInternal as Record<string, unknown>)[n], (portable as Record<string, unknown>)[n], n);
+    for (const n of internalNames) assert.strictEqual((portableInternal as Record<string, unknown>)[n], (portable as Record<string, unknown>)[n], n);
   });
 
   it('the node entry exports its stable names and nothing else', () => {
