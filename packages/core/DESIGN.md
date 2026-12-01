@@ -43,7 +43,7 @@ Explicit non-goal: core is **not a DITA-OT replacement**. It does not aim at pub
 | Phase | Goal | Status | Exit criteria (summary) |
 | --- | --- | --- | --- |
 | 1. Decouple | Core runs with no Node built-ins and no process-wide state, behind injected I/O | Done: released as `core-0.4.0` | Portable entry bundles for the browser; Node and in-memory platforms render byte-identical HTML; two engines in one process do not interact; both consumers unchanged. Details in 3.7. |
-| 2. Capabilities | Fill in the DITA semantics hosts need, as host-neutral functions that return structured data | Done except the release (4.8 item 8): steps 1 to 9 implemented, criteria 1 to 7 checked in "Step 9 as built"; released as `core-0.5.0` (criterion 8) | Each capability is an engine function with fixture tests; a coverage table says supported / partial / unsupported; host features (e.g. the VS Code map checks) contain no DITA logic of their own. |
+| 2. Capabilities | Fill in the DITA semantics hosts need, as host-neutral functions that return structured data | Done: steps 1 to 9 implemented, criteria 1 to 7 checked in "Step 9 as built", released as `core-0.5.0` (criterion 8). The gaps it left on purpose are listed in 1.7 | Each capability is an engine function with fixture tests; a coverage table says supported / partial / unsupported; host features (e.g. the VS Code map checks) contain no DITA logic of their own. |
 | 3. Ecosystem | An outside developer can use core without reading the extension's source | Designed in section 5 (draft 2, D1 to D6 awaiting answers); not started | Consumer-facing README and API reference; stable API tier separated from internals; three examples run in CI; semver policy written down. |
 
 Order matters: Phase 2 features are written against the engine interfaces from Phase 1, and Phase 3 documents an API that Phase 2 has finished changing.
@@ -95,6 +95,23 @@ Made:
 - The release that ends Phase 1 is `core-0.4.0` (additive public API grows; the repository's convention is that a growing API is a minor bump).
 
 Deferred: package name and scope (Phase 3; options in 5.3, D1, awaiting the maintainer); async I/O (only if a real host cannot preload files; would need its own design); validation scope (Phase 2).
+
+### 1.7 Known gaps carried out of Phase 2
+
+Gathered 2026-12-01. Phase 2 left these on purpose; each is already in COVERAGE.md and, for the user-visible ones, in a README, and most in the "as built" notes of section 4. This list puts them in one place, with where each is recorded and what would close it, so that a later plan finds them. None is part of Phase 3 (5.1). When and in which phase to close them is the maintainer's decision; the proposals below are mine. Sizes are not estimated unless stated.
+
+| # | Gap | Recorded in | Why it was left | What would close it |
+| --- | --- | --- | --- | --- |
+| 1 | **Export as HTML** (topic and map) ignores the DITAVAL and the panel's hand-picked values. | Step 8 notes ("Found while probing"), a COVERAGE row, the extension README's Known limitations. | The README promises the filter for the preview, not for the export, and the steps said to fix only what the preview shows wrong. | `src/editor/exportHtml.ts` hands the renderer the filter the preview uses. Checked 2026-12-01: that file mentions no filter or DITAVAL and calls `renderTopicToHtml` at two sites. An extension-side change. |
+| 2 | Flags are not drawn on **outline rows**. | Step 8c notes ("Not done"). | Outside what 8c set out to draw (the preview). | Extension-side drawing, using the resolver that exists (`ditavalFlagFor`). |
+| 3 | Flags are not drawn in the **Obsidian preview**. | Step 8c notes ("Not done"). | `dita-content.css` has no flag rules and the plugin does not call the resolver. | Flag rules in core's stylesheet (a core release) and a plugin patch calling `ditavalFlagFor`, which is in the first-cut stable tier of 5.4. Both repositories. |
+| 4 | DITAVAL flag kinds not supported: `imageref`, `changebar`, `add-outputclass`, subject-scheme flagging, `passthrough`. | The 8c decision, a COVERAGE row. | Decided: draw the subset a preview can show; `imageref` has no image to load, `changebar` is print only, `add-outputclass` and subject schemes are DITA-OT's own, `passthrough` never changes what is shown. | Nothing planned. Reopen only if a host needs one. |
+| 5 | A specialization the DITAVAL never names is not read; two `att`-less props are not reported as a duplicate. | Step 8 notes, a COVERAGE row. | DITA-OT also learns specialization names from `@specializations`; the duplicate check is structural validation, out of scope (1.6). | Reading `@specializations`. That needs a check against DITA 1.3.2 (clone the tag, cite the page) before any design; not done in this update. |
+| 6 | The Oxygen parity runs `check:completeness:run` and `:real` have never been run by an agent. | 4.8, criterion 4. | They need an Oxygen installation, and `:real` a private map and an Oxygen report. | The maintainer runs them once against a release and explains any diff. This is D3's criterion 5 (5.3). |
+| 7 | The VS Code glue and a real Obsidian are untested by any harness. | The maintainer's statement in the Phase 3 session brief, 2026-12-01; not re-measured here. | Core's CI has neither a VS Code host nor an Obsidian. | Not closable inside core's CI. It stays a stated limit of the docs and examples (5.7). |
+| 8 | `packages/core/README.md` says to keep 0.x "until the host-token and selector gaps are closed". | The README, Publishing section. | Searched 2026-12-01: no other document (DESIGN, COVERAGE, `TOKENS.md`) says what those gaps are. | Phase 3 session 2 finds what it meant, then rewrites or removes it; D3 replaces it with written criteria. |
+
+My proposal for the order, if the maintainer wants these closed: 1 first (a user-visible limit, extension-side, independent of core's API); then 2 and 3 together, where 3 needs the stylesheet change in a core release, so it can ride on a `0.6.x` release after session 1 and use the stable `ditavalFlagFor`; 4 and 7 stay as stated limits; 5 only after its spec check; 6 is yours to run before the 1.0 decision.
 
 ## 2. Working agreements (all phases)
 
@@ -260,7 +277,7 @@ Phase 1 is done when all of these hold:
 
 ## 4. Phase 2 design — Capabilities
 
-Status: draft 1 · 2026-11-27 · measured at `983a948` (core 0.5.0). Steps 1 to 9 implemented (8c: global default, flag reader and resolver, preview drawing; F3 probed; 9: ownership check, revprop fix, docs) (2c measured at the commit that adds it); the decisions in 4.9 were taken as recommended.
+Status: draft 1 · 2026-11-27 · measured at `983a948` (core 0.5.0). Steps 1 to 9 implemented and released as `core-0.5.0` (8c: global default, flag reader and resolver, preview drawing; F3 probed; 9: ownership check, revprop fix, docs) (2c measured at the commit that adds it); the decisions in 4.9 were taken as recommended.
 
 ### 4.1 Goals and non-goals
 
@@ -452,7 +469,7 @@ Step 9 as built (closing the phase):
   5. **Holds.** Every row of COVERAGE.md has a status and evidence; each `partial` / `unsupported` row says what is missing (checked by reading the table: 23 rows in the two tables, and the two out-of-scope notes).
   6. **Holds.** `check:core-pack` and `check:core-portable` green.
   7. **Holds for the 29 names, with one caveat that is not Phase 2's.** obsidian-dita `main` (on core 0.2.3) was installed with the packed tarball, changing only its dependency line: every import resolves, its 390 tests pass, and its typecheck reports one error, `completionEnv.ts(84)`: a `KeySpace` literal without the `scopes` field that `423a63a` (2026-11-01, in core 0.2.4) made required. The same single error appears against the `core-0.4.0` tag, so Phase 2 adds none. Fixing it means one line in obsidian-dita (`scopes`), outside this repository; reported to the maintainer, not changed here.
-  8. **Not done.** The release is the maintainer's: version bump and `core-0.5.0` tag.
+  8. **Holds.** The release was the maintainer's, and is done: `core-0.5.0` (tag at `933175b`) is on npm, `latest` as of 2026-12-01.
 - README: the core README's opening sentence and the npm description now carry the scope of 1.1 plus project analysis, because Phase 1's criteria are met and the capabilities are tested. The extension README's tagline is unchanged. Its Known limitations gained "Conditional processing (DITAVAL)": Export as HTML ignores the DITAVAL and Filter panel, flags are partial and preview-only, a specialization the file never names is not read.
 
 **Windows.** `brokenRefs.ts` and `refEdits` choose `path/win32` or `path/posix` by a platform argument today. In core they take `path: PathOps` from the host. The portable path stays POSIX-only (3.8); the Windows tests build a `PathOps` over `path.win32` in the test helper.
@@ -582,7 +599,7 @@ Goals:
 Non-goals:
 
 - New DITA capability, and any change to rendered output. A rendering change found on the way is reported and gets its own step, as in Phase 2.
-- The gaps recorded as not Phase 3 (Export as HTML ignoring the DITAVAL, flags outside the extension preview, the unsupported flag kinds, a specialization the DITAVAL never names, the Oxygen parity runs, the untested vscode glue). They are inputs to the 1.0 criteria (5.8, session 4), not work items.
+- The gaps carried out of Phase 2, listed in 1.7 (Export as HTML ignoring the DITAVAL, flags outside the extension preview, the unsupported flag kinds, a specialization the DITAVAL never names, the Oxygen parity runs, the untested vscode glue). They are inputs to the 1.0 criteria (5.8, session 4), not work items.
 - Async I/O, structural validation, a documentation site beyond the one GitHub Pages site of 5.6 (no custom domain, no per-version docs, no search).
 - Moving the repository or renaming the package. Both are decisions (D1, D2); if the answer is "do it", it is its own design and its own sessions, not a step of this section.
 
@@ -650,7 +667,7 @@ Recommendation: **B**. Proposed criteria, each checked in session 4 and recorded
 2. The deprecated root aliases are removed in a release (0.7.0) with the paired obsidian-dita patch verified (5.5).
 3. The README quickstarts and the three examples run in CI, and every stable name appears in an example, a snippet or obsidian-dita's imports.
 4. The semver policy and a core `CHANGELOG.md` are published in the tarball.
-5. `check:completeness:run` and `:real` have been run by the maintainer once against this release; any diff is explained.
+5. `check:completeness:run` and `:real` (1.7, item 6) have been run by the maintainer once against this release; any diff is explained.
 6. The synchronous I/O contract (1.6) is part of the 1.0 promise, written as such: an async host would need a new entry, not a change.
 7. D1 is final, D5 is written, and the 1.6 triggers are re-measured.
 
