@@ -80,8 +80,8 @@ export declare enum Mode { A = 0 }
       'f | function [type-only export] | function f(): void;',
       'g | function | function g(): void;',
     ]);
-    const header = run(['--print', join(dir, 'entry.d.ts')]).stdout.split('\n')[2];
-    assert.match(header, /3 names: 1 runtime, 2 type-only/);
+    const namesLine = run(['--print', join(dir, 'entry.d.ts')]).stdout.split('\n').find((l) => l.startsWith('# 3 names:'));
+    assert.match(namesLine ?? '', /3 names: 1 runtime, 2 type-only/);
   });
 
   it('keeps a @deprecated tag on a declaration and on a member, and a removed tag changes the line', () => {
@@ -168,6 +168,23 @@ export interface E {
       const stale = check();
       assert.strictEqual(stale.status, 1);
       assert.match(stale.stderr, /gone\.api\.txt has no entry/);
+    });
+
+    it('records the TypeScript version in the header, and a version-only difference is reported as such', () => {
+      pkg();
+      assert.strictEqual(check('--write').status, 0);
+      const f = join(dir, 'api', 'index.api.txt');
+      // The header states the TypeScript version the report was generated with: the declaration text
+      // depends on how that version prints .d.ts files (DESIGN.md 5.11).
+      assert.match(readFileSync(f, 'utf8'), /^# typescript /m);
+      // A TypeScript upgrade: the declarations unchanged, the version line different. The check still
+      // fails (the committed report differs), but the message must not read like an API change.
+      writeFileSync(f, readFileSync(f, 'utf8').replace(/^# typescript .*$/m, '# typescript 0.0.0-upgrade'));
+      const r = check();
+      assert.strictEqual(r.status, 1);
+      assert.match(r.stderr, /differs only in the TypeScript version line \(0\.0\.0-upgrade -> /);
+      assert.match(r.stderr, /no declaration changed/);
+      assert.doesNotMatch(r.stderr, /-a \| function \|/);
     });
 
     it('asks for a build instead of reporting an empty surface when a declaration file is missing', () => {
