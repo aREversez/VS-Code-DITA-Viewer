@@ -6,6 +6,26 @@ changes its signature only in a minor release, and is deprecated in a release be
 
 Releases before 0.6.0 are recorded in the git history and the tags `core-0.2.1` to `core-0.5.0`.
 
+## 0.6.1 - 2026-12-02
+
+Documentation and tooling only. No run-time code, no stable signature and no export changes; the public API reports
+(`api/*.api.txt`) are identical to 0.6.0.
+
+### Added
+
+- A consumer README: what the package is and is not, install, a Node and a browser quickstart (both run in CI),
+  entry points, stability and versions, styling. The maintainer text moved to `ARCHITECTURE.md`.
+- A JSDoc summary on every one of the 157 stable names (93 had none), enforced in CI.
+- An API reference of the stable names, generated with TypeDoc, published with the README, `COVERAGE.md`, this file and the
+  design documents at https://areversez.github.io/VS-Code-DITA-Viewer/ (once the repository's Pages source is set to
+  GitHub Actions).
+- `COVERAGE.md` and `CHANGELOG.md` are in the npm tarball, so the README's links to them work on npm.
+
+### Fixed
+
+- The publishing notes said `git push --follow-tags`, which does not push a lightweight tag, so the release workflow would not
+  have run. They now push the tag by name.
+
 ## 0.6.0 - 2026-12-02
 
 ### Added

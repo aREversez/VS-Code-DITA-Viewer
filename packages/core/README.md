@@ -136,7 +136,7 @@ exported from `@dita-viewer/core/internal` and `@dita-viewer/core/portable/inter
 - A result type may gain fields. An input type, one a host builds, may gain optional fields only.
 - A deprecation is a `@deprecated` tag, which TypeScript shows in the editor, and a CHANGELOG entry. Core never logs, so a consumer that does not use TypeScript sees nothing; read the CHANGELOG before moving a minor version.
 - After 1.0 "minor" in these lines becomes "major", and a deprecation lasts at least one minor release.
-- Import from `/internal` only with an exact version pin (`"@dita-viewer/core": "0.6.0"`), or accept that a minor release can break you.
+- Import from `/internal` only with an exact version pin (`"@dita-viewer/core": "0.6.1"`), or accept that a minor release can break you.
 
 Until 0.7.0 the internal names are still exported from the root and `/portable`, tagged `@deprecated`; the fix is to move the import to the internal entry.
 
