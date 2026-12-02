@@ -62,8 +62,9 @@ npm's OIDC trusted publishing: no npm token is stored anywhere.
 
 ```
 # raise "version" in packages/core/package.json, commit, then:
-git tag core-0.2.1                     # the tag must be core-<the version in package.json>
-git push --follow-tags
+git tag core-0.6.1                     # the tag must be core-<the version in package.json>
+git push origin core-0.6.1             # push the tag by name: `git push --follow-tags` sends only annotated tags,
+                                       # and this one is lightweight, so it would stay local and nothing would publish
 ```
 
 One-time setup, on npmjs.com: open the package `@dita-viewer/core`, then
@@ -83,6 +84,7 @@ npm publish                            # publishConfig makes it public; prepubli
 ```
 
 A published version can never be reused, so run `check:core-pack` before every
-release. Until the host-token and selector gaps are closed, keep the version at
-`0.x`: the exported surface is allowed to change. obsidian-dita pins the exact
-version it was built against.
+release. The version stays `0.x` until the 1.0 readiness review (DESIGN.md, Phase 3,
+session 4) has been done: the stable names follow the policy in the README, and
+everything outside them may change. obsidian-dita pins the exact version it was
+built against.
