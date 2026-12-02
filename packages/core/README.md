@@ -157,11 +157,11 @@ console.log('load this file next to the rendered HTML:', css);
 
 - [COVERAGE.md](COVERAGE.md): what is supported, partial, unsupported or out of scope, per DITA feature.
 - [CHANGELOG.md](CHANGELOG.md): what changed in each release, and what is deprecated.
-- [ARCHITECTURE.md](ARCHITECTURE.md): for maintainers (provenance, editing, builds, publishing);
-  [DESIGN.md](DESIGN.md) is the design record and the roadmap.
+- [ARCHITECTURE.md](https://github.com/aREversez/VS-Code-DITA-Viewer/blob/main/packages/core/ARCHITECTURE.md): for maintainers (provenance, editing, builds, publishing);
+  [DESIGN.md](https://github.com/aREversez/VS-Code-DITA-Viewer/blob/main/packages/core/DESIGN.md) is the design record and the roadmap.
 - [obsidian-dita](https://github.com/aREversez/obsidian-dita) is a complete host built on the package from npm.
 
 ## For maintainers
 
 Provenance of the files, how the package is edited next to the extension, the two builds and publishing are in
-[ARCHITECTURE.md](ARCHITECTURE.md).
+[ARCHITECTURE.md](https://github.com/aREversez/VS-Code-DITA-Viewer/blob/main/packages/core/ARCHITECTURE.md).

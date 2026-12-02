@@ -65,6 +65,8 @@
     "dist",
     "dist-esm",
     "styles",
+    "COVERAGE.md",
+    "CHANGELOG.md",
     "!dist/**/*.map"
   ],
   "scripts": {

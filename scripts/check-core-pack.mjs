@@ -170,6 +170,8 @@ try {
   const has = (p) => files.includes(p);
   check(has('LICENSE'), 'tarball has LICENSE');
   check(has('README.md') && has('package.json'), 'tarball has README.md and package.json');
+  check(has('COVERAGE.md') && has('CHANGELOG.md'), 'tarball has COVERAGE.md and CHANGELOG.md, which the README links to');
+  check(!has('ARCHITECTURE.md') && !has('DESIGN.md'), 'tarball has no ARCHITECTURE.md or DESIGN.md (the README links to them on GitHub)');
   check(has('dist/index.js') && has('dist/index.d.ts'), 'tarball has dist/index.js and dist/index.d.ts');
   check(has('dist-esm/index.js') && has('dist-esm/package.json'), 'tarball has dist-esm/index.js, the ES module build for bundlers');
   check(has('dist/portable.js') && has('dist/portable.d.ts') && has('dist-esm/portable.js'), 'tarball has the portable entry (CommonJS, types, ES module)');
