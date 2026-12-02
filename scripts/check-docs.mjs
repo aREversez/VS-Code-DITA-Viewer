@@ -126,7 +126,7 @@ if (jobs.length > 0) {
   const r = spawnSync(process.execPath, [tsc, '-p', join(work, 'tsconfig.json'), '--pretty', 'false'], { encoding: 'utf8', cwd: work });
   if (r.status !== 0) {
     const byName = new Map(jobs.map((j) => [j.name, j]));
-    const lines = `${r.stdout}${r.stderr}`.split('\n').filter((l) => l.trim());
+    const lines = `${r.stdout}${r.stderr}`.split(/\r?\n/).filter((l) => l.trim());
     let listed = 0;
     for (const l of lines) {
       const m = /^(snippet-[^(]+)\.ts\((\d+),(\d+)\): (.*)$/.exec(l);
