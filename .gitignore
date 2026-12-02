@@ -26,3 +26,5 @@ test-dita-file/completeness-corpus*/*.raw.xml
 # check:docs scratch (scripts/check-docs.mjs)
 .docs-check/
 .scratch/
+site/
+packages/core/.typedoc/

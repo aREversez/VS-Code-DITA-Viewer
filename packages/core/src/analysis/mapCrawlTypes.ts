@@ -45,11 +45,11 @@ export interface Reference extends Location {
   inReltable: boolean;
   /** The element that carries the reference. */
   tag: string;
-  /** The @scope attribute as written, if any. */
+  /** The `@scope` attribute as written, if any. */
   scope?: string;
-  /** The @format attribute as written, if any. */
+  /** The `@format` attribute as written, if any. */
   format?: string;
-  /** The @type attribute as written, if any (the @type-vs-class check). */
+  /** The @type attribute as written, if any (the `@type-vs-class` check). */
   type?: string;
   /** True when the reference was written in a map (topicref, mapref, keydef). */
   inMap: boolean;
@@ -58,7 +58,7 @@ export interface Reference extends Location {
    * than one when a `keyscope` lists several names. Undefined outside a map reference.
    */
   scopeChains?: string[][];
-  /** True for a reference made by resolving a @keyref: its @format is not the element's own. */
+  /** True for a reference made by resolving a `@keyref`: its `@format` is not the element's own. */
   viaKeyref?: boolean;
 }
 
@@ -81,7 +81,7 @@ export interface KeyDef extends Location {
    * crawl does not follow redirect chains, so such a definition has no target.
    */
   keyref?: string;
-  /** The @format attribute on the defining element, if any. */
+  /** The `@format` attribute on the defining element, if any. */
   format?: string;
 }
 
@@ -105,7 +105,7 @@ export interface KeyUse extends Location {
   inReltable?: boolean;
   copyTo?: string;
   /**
-   * The reference made from the element's own @href. DITA uses it as a fallback
+   * The reference made from the element's own `@href`. DITA uses it as a fallback
    * only when the key is undefined, so it is dropped once the key resolves.
    */
   fallbackRef?: Reference;
@@ -123,14 +123,14 @@ export interface TopicId extends Location {
   topicFile: string;
 }
 
-/** An @id attribute, on any element of a crawled map or topic (id-syntax check). */
+/** An `@id` attribute, on any element of a crawled map or topic (id-syntax check). */
 export interface IdUse extends Location {
   id: string;
   tag: string;
   /**
-   * The XML attribute type the DITA grammar declares for this element's @id: `ID` on a topic
+   * The XML attribute type the DITA grammar declares for this element's `@id`: `ID` on a topic
    * or map element, a name token on everything else (archSpec/base/id, and the table it
-   * carries). Oxygen validates by that type rather than by one grammar for every @id --
+   * carries). Oxygen validates by that type rather than by one grammar for every `@id` --
    * corpus 6's u-id asked it.
    */
   idType: 'ID' | 'NMTOKEN';
@@ -202,10 +202,10 @@ export interface ConrefShape extends Location {
   conref?: string;
   conrefend?: string;
   conkeyref?: string;
-  /** Absolute local file @conref names (own file for `#elem`), if it names one. */
+  /** Absolute local file `@conref` names (own file for `#elem`), if it names one. */
   targetFile?: string;
   endTargetFile?: string;
-  /** Fragment parts of @conref / @conrefend. */
+  /** Fragment parts of `@conref` / @conrefend. */
   targetTopicId?: string;
   targetElementId?: string;
   endTopicId?: string;
@@ -221,7 +221,7 @@ export interface ConrefTargetValue extends Location {
   value: string;
 }
 
-/** An xref/link with no @href, @keyref, @conref or @conkeyref (Oxygen's dmv.link.no.target). */
+/** An xref/link with no `@href`, `@keyref`, `@conref` or `@conkeyref` (Oxygen's dmv.link.no.target). */
 export interface LinkWithoutTarget extends Location {
   tag: string;
 }
@@ -240,9 +240,9 @@ export interface KeyLinkWithoutTarget extends Location {
  * both ends (the keydef and the element that reaches it through the key).
  */
 export interface ConkeyrefTarget extends Location {
-  /** The key definition's @href as written. */
+  /** The key definition's `@href` as written. */
   href: string;
-  /** Absolute local file that @href resolves to. */
+  /** Absolute local file that `@href` resolves to. */
   target: string;
   /** Whether the target is a DITA file; a resource key is not a content reference. */
   dita: boolean;
@@ -254,9 +254,9 @@ export interface KeyElementPath extends Location {
   value: string;
   /** The path after the key: `elem` or `elem/child`. */
   elementPath: string;
-  /** Absolute file the key definition's @href resolves to, if it has one. */
+  /** Absolute file the key definition's `@href` resolves to, if it has one. */
   targetFile?: string;
-  /** Topic id from the key definition's @href fragment, if any. */
+  /** Topic id from the key definition's `@href` fragment, if any. */
   topicId?: string;
 }
 
@@ -313,7 +313,7 @@ export interface ClassIssue extends Location {
   problem: 'not-specified' | ClassSyntaxProblem;
 }
 
-/** A root element whose @domains is written empty (Oxygen's dmv.invalid.domains.format). */
+/** A root element whose `@domains` is written empty (Oxygen's dmv.invalid.domains.format). */
 export interface DomainsIssue extends Location {
   tag: string;
 }
@@ -354,7 +354,7 @@ export interface CrawlResult {
   refs: Reference[];
   keyDefs: KeyDef[];
   /**
-   * Names a @keyref / @conkeyref actually resolved through. R011 asks whether a definition's
+   * Names a `@keyref` / `@conkeyref` actually resolved through. R011 asks whether a definition's
    * name was used and resolved, not merely written: a bare keyref that fails in its scope
    * leaves its name here absent (Oxygen's `dmv.not.used.key.defs` on corpus 6's q-unused-pos).
    */
@@ -362,7 +362,7 @@ export interface CrawlResult {
   keyUses: KeyUse[];
   undefinedKeys: UndefinedKey[];
   topicIds: TopicId[];
-  /** Every @id attribute seen, in maps and topics. */
+  /** Every `@id` attribute seen, in maps and topics. */
   ids: IdUse[];
   recursiveRefs: RecursiveRef[];
   ignoredMaprefContent: IgnoredMaprefContent[];
@@ -385,7 +385,7 @@ export interface CrawlResult {
   fileIssues: FileIssue[];
   /** Written @class values the class syntax rejects, and elements no DTD gives a class. */
   classIssues: ClassIssue[];
-  /** Root elements whose @domains is written empty. */
+  /** Root elements whose `@domains` is written empty. */
   domainsIssues: DomainsIssue[];
   /** Sections whose title is not first or not alone. */
   sectionIssues: SectionIssue[];

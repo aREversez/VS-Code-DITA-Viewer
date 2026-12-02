@@ -779,7 +779,10 @@
         },
         "dita-viewer.updateReferencesOnRename": {
           "type": "string",
-          "enum": ["always", "never"],
+          "enum": [
+            "always",
+            "never"
+          ],
           "default": "always",
           "description": "%config.updateReferencesOnRename.description%",
           "enumDescriptions": [
@@ -819,6 +822,7 @@
     "check:core-tiers": "npm run build:core && node scripts/check-core-tiers.mjs",
     "check:no-deprecated": "npm run build:core && node scripts/check-no-deprecated.mjs",
     "check:core-jsdoc": "npm run build:core && node scripts/check-core-jsdoc.mjs",
+    "docs:api": "npm run build:core && node scripts/build-core-reference.mjs",
     "check:docs": "npm run build:core && node scripts/check-docs.mjs",
     "check:package": "npx --yes @vscode/vsce@4.0.0 package --no-dependencies --allow-missing-repository && node scripts/check-package.cjs",
     "check:completeness": "node scripts/completeness-baseline.cjs",
@@ -864,12 +868,16 @@
     "sharp": "^0.35.3",
     "svgpath": "^2.6.0",
     "ttf2woff": "^3.0.0",
+    "typedoc": "^0.28.20",
     "typescript": "^5.7.0"
   },
   "overrides": {
     "serialize-javascript": "^7.0.5",
     "brace-expansion": "^2.1.4",
     "js-yaml": "^4.3.1",
-    "diff": "^8.0.3"
+    "diff": "^8.0.3",
+    "typedoc": {
+      "brace-expansion": "^5.0.8"
+    }
   }
 }
