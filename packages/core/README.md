@@ -13,7 +13,7 @@ from npm.
 - `@dita-viewer/core/node` — `nodePlatform` and `createNodeEngine()`, an engine on Node's fs and path with state of its own.
 - `@dita-viewer/core/internal` and `@dita-viewer/core/portable/internal` — the internal tier (the same two platforms as the root and `/portable`): the building blocks the VS Code extension uses. Not covered by the stability policy below.
 
-```ts
+```ts skip
 import { createEngine, createMemoryFileSystem, posixPath } from '@dita-viewer/core/portable';
 
 const engine = createEngine({ fs: createMemoryFileSystem({ '/ws/a.dita': xml }), path: posixPath });
