@@ -6,6 +6,17 @@ changes its signature only in a minor release, and is deprecated in a release be
 
 Releases before 0.6.0 are recorded in the git history and the tags `core-0.2.1` to `core-0.5.0`.
 
+## Unreleased
+
+### Added
+
+- Ten types join the stable tier because stable signatures already mention them, so a consumer's code no longer
+  compiles against a type that may change in any release: `SourceFile`, `FileIndex`, `BrokenTarget`, `FixCandidate`,
+  `FixKind` and `FolderMove` (the input and result of `findBrokenRefs` and `proposeFixes`), `CollectOptions`
+  (`collectReferenceableFiles`), `DisplayNameOptions` and `ResolveKey` (`getDisplayNameInfo`, `extractText`,
+  `getMapTitleText`) and `KeyContextStatus` (`KeySpace.status`). They are type-only: nothing changes at run time.
+- The members of `Engine` that are not deprecated have JSDoc of their own, so an editor shows it on hover.
+
 ## 0.6.1 - 2026-12-02
 
 Documentation and tooling only. No run-time code, no stable signature and no export changes; the public API reports

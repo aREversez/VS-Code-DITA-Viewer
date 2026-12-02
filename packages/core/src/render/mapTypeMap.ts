@@ -21,7 +21,8 @@ function getAttr(node: DitaNode, name: string): string | undefined {
   return node.attributes?.[name];
 }
 
-type ResolveKey = (key: string) => string | undefined;
+/** Looks a key up for the functions that name a map entry or extract text: its text, or undefined when the key has none. */
+export type ResolveKey = (key: string) => string | undefined;
 
 // BookMap topicref specializations carry structural semantics beyond a plain
 // reference — surface them as role badges in tree view / sidebar / entries
@@ -205,6 +206,7 @@ export function getDisplayName(node: DitaNode, resolveKey?: ResolveKey): string 
   return getDisplayNameInfo(node, resolveKey).text;
 }
 
+/** Options of `getDisplayNameInfo`. */
 export interface DisplayNameOptions {
   /**
    * Whether topicmeta > keywords > keyword may name the entry (default true).

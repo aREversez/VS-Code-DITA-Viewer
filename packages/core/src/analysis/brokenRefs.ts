@@ -48,6 +48,7 @@ export const MAX_SCANNED_FILES = 5000;
  */
 export const MAX_INDEXED_FILES = 100_000;
 
+/** A file handed to `findBrokenRefs`: its absolute path and its text. */
 export interface SourceFile {
   /** Absolute path of the file that holds the reference. */
   path: string;
@@ -199,6 +200,7 @@ export function groupBrokenRefs(refs: BrokenRef[], pathOps: PathOps): BrokenTarg
   return [...byTarget.values()];
 }
 
+/** What kind of fix a `FixProposal` offers: `unique`, `case`, `multiple` or `none`. */
 export type FixKind =
   /** Exactly one file of that name: applied without asking. */
   | 'unique'
@@ -209,6 +211,7 @@ export type FixKind =
   /** Nothing of that name in the workspace: reported, never repaired. */
   | 'none';
 
+/** A file that could replace a missing target, with the figures used to rank it. */
 export interface FixCandidate {
   path: string;
   /** Trailing directory segments shared with the path the references spell. */

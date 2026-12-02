@@ -65,6 +65,24 @@ writeFileSync(
 );
 rmSync(outDir, { recursive: true, force: true });
 const typedoc = join(root, 'node_modules', 'typedoc', 'bin', 'typedoc');
+// Every type that a stable signature mentions is in the stable tier, so the reference has a page for it, and TypeDoc
+// fails the build for one that is not (validation.notExported). These are the exceptions, and all of them are reached
+// only through the `Engine` members that are tagged @deprecated and leave the type in 0.7.0 (DESIGN.md 5.5), or are the
+// two helper interfaces `EngineFunctions` is built from. Delete the list when those members go.
+const INTENTIONALLY_NOT_EXPORTED = [
+  'BuildRenderContextInput',
+  'BuiltRenderContext',
+  'ConrefMark',
+  'DeprecatedEngineFunctions',
+  'FileReader',
+  'MapEntry',
+  'NodeOrigin',
+  'RenderContext',
+  'StableEngineFunctions',
+  'TopicRenderInput',
+  'TopicRenderResult',
+];
+
 const r = spawnSync(
   process.execPath,
   [
@@ -77,7 +95,8 @@ const r = spawnSync(
     ...['COVERAGE.md', 'CHANGELOG.md', 'ARCHITECTURE.md', 'DESIGN.md', 'styles/TOKENS.md'].flatMap((f) => ['--projectDocuments', join(pkgDir, f)]),
     '--hideGenerator',
     '--treatWarningsAsErrors',
-    '--validation.notExported', 'false',
+    '--validation.notExported', 'true',
+    ...INTENTIONALLY_NOT_EXPORTED.flatMap((n) => ['--intentionallyNotExported', n]),
     '--sourceLinkTemplate', `https://github.com/aREversez/VS-Code-DITA-Viewer/blob/${process.env.DOCS_REF ?? 'dev'}/{path}#L{line}`,
   ],
   { encoding: 'utf8', cwd: root },

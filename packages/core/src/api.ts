@@ -11,7 +11,7 @@ import * as internal from './internalNames';
 export { renderTopicXml } from './editor/topicRender';
 export type { TopicXmlRenderInput, ParsedTopicResult } from './editor/topicRender';
 export { getKeyDefs, createKeyScopeIndex } from './editor/keySpace';
-export type { KeyHrefDef, KeyScopeIndex, KeySpace } from './editor/keySpace';
+export type { KeyContextStatus, KeyHrefDef, KeyScopeIndex, KeySpace } from './editor/keySpace';
 export { decodeHrefPart } from './editor/refResolvers';
 export { isPathInside, setReadRoots } from './pathContainment';
 export { buildKeyMapForDocument, buildKeySpaceForDocument } from './keyMapForDocument';
@@ -20,7 +20,7 @@ export { collectDiagnostics } from './diagnostics';
 export type { DitaDiagnostic, DiagnosticSeverity, DiagnosticsInput } from './diagnostics';
 export type { CompletionEnv, CompletionResult, Suggestion, SuggestionKind } from './completion';
 export { collectReferenceableFiles, toRelativeHref } from './language/referenceableFiles';
-export type { ReadDir, WalkEntry } from './language/referenceableFiles';
+export type { CollectOptions, ReadDir, WalkEntry } from './language/referenceableFiles';
 export { IMAGE_EXT } from './completionData';
 export { collectIds, splitRefFragment } from './language/ditaLanguageUtils';
 export { collectRefEntries, offsetToLineCol } from './language/ditaLanguageUtils';
@@ -40,7 +40,7 @@ export { getMapTitleText } from './render/mapTypeMap';
 export { parseDita, parseDitamap, preprocessEntities } from './parser/ditaParser';
 export type { DitaDocument, DitaNode, SourceRange } from './parser/domTypes';
 export { extractText, getDisplayNameInfo } from './render/mapTypeMap';
-export type { RoleLabelFormatter, RoleLabelInfo } from './render/mapTypeMap';
+export type { DisplayNameOptions, ResolveKey, RoleLabelFormatter, RoleLabelInfo } from './render/mapTypeMap';
 export type { KeyMapOptions } from './keyMapForDocument';
 // The rest of what the VS Code viewer imports from the copied modules: the
 // render cache, the file and key resolvers, the source overlay, the editor
@@ -90,7 +90,7 @@ export type { CheckEnv, CompletenessOptions, Issue, IssueCategory, ProfilingPref
 // the PathOps of the machine it works for, so a Windows flavour and a POSIX flavour both
 // work wherever the code runs.
 export { findBrokenRefs, proposeFixes } from './analysis/brokenRefs';
-export type { BrokenRef, FixPlan, FixProposal } from './analysis/brokenRefs';
+export type { BrokenRef, BrokenTarget, FileIndex, FixCandidate, FixKind, FixPlan, FixProposal, FolderMove, SourceFile } from './analysis/brokenRefs';
 export { computeRefEdits } from './analysis/refRenameEdits';
 export type { FileEdit, FileInput, RenameEntry } from './analysis/refRenameEdits';
 

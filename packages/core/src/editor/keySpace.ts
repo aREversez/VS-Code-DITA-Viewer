@@ -269,6 +269,7 @@ export function collectMapKeys(
 
 // ── key space: context map vs. ancestor scan ──
 
+/** Whether a key context map is in use: `'none'` (none set), `'active'` (its keys alone are used) or `'missing'` (one is set but its file is gone, so the ancestor maps were used). */
 export type KeyContextStatus = 'none' | 'active' | 'missing';
 
 /** The key space of a document: key values, each key's resource target and the map files they were read from. */

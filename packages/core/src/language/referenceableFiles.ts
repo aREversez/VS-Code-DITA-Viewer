@@ -67,6 +67,7 @@ export const REFERENCEABLE_MAX_DEPTH = 3;
  */
 export const REFERENCEABLE_MAX_RESULTS = 200;
 
+/** Options of `collectReferenceableFiles`: depth and result limits, a cancellation probe and a sink for warnings. */
 export interface CollectOptions {
   maxDepth?: number;
   maxResults?: number;
