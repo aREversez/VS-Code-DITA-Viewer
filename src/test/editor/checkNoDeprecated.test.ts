@@ -72,4 +72,37 @@ export type NewType = { a: string };
     assert.strictEqual(r.status, 1, r.stdout + r.stderr);
     assert.match(r.stderr, /src[\\/]test[\\/]t\.ts:1:10/);
   });
+
+  describe('with more than one project', () => {
+    const second = (): void => {
+      write('tsconfig.extra.json', JSON.stringify({ compilerOptions: { strict: true, noEmit: true, target: 'ES2022', module: 'commonjs', types: [] }, include: ['extra/**/*', 'src/shared.ts'] }));
+    };
+    const runBoth = () =>
+      spawnSync(process.execPath, [SCRIPT, '--tsconfig', join(dir, 'tsconfig.json'), '--tsconfig', join(dir, 'tsconfig.extra.json'), '--core', '/lib/core/'], { encoding: 'utf8' });
+
+    it('reads every project given, and says which', () => {
+      second();
+      write('src/a.ts', "import { newFn } from '../lib/core';\nexport const y = newFn(1);\n");
+      const r = runBoth();
+      assert.strictEqual(r.status, 0, r.stdout + r.stderr);
+      assert.match(r.stdout, /in .*tsconfig\.json, .*tsconfig\.extra\.json /);
+    });
+
+    it('fails on a use that only the second project contains', () => {
+      second();
+      write('extra/b.ts', "import { oldFn } from '../lib/core';\nexport const y = oldFn(1);\n");
+      assert.strictEqual(run().status, 0, 'the first project alone does not see the file');
+      const r = runBoth();
+      assert.strictEqual(r.status, 1, r.stdout + r.stderr);
+      assert.match(r.stderr, /extra[\\/]b\.ts:1:10 {2}'oldFn' is deprecated/);
+    });
+
+    it('reports a file that two projects contain once', () => {
+      second();
+      write('src/shared.ts', "import { oldFn } from '../lib/core';\nexport const y = oldFn(1);\n");
+      const r = runBoth();
+      assert.strictEqual(r.status, 1, r.stdout + r.stderr);
+      assert.match(r.stderr, /2 use\(s\) of a deprecated/);
+    });
+  });
 });

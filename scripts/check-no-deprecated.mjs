@@ -9,8 +9,12 @@
 // included). Only a name whose declaration is in @dita-viewer/core counts: a deprecated API of `vscode` or of a
 // library is a different question, reported as a number and not failed on.
 //
+// Three projects hold code that imports core: tsconfig.json (src/, without src/test-visual), tsconfig.visual.json
+// (src/test-visual and the template files it bundles) and tsconfig.e2e.json (src/test-e2e). All three are read by
+// default; a file that is in more than one is reported once.
+//
 //   npm run check:no-deprecated          builds core first, then checks
-//   node scripts/check-no-deprecated.mjs [--tsconfig <file>] [--core <fragment>]   (the tests use both)
+//   node scripts/check-no-deprecated.mjs [--tsconfig <file>]... [--core <fragment>]   (the tests use both; --tsconfig repeats)
 
 import { createRequire } from 'node:module';
 import { dirname, relative, resolve } from 'node:path';
@@ -19,6 +23,9 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 const require = createRequire(import.meta.url);
 const ts = require('typescript');
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
+
+/** The projects of this repository that import @dita-viewer/core, relative to the repository root. */
+export const DEFAULT_TSCONFIGS = ['tsconfig.json', 'tsconfig.visual.json', 'tsconfig.e2e.json'];
 
 /** Is this declaration file part of @dita-viewer/core, whether reached by the workspace link or by its real path? */
 const isCoreFile = (file, fragment) => file.replace(/\\/g, '/').includes(fragment);
@@ -68,9 +75,25 @@ export function findDeprecatedUses(tsconfigPath, coreFragment = '/packages/core/
 }
 
 function main(argv) {
-  const at = (flag) => (argv.includes(flag) ? argv[argv.indexOf(flag) + 1] : undefined);
-  const tsconfig = resolve(at('--tsconfig') ?? resolve(root, 'tsconfig.json'));
-  const { uses, others } = findDeprecatedUses(tsconfig, at('--core') ?? '/packages/core/');
+  const all = (flag) => argv.flatMap((a, i) => (a === flag && argv[i + 1] !== undefined ? [argv[i + 1]] : []));
+  const core = all('--core')[0] ?? '/packages/core/';
+  const given = all('--tsconfig');
+  const projects = (given.length ? given : DEFAULT_TSCONFIGS).map((f) => resolve(given.length ? f : resolve(root, f)));
+  const seen = new Set();
+  const uses = [];
+  let others = 0;
+  for (const tsconfig of projects) {
+    const found = findDeprecatedUses(tsconfig, core);
+    others += found.others;
+    for (const u of found.uses) {
+      const key = `${u.file}:${u.line}:${u.column}:${u.text}`;
+      if (!seen.has(key)) {
+        seen.add(key);
+        uses.push(u);
+      }
+    }
+  }
+  const read = projects.map((f) => relative(root, f) || f).join(', ');
   if (uses.length) {
     const byName = new Map();
     for (const u of uses) byName.set(u.text, (byName.get(u.text) ?? 0) + 1);
@@ -81,7 +104,7 @@ function main(argv) {
     console.error("Import them from '@dita-viewer/core/internal' (or '@dita-viewer/core/portable/internal'), or promote the name to the stable tier (packages/core/src/apiTiers.ts).");
     return 1;
   }
-  console.log(`check-no-deprecated: no use of a deprecated @dita-viewer/core name (${others} other deprecation(s) ignored).`);
+  console.log(`check-no-deprecated: no use of a deprecated @dita-viewer/core name in ${read} (${others} other deprecation(s) ignored).`);
   return 0;
 }
 
