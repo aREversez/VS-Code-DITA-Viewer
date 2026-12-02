@@ -125,7 +125,7 @@ export { comparablePath } from './analysis/pathKey';
 export { dedupeIssues } from './analysis/checks/mapChecks';
 export { resolveStoredPath, toStoredPath } from './analysis/checks/storedPaths';
 export { DEFAULT_ENABLED_CHECKS, normalizeEnabled } from './analysis/checks/checkTypes';
-export { MAX_INDEXED_FILES, MAX_SCANNED_FILES, buildFileIndex, refTargetOf, toRenames } from './analysis/brokenRefs';
+export { MAX_INDEXED_FILES, MAX_SCANNED_FILES, refTargetOf, toRenames } from './analysis/brokenRefs';
 export { mayReferenceRenamed, stripBom } from './analysis/refRenameEdits';
 export { computeUnreferencedFiles, hrefMatchesTarget, resolveLocalHrefPath } from './analysis/mapReferenceTools';
 export { DEFAULT_UNREFERENCED_FILTERS, listFilteredFiles, normalizeFilters, referencedPaths } from './analysis/unreferencedResources';

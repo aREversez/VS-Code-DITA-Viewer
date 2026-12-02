@@ -89,7 +89,7 @@ export type { CheckEnv, CompletenessOptions, Issue, IssueCategory, ProfilingPref
 // matching behind "find maps referencing this file" (DESIGN.md 4.2, step 6a). Each takes
 // the PathOps of the machine it works for, so a Windows flavour and a POSIX flavour both
 // work wherever the code runs.
-export { findBrokenRefs, proposeFixes } from './analysis/brokenRefs';
+export { buildFileIndex, findBrokenRefs, proposeFixes } from './analysis/brokenRefs';
 export type { BrokenRef, BrokenTarget, FileIndex, FixCandidate, FixKind, FixPlan, FixProposal, FolderMove, SourceFile } from './analysis/brokenRefs';
 export { computeRefEdits } from './analysis/refRenameEdits';
 export type { FileEdit, FileInput, RenameEntry } from './analysis/refRenameEdits';
@@ -140,8 +140,6 @@ export const URL_RE = internal.URL_RE;
 export const URL_SCHEME_RE = internal.URL_SCHEME_RE;
 /** @deprecated Import from '@dita-viewer/core/internal'. It leaves this entry in 0.7.0. */
 export const ZH_NOTE_LABELS = internal.ZH_NOTE_LABELS;
-/** @deprecated Import from '@dita-viewer/core/internal'. It leaves this entry in 0.7.0. */
-export const buildFileIndex = internal.buildFileIndex;
 /** @deprecated Import from '@dita-viewer/core/internal'. It leaves this entry in 0.7.0. */
 export const buildKeySpace = internal.buildKeySpace;
 /** @deprecated Import from '@dita-viewer/core/internal'. It leaves this entry in 0.7.0. */

@@ -18,7 +18,7 @@ export { buildReferenceGraph } from './analysis/referenceGraph';
 export { runChecks } from './analysis/checks/mapChecks';
 export { issueToDiagnostic } from './analysis/checks/issueToDiagnostic';
 export { CHECK_IDS, DEFAULT_COMPLETENESS_OPTIONS, ISSUE_CATEGORIES, optionsFromSettings } from './analysis/checks/checkTypes';
-export { findBrokenRefs, proposeFixes } from './analysis/brokenRefs';
+export { buildFileIndex, findBrokenRefs, proposeFixes } from './analysis/brokenRefs';
 export { computeRefEdits } from './analysis/refRenameEdits';
 export { findUnreferencedResources } from './analysis/unreferencedResources';
 export { complete } from './completion';
@@ -75,8 +75,6 @@ export const URL_RE = internal.URL_RE;
 export const URL_SCHEME_RE = internal.URL_SCHEME_RE;
 /** @deprecated Import from '@dita-viewer/core/portable/internal'. It leaves this entry in 0.7.0. */
 export const ZH_NOTE_LABELS = internal.ZH_NOTE_LABELS;
-/** @deprecated Import from '@dita-viewer/core/portable/internal'. It leaves this entry in 0.7.0. */
-export const buildFileIndex = internal.buildFileIndex;
 /** @deprecated Import from '@dita-viewer/core/portable/internal'. It leaves this entry in 0.7.0. */
 export const buildTitleMap = internal.buildTitleMap;
 /** @deprecated Import from '@dita-viewer/core/portable/internal'. It leaves this entry in 0.7.0. */

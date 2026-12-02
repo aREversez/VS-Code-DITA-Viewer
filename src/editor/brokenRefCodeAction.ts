@@ -19,8 +19,7 @@
 
 import { hostPath, hostPathKey } from '../hostPath';
 import * as vscode from 'vscode';
-import { type BrokenRef, findBrokenRefs, proposeFixes } from '@dita-viewer/core';
-import { buildFileIndex } from '@dita-viewer/core/internal';
+import { type BrokenRef, buildFileIndex, findBrokenRefs, proposeFixes } from '@dita-viewer/core';
 import { computeRefEdits } from '@dita-viewer/core';
 import { workspaceEditForRefEdits } from './refEditWorkspaceEdit';
 

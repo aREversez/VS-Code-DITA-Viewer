@@ -19,6 +19,7 @@ import { readFile } from 'fs/promises';
 import {
   type FixPlan,
   type FixProposal,
+  buildFileIndex,
   findBrokenRefs,
   proposeFixes,
 } from '@dita-viewer/core';
@@ -26,7 +27,6 @@ import {
   type ChosenFix,
   MAX_INDEXED_FILES,
   MAX_SCANNED_FILES,
-  buildFileIndex,
   toRenames,
 } from '@dita-viewer/core/internal';
 import { type FileInput, computeRefEdits } from '@dita-viewer/core';

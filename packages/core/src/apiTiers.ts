@@ -23,6 +23,7 @@ export const STABLE_RUNTIME = [
   'ISSUE_CATEGORIES',
   'MESSAGE_TEMPLATES',
   'analysisHostFromFileSystem',
+  'buildFileIndex',
   'buildKeyMapForDocument',
   'buildKeySpaceForDocument',
   'buildReferenceGraph',

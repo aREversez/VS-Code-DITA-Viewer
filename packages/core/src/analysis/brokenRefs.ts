@@ -146,7 +146,11 @@ export function findBrokenRefs(opts: {
 // many references that point at it. Everything below is per target, so asking
 // the user once covers every reference to it.
 
-/** File name (lower-cased) → the workspace's files with that name. */
+/**
+ * The workspace's files by name, as `proposeFixes` reads them. Build one with `buildFileIndex`;
+ * the fields are what that function fills in, so do not assemble one by hand.
+ * File name (lower-cased) → the workspace's files with that name.
+ */
 export interface FileIndex {
   byName: Map<string, string[]>;
 }
