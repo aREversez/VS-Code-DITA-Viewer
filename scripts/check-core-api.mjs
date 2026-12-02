@@ -99,8 +99,11 @@ function declText(decl) {
 export function referencedDeclarations(checker, program, decl) {
   const found = [];
   const visit = (node) => {
-    if (ts.isTypeReferenceNode(node) || ts.isExpressionWithTypeArguments(node) || ts.isTypeQueryNode(node)) {
-      const name = ts.isTypeReferenceNode(node) ? node.typeName : ts.isTypeQueryNode(node) ? node.exprName : node.expression;
+    // `import('./x').T` is how declaration emit writes a type that the file does not import by name. Without a
+    // qualifier (`typeof import('./x')`) it names a module, not a declaration, and there is nothing to follow.
+    const imported = ts.isImportTypeNode(node) ? node.qualifier : undefined;
+    if (ts.isTypeReferenceNode(node) || ts.isExpressionWithTypeArguments(node) || ts.isTypeQueryNode(node) || imported) {
+      const name = imported ?? (ts.isTypeReferenceNode(node) ? node.typeName : ts.isTypeQueryNode(node) ? node.exprName : node.expression);
       let sym = checker.getSymbolAtLocation(ts.isQualifiedName(name) ? name.right : name);
       if (sym && sym.flags & ts.SymbolFlags.Alias) sym = checker.getAliasedSymbol(sym);
       for (const d of sym?.declarations ?? []) {

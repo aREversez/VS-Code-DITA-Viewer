@@ -102,6 +102,16 @@ export declare function f(k: Kind): void;
     fails(/reaches internal 'KINDS': f -> Kind -> KINDS/);
   });
 
+  it('follows an import type, which is how a declaration file names a type it does not import', () => {
+    write('dist/hidden.d.ts', 'export interface Inner { n: number; }\n');
+    pack(
+      `export declare function f(o: import('./hidden').Inner): void;\nexport type { Inner } from './hidden';\n`,
+      "export type { Inner } from './hidden';\n",
+      { runtime: ['f'] },
+    );
+    fails(/reaches internal 'Inner': f -> Inner/);
+  });
+
   it('follows a heritage clause', () => {
     pack(
       `export declare function f(o: Child): void;
