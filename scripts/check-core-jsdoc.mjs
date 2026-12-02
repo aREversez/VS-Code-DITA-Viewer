@@ -13,6 +13,8 @@
 // `export { f } from './x'` is followed); for an interface or a type alias, the comment on the type itself, not on
 // its members. A comment that holds only tags (`@deprecated`) has no summary. Whether the summary is TRUE is not
 // something a script can check; the reviewer of a change to a stable name reads it.
+//
+// The members of `Engine` that carry no @deprecated tag are checked as well, each on its own declaration.
 
 import { existsSync, readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
@@ -75,7 +77,23 @@ export function checkJsdoc(pkgDir) {
       problems.push(`${name}: no JSDoc summary (${where})`);
     }
   }
-  return { problems, checked: names.length };
+
+  // The methods of `Engine` that are not tagged @deprecated are the stable ones. A mapped type would not carry the JSDoc
+  // of the function it maps, so each member needs its own summary (packages/core/src/engine.ts).
+  const engine = exported.get('Engine');
+  let members = 0;
+  if (engine) {
+    for (const prop of checker.getPropertiesOfType(checker.getDeclaredTypeOfSymbol(engine))) {
+      if (prop.getJsDocTags(checker).some((t) => t.name === 'deprecated')) continue;
+      members++;
+      if (!summaryOf(checker, prop)) {
+        const d = prop.declarations?.[0];
+        const where = d ? `${relative(pkgDir, d.getSourceFile().fileName).split('\\').join('/')}:${d.getSourceFile().getLineAndCharacterOfPosition(d.getStart()).line + 1}` : 'no declaration';
+        problems.push(`Engine.${prop.name}: no JSDoc summary (${where})`);
+      }
+    }
+  }
+  return { problems, checked: names.length, members };
 }
 
 function summaryOf(checker, symbol) {
@@ -97,7 +115,7 @@ function main(argv) {
     for (const p of result.problems) console.error(`  ${p}`);
     return 1;
   }
-  console.log(`check-core-jsdoc: ok (${result.checked} stable names, each with a JSDoc summary).`);
+  console.log(`check-core-jsdoc: ok (${result.checked} stable names and ${result.members} stable Engine members, each with a JSDoc summary).`);
   return 0;
 }
 

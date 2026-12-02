@@ -92,6 +92,18 @@ export declare function helper(): void;
     assert.strictEqual(r.status, 0, r.stderr);
   });
 
+  it('checks the members of Engine that are not deprecated, and skips the deprecated ones', () => {
+    const engine = (members: string) => `/** Renders it. */\nexport declare function render(): string;\n/** An engine. */\nexport interface Engine {\n${members}\n}\n`;
+    pack(engine('  readonly platform: string;\n  render: () => string;'), { runtime: ['render'] });
+    fails(/Engine\.platform: no JSDoc summary/, /Engine\.render: no JSDoc summary/);
+
+    // a comment that holds only @deprecated is not a summary, but a deprecated member is not checked at all
+    pack(engine('  /** The platform. */\n  readonly platform: string;\n  /** @deprecated Use asInternal(engine).old. */\n  old: () => void;\n  /** Renders it. */\n  render: () => string;'), { runtime: ['render'] });
+    const r = run();
+    assert.strictEqual(r.status, 0, r.stderr);
+    assert.match(r.stdout, /2 stable Engine members/);
+  });
+
   it('fails for a stable name that no entry exports', () => {
     pack(`/** Renders it. */\nexport declare function render(): string;\n`, { runtime: ['render', 'gone'] });
     fails(/gone: a stable name that no entry exports/);

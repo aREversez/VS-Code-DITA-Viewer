@@ -19,8 +19,39 @@ import { createRuntime, withRuntime } from './runtime';
 type StableName = (typeof STABLE_RUNTIME)[number];
 type StableEngineName = Extract<RuntimeDependentName, StableName>;
 type InternalEngineName = Exclude<RuntimeDependentName, StableName>;
-type StableEngineFunctions = { [K in StableEngineName]: (typeof api)[K] };
 type InternalEngineFunctions = { [K in InternalEngineName]: (typeof api)[K] };
+
+// The stable methods are written out member by member too: a mapped type does not carry the JSDoc of the function it
+// maps, so a hover on `engine.renderTopicXml` would show nothing. Each summary is that of the function of the same name
+// (scripts/check-core-jsdoc.mjs fails for a stable member of `Engine` without one). The assertion below fails to compile
+// if this list and the stable tier (apiTiers.ts) differ.
+interface StableEngineFunctions {
+  /** The keys visible to one document and their text, read from the ditamaps found above it (up to `options.root`). */
+  buildKeyMapForDocument: (typeof api)['buildKeyMapForDocument'];
+  /** The whole key space for one document: the key values, each key's resource target, and the map files they were read from. */
+  buildKeySpaceForDocument: (typeof api)['buildKeySpaceForDocument'];
+  /** What is wrong with a source, sorted by position. An empty array means it is well formed and every reference it makes resolves. */
+  collectDiagnostics: (typeof api)['collectDiagnostics'];
+  /** Lists the referenceable files under a folder, as href strings relative to it, depth-first and up to a soft cap. */
+  collectReferenceableFiles: (typeof api)['collectReferenceableFiles'];
+  /** True when `target` is `root` itself or somewhere below it. */
+  isPathInside: (typeof api)['isPathInside'];
+  /** Renders a map and every topic it reaches as one HTML page, in reading order. */
+  renderBookXml: (typeof api)['renderBookXml'];
+  /** Renders the outline of a map (its topicref tree) as HTML, without the content of the topics. */
+  renderMapXml: (typeof api)['renderMapXml'];
+  /** Renders one topic of a map at a time, together with the navigation of the whole map. */
+  renderSiteXml: (typeof api)['renderSiteXml'];
+  /** Renders the XML of one topic to HTML, resolving keys, conrefs and images against `docDir`. */
+  renderTopicXml: (typeof api)['renderTopicXml'];
+  /** Restricts what the reference resolvers may read to `roots`; an undefined or empty list lifts the limit. */
+  setReadRoots: (typeof api)['setReadRoots'];
+  /** Turns an absolute path into the forward-slashed, document-relative string that completion inserts. */
+  toRelativeHref: (typeof api)['toRelativeHref'];
+}
+type Same<A, B> = [A] extends [B] ? ([B] extends [A] ? true : false) : false;
+const stableListMatchesTier: Same<keyof StableEngineFunctions, StableEngineName> = true;
+void stableListMatchesTier;
 
 // Written out member by member because a mapped type cannot carry a JSDoc tag per member.
 // test/deprecations.test.ts fails if a name is missing here, or listed here that is stable.
@@ -113,6 +144,7 @@ export type EngineFunctions = StableEngineFunctions & DeprecatedEngineFunctions;
  * platform's file system and path operations, with state of its own.
  */
 export interface Engine extends EngineFunctions {
+  /** The platform this engine reads through. */
   readonly platform: Platform;
 }
 
