@@ -1,6 +1,6 @@
-// Builds the API reference of @dita-viewer/core into site/api with TypeDoc (DESIGN.md D6, 5.6).
+// Builds the API reference of @dita-viewer/core into site with TypeDoc (DESIGN.md D6, 5.6).
 //
-//   npm run docs:api        (builds core first; output in site/api, which is not committed)
+//   npm run docs:api        (builds core first; output in site, which is not committed)
 //
 // The reference is of the STABLE API only. TypeDoc is given three generated entry modules, one per public entry
 // (`@dita-viewer/core`, `/portable`, `/node`), that re-export exactly the names dist/apiTiers.js lists as stable
@@ -21,7 +21,7 @@ const require = createRequire(import.meta.url);
 const ts = require('typescript');
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const pkgDir = join(root, 'packages', 'core');
-const outDir = join(root, 'site', 'api');
+const outDir = join(root, 'site');
 const genDir = join(pkgDir, '.typedoc');
 
 const pkg = JSON.parse(readFileSync(join(pkgDir, 'package.json'), 'utf8'));
@@ -73,7 +73,8 @@ const r = spawnSync(
     ...entries.flatMap((e) => ['--entryPoints', join(genDir, `${e.file}.ts`)]),
     '--out', outDir,
     '--name', '@dita-viewer/core',
-    '--readme', 'none',
+    '--readme', join(pkgDir, 'README.md'),
+    ...['COVERAGE.md', 'CHANGELOG.md', 'ARCHITECTURE.md', 'DESIGN.md', 'styles/TOKENS.md'].flatMap((f) => ['--projectDocuments', join(pkgDir, f)]),
     '--hideGenerator',
     '--treatWarningsAsErrors',
     '--validation.notExported', 'false',

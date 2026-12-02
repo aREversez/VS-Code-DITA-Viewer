@@ -3,11 +3,11 @@ import { spawnSync } from 'child_process';
 import { existsSync, readdirSync, readFileSync, rmSync } from 'fs';
 import { join, resolve } from 'path';
 
-// scripts/build-core-reference.mjs makes the API reference (site/api) from the STABLE names only (DESIGN.md D6).
+// scripts/build-core-reference.mjs makes the API reference (site) from the STABLE names only (DESIGN.md D6).
 // This runs the real build once and looks at what came out, because the thing that can go wrong is exactly that:
 // a deprecated root alias leaking in, a stable name left out, or the summaries not reaching the pages.
 const ROOT = resolve(__dirname, '..', '..', '..');
-const OUT = join(ROOT, 'site', 'api');
+const OUT = join(ROOT, 'site');
 
 describe('scripts/build-core-reference.mjs', function () {
   this.timeout(300000);

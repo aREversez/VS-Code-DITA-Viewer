@@ -155,6 +155,8 @@ console.log('load this file next to the rendered HTML:', css);
 
 ## More
 
+- [API reference](https://areversez.github.io/VS-Code-DITA-Viewer/): every stable name with its summary, generated from the
+  declarations at each release.
 - [COVERAGE.md](COVERAGE.md): what is supported, partial, unsupported or out of scope, per DITA feature.
 - [CHANGELOG.md](CHANGELOG.md): what changed in each release, and what is deprecated.
 - [ARCHITECTURE.md](https://github.com/aREversez/VS-Code-DITA-Viewer/blob/main/packages/core/ARCHITECTURE.md): for maintainers (provenance, editing, builds, publishing);

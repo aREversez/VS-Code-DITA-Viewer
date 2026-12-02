@@ -57,6 +57,8 @@ jobs:
       - run: npm run check:no-deprecated
       # Every stable name of @dita-viewer/core has a JSDoc summary; the generated reference is made from them (DESIGN.md 5.6).
       - run: npm run check:core-jsdoc
+      # The generated documentation site has no broken internal link (DESIGN.md 5.6).
+      - run: npm run check:docs-site
       # The code blocks of packages/core/README.md are compiled and run against the built package (DESIGN.md 5.6).
       - run: npm run check:docs
       # VS Code integration tests need a display server on Linux;
