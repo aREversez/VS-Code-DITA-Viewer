@@ -65,6 +65,9 @@ writeFileSync(
 );
 rmSync(outDir, { recursive: true, force: true });
 const typedoc = join(root, 'node_modules', 'typedoc', 'bin', 'typedoc');
+// TypeDoc treats --entryPoints as globs; on Windows globs must use forward-slash
+// separators (path.join emits backslashes). Convert entry-point paths to POSIX.
+const toPosix = (p) => p.replace(/\\/g, '/');
 // Every type that a stable signature mentions is in the stable tier, so the reference has a page for it, and TypeDoc
 // fails the build for one that is not (validation.notExported). These are the exceptions, and all of them are reached
 // only through the `Engine` members that are tagged @deprecated and leave the type in 0.7.0 (DESIGN.md 5.5), or are the
@@ -87,12 +90,12 @@ const r = spawnSync(
   process.execPath,
   [
     typedoc,
-    '--tsconfig', join(genDir, 'tsconfig.json'),
-    ...entries.flatMap((e) => ['--entryPoints', join(genDir, `${e.file}.ts`)]),
-    '--out', outDir,
+    '--tsconfig', toPosix(join(genDir, 'tsconfig.json')),
+    ...entries.flatMap((e) => ['--entryPoints', toPosix(join(genDir, `${e.file}.ts`))]),
+    '--out', toPosix(outDir),
     '--name', '@dita-viewer/core',
-    '--readme', join(pkgDir, 'README.md'),
-    ...['COVERAGE.md', 'CHANGELOG.md', 'ARCHITECTURE.md', 'DESIGN.md', 'styles/TOKENS.md'].flatMap((f) => ['--projectDocuments', join(pkgDir, f)]),
+    '--readme', toPosix(join(pkgDir, 'README.md')),
+    ...['COVERAGE.md', 'CHANGELOG.md', 'ARCHITECTURE.md', 'DESIGN.md', 'styles/TOKENS.md'].flatMap((f) => ['--projectDocuments', toPosix(join(pkgDir, f))]),
     '--hideGenerator',
     '--treatWarningsAsErrors',
     '--validation.notExported', 'true',

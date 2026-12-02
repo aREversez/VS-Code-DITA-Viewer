@@ -29,6 +29,27 @@ function walk(dir, out = []) {
   return out;
 }
 
+// Decodes the HTML character/entity references that can appear in href/src
+// attribute values (&amp;, &quot;, &#39;, &#x27;, ...). TypeDoc emits some of
+// them, so a link must be read literally rather than split at an un-decoded
+// entity and reported as "no such file". Done in a single pass so a value such
+// as &amp;quot; decodes to &quot; (not further to "), which is the safe, literal
+// reading of the attribute text.
+const NAMED_ENTITIES = {
+  amp: '&', lt: '<', gt: '>', quot: '"', apos: "'", nbsp: '\u00A0',
+};
+function decodeHtmlEntity(text) {
+  return text.replace(/&(#\d+|#x[0-9a-fA-F]+|[a-zA-Z]+);/g, (_, entity) => {
+    if (entity.startsWith('#')) {
+      const code = entity.startsWith('#x')
+        ? parseInt(entity.slice(2), 16)
+        : Number(entity.slice(1));
+      return Number.isNaN(code) ? entity : String.fromCodePoint(code);
+    }
+    return NAMED_ENTITIES[entity.toLowerCase()] ?? entity;
+  });
+}
+
 const idsCache = new Map();
 function idsOf(file) {
   if (!idsCache.has(file)) {
@@ -61,7 +82,7 @@ export function checkSite(siteDir) {
     const text = readFileSync(file, 'utf8');
     const from = relative(root, file).split(sep).join('/');
     for (const m of text.matchAll(/\s(?:href|src)\s*=\s*(?:"([^"]*)"|'([^']*)')/g)) {
-      const raw = (m[1] ?? m[2]).replace(/&amp;/g, '&').trim();
+      const raw = decodeHtmlEntity(m[1] ?? m[2]).trim();
       if (raw === '' || raw === '#') continue;
       if (/^[a-z][a-z0-9+.-]*:/i.test(raw) || raw.startsWith('//')) {
         external++;
