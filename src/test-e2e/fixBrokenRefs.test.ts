@@ -18,15 +18,38 @@ function missingFileDiagnostics(uri: vscode.Uri): vscode.Diagnostic[] {
   return vscode.languages.getDiagnostics(uri).filter((d) => d.code === 'missing-file');
 }
 
+/**
+ * VS Code cancels a code action request when the model changes while the
+ * provider is still looking the name up, and the cancellation surfaces here as
+ * a rejected executeCommand. That is a normal answer to "the document moved
+ * under you", not a verdict on the fix, and a real client simply asks again --
+ * so the helper does too, a few times, and lets any other error through.
+ */
+async function requestCodeActions(
+  doc: vscode.TextDocument,
+  diagnostic: vscode.Diagnostic,
+  attempts = 5,
+): Promise<Array<vscode.CodeAction | vscode.Command> | undefined> {
+  for (let i = 1; ; i++) {
+    try {
+      return await vscode.commands.executeCommand<Array<vscode.CodeAction | vscode.Command>>(
+        'vscode.executeCodeActionProvider',
+        doc.uri,
+        diagnostic.range,
+      );
+    } catch (err) {
+      const cancelled = err instanceof Error && (err.name === 'Canceled' || err.message === 'Canceled');
+      if (!cancelled || i >= attempts) throw err;
+      await new Promise((r) => setTimeout(r, 300));
+    }
+  }
+}
+
 async function codeActionsFor(
   doc: vscode.TextDocument,
   diagnostic: vscode.Diagnostic,
 ): Promise<vscode.CodeAction[]> {
-  const result = await vscode.commands.executeCommand<Array<vscode.CodeAction | vscode.Command>>(
-    'vscode.executeCodeActionProvider',
-    doc.uri,
-    diagnostic.range,
-  );
+  const result = await requestCodeActions(doc, diagnostic);
   // kind crosses the RPC boundary as a CodeActionKind, whose toString() is not
   // the kind's value: read .value instead of stringifying it.
   const kindValue = (action: vscode.CodeAction): string =>
