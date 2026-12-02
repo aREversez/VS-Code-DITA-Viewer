@@ -44,7 +44,7 @@ Explicit non-goal: core is **not a DITA-OT replacement**. It does not aim at pub
 | --- | --- | --- | --- |
 | 1. Decouple | Core runs with no Node built-ins and no process-wide state, behind injected I/O | Done: released as `core-0.4.0` | Portable entry bundles for the browser; Node and in-memory platforms render byte-identical HTML; two engines in one process do not interact; both consumers unchanged. Details in 3.7. |
 | 2. Capabilities | Fill in the DITA semantics hosts need, as host-neutral functions that return structured data | Done: steps 1 to 9 implemented, criteria 1 to 7 checked in "Step 9 as built", released as `core-0.5.0` (criterion 8). The gaps it left on purpose are listed in 1.7 | Each capability is an engine function with fixture tests; a coverage table says supported / partial / unsupported; host features (e.g. the VS Code map checks) contain no DITA logic of their own. |
-| 3. Ecosystem | An outside developer can use core without reading the extension's source | Designed in section 5 (accepted 2026-12-01); session 1 (tiering) in progress, see 5.11 | Consumer-facing README and API reference; stable API tier separated from internals; three examples run in CI; semver policy written down. |
+| 3. Ecosystem | An outside developer can use core without reading the extension's source | Designed in section 5 (accepted 2026-12-01); session 1 (tiering) ready to release as `core-0.6.0` (the maintainer tags it), sessions 2 to 4 not started, see 5.11 | Consumer-facing README and API reference; stable API tier separated from internals; three examples run in CI; semver policy written down. |
 
 Order matters: Phase 2 features are written against the engine interfaces from Phase 1, and Phase 3 documents an API that Phase 2 has finished changing.
 
@@ -877,7 +877,7 @@ Still open: D1 to D6 (5.3), all with a recommendation. A reply of "accept" takes
 
 ### 5.11 Session 1 as built
 
-Status: steps 1 to 5 implemented; step 6 (the release commit of `core-0.6.0`) not started. Steps 1 to 4 are on origin/dev (`d0770e1`, `f287459`, `cec7742`, `42d33d3`); step 5 is built on `42d33d3`.
+Status: session 1 implemented (steps 1 to 6). Steps 1 to 5 are on origin/dev (up to `9a0b489`); step 6, the release commit of `core-0.6.0`, is built on it. The tag is the maintainer's.
 
 **Step 1: `scripts/list-core-imports.cjs`.**
 
@@ -948,6 +948,15 @@ Status: steps 1 to 5 implemented; step 6 (the release commit of `core-0.6.0`) no
 - **Measured.** `dist/extension.js` went from 679,813 to 679,311 bytes (-502) with this patch: step 4's +502 (the aliases kept in the bundle) is gone and the size is the one from before step 4, as the extension no longer touches an alias. `check:completeness` output is byte-identical (`8d7b74f7...`).
 - **Not covered.** The extension was not started in VS Code; its end-to-end suite is in `npm test` (see the verify run in the commit message) but a bundler resolving `@dita-viewer/core/internal` in a packaged vsix is exercised only by `npm run build` here. `src/test-visual` and the e2e project are typechecked by `verify`, not run.
 - **Next.** Step 6: the release commit for `core-0.6.0` (version in `packages/core/package.json` and the lockfile, the "measured at" mentions, the commit body listing the API changes). Releases are the maintainer's.
+
+**Step 6: the release commit of `core-0.6.0`.**
+
+- Version `0.6.0` in `packages/core/package.json` and in the lockfile's `packages/core` entry; the CHANGELOG heading dated 2026-12-02; COVERAGE.md "Measured at core 0.6.0" (no row changed: the release adds no feature). The "measured at" lines of this section and of 4 stay at the commits they were measured at.
+- **What a consumer sees.** Nothing breaks: the root keeps 297 names and `/portable` 304; 149 of the root's are tagged `@deprecated`; the two internal entries and `asInternal` are new. The commit body lists them.
+- **Checked as the release workflow does** (`typecheck:core`, `test:core`, `check:core-pack`) and with the rest of `verify`, `check:core-portable`, `check:cycles`, `check:analysis-ownership`, `check:l10n`; `check:completeness` hashes the same as at the start of the session (`8d7b74f7...`).
+- **A pinned consumer.** obsidian-dita `main` (`aa5907a`, core 0.5.0 pinned) with the packed `0.6.0` tarball installed over it and no source change: `tsc --noEmit` is clean, its 510 tests pass. Rebuilding its bundle gives `styles.css` byte for byte, and a `main.js` of the same size (318,633 bytes) with other minifier names, so a pin bump there needs the rebuilt `main.js` committed with it, as at 0.5.0.
+- **Left to the maintainer:** tag `core-0.6.0` on the release commit and push the tag by name. The publish needs the trusted publisher of `release-core.yml`, which this environment cannot see.
+- **Next.** Session 2 (documentation, with the Pages site) after `0.6.0` is on npm; the 0.6.1 release closes it.
 
 ## Appendix A — Re-measuring the facts
 
