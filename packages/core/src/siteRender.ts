@@ -26,6 +26,7 @@ import { topicPathOf } from './bookRender';
 import { ditavalProfileAttrs, pruneExcluded } from './profiling';
 import type { BookXmlRenderInput } from './bookRender';
 
+/** Input of `renderSiteXml`: like `BookXmlRenderInput`, plus the topic to show and a title cache. */
 export interface SiteXmlRenderInput extends Omit<BookXmlRenderInput, 'labels' | 'headingLevel'> {
   /** Words the site itself adds, for a host that shows another language. */
   labels?: { missingTopic?: string; noTopics?: string };
@@ -44,6 +45,10 @@ export interface SiteXmlRenderInput extends Omit<BookXmlRenderInput, 'labels' | 
   titleCache?: Map<string, { stamp: string; title: string | null }>;
 }
 
+/**
+ * One entry of the navigation `renderSiteXml` returns: a topic page, or a group heading, with its label and
+ * children.
+ */
 export interface SiteNavEntry {
   /** Absolute path of the topic page; undefined for a group heading. */
   absPath?: string;
@@ -59,6 +64,7 @@ export interface SiteNavEntry {
   isGroup?: boolean;
 }
 
+/** Result of `renderSiteXml`: the page HTML, the map's title, the current topic's title and the navigation. */
 export interface SiteXmlRenderResult {
   html: string;
   /** The map's own title, when it has one. */
@@ -230,6 +236,10 @@ function buildSiteNav(
   return { entries: nav, members };
 }
 
+/**
+ * Renders one topic of a map at a time, together with the navigation of the whole map. Returns the page HTML,
+ * the titles and the navigation entries.
+ */
 export function renderSiteXml(input: SiteXmlRenderInput): SiteXmlRenderResult {
   const doc: DitaDocument = parseDitamap(preprocessEntities(input.xml));
   const dependencies = input.collectDependencies ?? new Set<string>();

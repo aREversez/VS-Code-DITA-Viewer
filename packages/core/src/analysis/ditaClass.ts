@@ -22,6 +22,7 @@
 
 import { MAP_CLASS_DEFAULTS, TOPIC_CLASS_DEFAULTS } from '../parser/ditaClassDefaults';
 
+/** Which DITA vocabulary a document belongs to: `topic` or `map`. */
 export type ClassSide = 'topic' | 'map';
 
 const TABLES: Readonly<Record<ClassSide, Readonly<Record<string, string>>>> = {

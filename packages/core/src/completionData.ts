@@ -165,4 +165,5 @@ export const FILE_ATTRS: Readonly<Record<string, 'topic' | 'image'>> = {
 /** Elements whose `href` points at an image or other binary rather than a topic. */
 export const IMAGE_HREF_TAGS: ReadonlySet<string> = new Set(['image', 'object', 'imagemap']);
 
+/** Matches a file name that has an image extension (png, jpeg, gif, svg, webp, bmp, tiff, ico, emf). */
 export const IMAGE_EXT = /\.(png|jpe?g|gif|svg|webp|bmp|tiff?|ico|emf)$/i;

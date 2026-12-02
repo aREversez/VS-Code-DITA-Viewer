@@ -10,6 +10,7 @@
 import sax from 'sax';
 import { ditavalProfileAttrs, isExcluded, parseDitaval, profileValuesOf } from '../profiling';
 
+/** A DITAVAL file reduced to the one question the crawl asks: is an element with these attributes filtered out? */
 export interface DitavalFilter {
   /** True when an element carrying these attributes is filtered out. */
   excludes(attrs: Record<string, string>): boolean;

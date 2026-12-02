@@ -8,6 +8,10 @@
 // call in mapCheckUi.ts so no template can be added without a translation
 // entry point.
 
+/**
+ * English message templates of the completeness checks, keyed by `MsgCode`. `{0}`, `{1}`, ... stand for the
+ * `args` of a `Msg`; `formatMessage` fills them in.
+ */
 export const MESSAGE_TEMPLATES = {
   // references
   'ref.missingTopic': 'Referenced topic not found: {0}',
@@ -116,8 +120,13 @@ export const MESSAGE_TEMPLATES = {
   'tbl.simple.long': 'Simple table: row {0} has {1} cell(s); the header row has {2}',
 } as const;
 
+/** The code of a message: a key of `MESSAGE_TEMPLATES`. */
 export type MsgCode = keyof typeof MESSAGE_TEMPLATES;
 
+/**
+ * A message as a code with arguments, so that a host can translate it; `message` on an `Issue` is its English
+ * rendering.
+ */
 export interface Msg {
   code: MsgCode;
   args: Array<string | number>;

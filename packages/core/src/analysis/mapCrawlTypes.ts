@@ -5,6 +5,10 @@ import type { DitavalFilter } from './ditaval';
 import type { Msg } from './mapCheckMessages';
 import type { ClassSide, ClassSyntaxProblem } from './ditaClass';
 
+/**
+ * What kind of reference the crawl found: topicref, mapref, keydef, image, xref, link, conref, object, data or
+ * other.
+ */
 export type RefKind =
   | 'topicref'
   | 'mapref'
@@ -17,11 +21,13 @@ export type RefKind =
   | 'data'
   | 'other';
 
+/** A file and a 1-based line. */
 export interface Location {
   file: string; // absolute path
   line: number; // 1-based
 }
 
+/** A reference found by the crawl: its kind, the value as written, the resolved target and where it is. */
 export interface Reference extends Location {
   kind: RefKind;
   /** The href/conref/data value as written. */
@@ -56,6 +62,7 @@ export interface Reference extends Location {
   viaKeyref?: boolean;
 }
 
+/** A key definition found by the crawl: the key, the names it answers to, its scope and where it is defined. */
 export interface KeyDef extends Location {
   key: string; // bare key name
   /** Fully-qualified names this definition answers to (scope prefixes). */
@@ -78,6 +85,7 @@ export interface KeyDef extends Location {
   format?: string;
 }
 
+/** A `keyref` or `conkeyref` found by the crawl: the key, the attribute as written and where. */
 export interface KeyUse extends Location {
   /** Bare key name (the part before any `/`). */
   key: string;
@@ -109,6 +117,7 @@ export interface UndefinedKey extends Location {
   value: string;
 }
 
+/** A topic id found by the crawl, with the file it is in. */
 export interface TopicId extends Location {
   id: string;
   topicFile: string;
@@ -149,6 +158,7 @@ export interface MapEntry extends Location {
   navTitle: boolean;
 }
 
+/** An element with an id that could be reused by conref, found by the crawl. */
 export interface ReusableCandidate extends Location {
   id: string;
   tag: string;
@@ -168,6 +178,7 @@ export interface ReusableCandidate extends Location {
   replacedByConref?: boolean;
 }
 
+/** A content reference found by the crawl: the file and element it targets and where it is written. */
 export interface ConrefUse {
   /** Absolute path of the conref target file (own file for `#…`), if resolvable. */
   targetFile?: string;
@@ -249,12 +260,14 @@ export interface KeyElementPath extends Location {
   topicId?: string;
 }
 
+/** A table found by the crawl, its kind (CALS or simple) and the problems in its layout. */
 export interface TableInfo extends Location {
   kind: 'cals' | 'simple';
   /** Human-readable problems found in this table's layout. */
   problems: Array<{ line: number; msg: Msg }>;
 }
 
+/** An element whose profiling values for an attribute conflict with its ancestor's, found by the crawl. */
 export interface ProfilingConflict extends Location {
   attribute: string;
   values: string[];
@@ -262,6 +275,7 @@ export interface ProfilingConflict extends Location {
   tag: string;
 }
 
+/** A use of a profiling attribute and its values on an element, found by the crawl. */
 export interface ProfilingValueUse extends Location {
   attribute: string;
   values: string[];
@@ -285,6 +299,7 @@ export interface ExcludedElement extends Location {
   topicId?: string;
 }
 
+/** A problem found in one file while crawling: where it is, its severity and its message. */
 export interface FileIssue extends Location {
   severity: 'error' | 'warning';
   msg: Msg;
@@ -320,6 +335,7 @@ export interface FileRoot extends Location {
   dita: boolean;
 }
 
+/** Options of `crawlMaps`: a DITAVAL filter and extra attribute names to treat as profiling attributes. */
 export interface CrawlOptions {
   /** DITAVAL filters to apply; content excluded by them is not crawled. */
   filter?: DitavalFilter;
@@ -327,6 +343,10 @@ export interface CrawlOptions {
   extraProfilingAttributes?: string[];
 }
 
+/**
+ * What `crawlMaps` found: the maps and topics reached, the references, the key definitions and uses, the ids
+ * and the problems recorded on the way.
+ */
 export interface CrawlResult {
   rootMaps: string[];
   maps: Set<string>; // every map file reached (incl. root maps)

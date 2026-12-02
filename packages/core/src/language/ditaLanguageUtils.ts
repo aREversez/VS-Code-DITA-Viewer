@@ -11,6 +11,10 @@ import { createBookRoleLabeler, RoleLabelFormatter } from '../render/mapTypeMap'
 /** Attributes whose values reference other files/keys/elements. */
 const REF_ATTRS = new Set(['href', 'conref', 'conkeyref', 'keyref']);
 
+/**
+ * One reference attribute (`href`, `conref`, `conkeyref` or `keyref`) in a document's text, with the offsets
+ * of its value.
+ */
 export interface RefEntry {
   /** Attribute name (href / conref / conkeyref / keyref) */
   attr: string;
@@ -519,6 +523,7 @@ export function getAttributesForTag(tag: string | undefined): string[] {
 
 // ── Document symbols ──
 
+/** One entry of a document outline: name, kind, source range and children. */
 export interface DocSymbolSpec {
   name: string;
   detail?: string;
@@ -558,6 +563,10 @@ function isTopicNode(node: DitaNode): boolean {
   return node.baseType === 'topic/topic' || (!!node.tagName && TOPIC_ROOT_TAGS.has(node.tagName));
 }
 
+/**
+ * The outline of a topic as nested symbols (topic, sections, references, headings, key definitions) with their
+ * source ranges, for an editor's outline view.
+ */
 export function collectTopicSymbols(root: DitaNode): DocSymbolSpec[] {
   function walk(node: DitaNode): DocSymbolSpec[] {
     const result: DocSymbolSpec[] = [];

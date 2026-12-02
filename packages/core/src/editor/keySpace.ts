@@ -149,6 +149,7 @@ export interface KeyScopeIndex {
   topicScopes: Map<string, string[][][]>;
 }
 
+/** An empty key scope index: no values, no definitions and no topic scopes. */
 export function createKeyScopeIndex(): KeyScopeIndex {
   return { values: new Map(), defs: new Map(), topicScopes: new Map() };
 }
@@ -270,6 +271,7 @@ export function collectMapKeys(
 
 export type KeyContextStatus = 'none' | 'active' | 'missing';
 
+/** The key space of a document: key values, each key's resource target and the map files they were read from. */
 export interface KeySpace {
   keys: Map<string, string>;
   /** Each key's resource target (href + defining map dir), for conkeyref. */

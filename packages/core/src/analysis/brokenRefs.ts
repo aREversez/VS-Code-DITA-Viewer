@@ -221,6 +221,7 @@ export interface FixCandidate {
   suggested: boolean;
 }
 
+/** A suggested repair for one broken target: the kind of fix and the candidate files, best first. */
 export interface FixProposal {
   target: BrokenTarget;
   kind: FixKind;
@@ -249,6 +250,10 @@ export interface FolderMove {
   references: number;
 }
 
+/**
+ * The repairs `proposeFixes` suggests for broken references: one proposal per broken target, fixable ones
+ * first, and the folder moves.
+ */
 export interface FixPlan {
   /** Sorted for display: fixable first, biggest groups first. */
   proposals: FixProposal[];

@@ -18,8 +18,10 @@ import { parseDita, parseDitamap } from './parser/ditaParser';
 import { decodeHrefPart } from './editor/refResolvers';
 import { splitRefFragment } from './language/ditaLanguageUtils';
 
+/** Severity of a `DitaDiagnostic`: `error` or `warning`. */
 export type DiagnosticSeverity = 'error' | 'warning';
 
+/** A problem in one document, with severity, message and the 0-based range it covers. */
 export interface DitaDiagnostic {
   severity: DiagnosticSeverity;
   message: string;
@@ -30,6 +32,10 @@ export interface DitaDiagnostic {
   endCol: number;
 }
 
+/**
+ * Input of `collectDiagnostics`: the document text as it is in the editor and its path, with optional key
+ * values, file existence test and id lookup.
+ */
 export interface DiagnosticsInput {
   /** The source as it is in the editor, unsaved edits included. */
   xml: string;

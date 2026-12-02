@@ -11,16 +11,19 @@ import { collectRefEntries, isExternalRef } from '../language/ditaLanguageUtils'
 import { comparablePath } from './pathKey';
 import { FILE_REF_ATTRS } from './brokenRefs';
 
+/** A file rename for `computeRefEdits`: the absolute old and new paths. */
 export interface RenameEntry {
   oldPath: string; // absolute, normalized
   newPath: string; // absolute, normalized
 }
 
+/** A file handed to `computeRefEdits`: its absolute path and its text. */
 export interface FileInput {
   path: string; // absolute path of the file containing references
   text: string; // file content
 }
 
+/** The edits `computeRefEdits` makes to one file, with the paths it will have after and has before the rename. */
 export interface FileEdit {
   /** Where the file will live once the rename has happened. */
   path: string;
@@ -99,6 +102,10 @@ export function escapeHrefSpecials(part: string): string {
   return part.replace(/[ %#?&"'<>]/g, (c) => '%' + c.charCodeAt(0).toString(16).toUpperCase().padStart(2, '0'));
 }
 
+/**
+ * The text edits that keep references valid when files are renamed or moved: for each of `files`, the `href`,
+ * `conref` and similar values that pointed at a renamed target.
+ */
 export function computeRefEdits(opts: {
   renames: RenameEntry[];
   files: FileInput[];

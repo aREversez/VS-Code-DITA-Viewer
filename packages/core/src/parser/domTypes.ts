@@ -1,3 +1,4 @@
+/** A range in a text: 0-based start and end line and column. */
 export interface SourceRange {
   startLine: number;
   startCol: number;
@@ -5,6 +6,10 @@ export interface SourceRange {
   endCol: number;
 }
 
+/**
+ * One node of a parsed document: an element (with its tag, class tokens, attributes and children), a text node
+ * or a comment.
+ */
 export interface DitaNode {
   type: 'element' | 'text' | 'comment';
   tagName?: string;
@@ -24,6 +29,7 @@ export interface DitaNode {
   sourceRange: SourceRange;
 }
 
+/** A parsed DITA document: the root element and the source range of the whole text. */
 export interface DitaDocument {
   root: DitaNode;
   sourceRange: SourceRange;

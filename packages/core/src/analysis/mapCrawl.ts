@@ -25,6 +25,11 @@ import { PROFILING_ATTRS, TOPICREF_TAGS, URL_RE, XNode, classOf, hasNavTitle, is
 
 export type { ClassIssue, ConkeyrefTarget, ConrefShape, ConrefTargetValue, ConrefUse, CrawlOptions, CrawlResult, DomainsIssue, EmptyProfilingValue, ExcludedElement, FileIssue, FileRoot, IdUse, IgnoredMaprefContent, KeyDef, KeyElementPath, KeyLinkWithoutTarget, KeyUse, LinkWithoutTarget, Location, MapEntry, ProfilingConflict, ProfilingValueUse, RecursiveRef, RefKind, Reference, ReusableCandidate, SectionIssue, TableInfo, TopicId, UndefinedKey } from './mapCrawlTypes';
 
+/**
+ * Follows every reference from the root maps (topicrefs, submaps, key definitions, and inside topics images,
+ * xrefs, conrefs and links) and records what it found with file and line. The result is the input of
+ * `runChecks`.
+ */
 export async function crawlMaps(rootMaps: string[], host: AnalysisHost, opts: CrawlOptions = {}): Promise<CrawlResult> {
   const { dirname, resolve } = host.path;
   const result: CrawlResult = {

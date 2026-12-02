@@ -12,6 +12,10 @@ import { KeySpace, buildKeySpace } from './editor/keySpace';
 import { readSourceText } from './editor/sourceText';
 import type { WarningSink } from './warnings';
 
+/**
+ * Options of `buildKeyMapForDocument` and `buildKeySpaceForDocument`: where the search for maps stops, whether
+ * only the nearest level counts, and callbacks for errors and warnings.
+ */
 export interface KeyMapOptions {
   /**
    * Highest directory the search for ditamaps may climb to (inclusive), e.g.
@@ -41,6 +45,10 @@ export function buildKeySpaceForDocument(docFile: string, options: KeyMapOptions
   return buildKeySpace(undefined, maps, readSourceText, options.onError);
 }
 
+/**
+ * Key name to value for one document: reads the ditamaps found above it (up to `options.root`) and returns the
+ * `keys` of `buildKeySpaceForDocument`.
+ */
 export function buildKeyMapForDocument(docFile: string, options: KeyMapOptions): Map<string, string> {
   return buildKeySpaceForDocument(docFile, options).keys;
 }

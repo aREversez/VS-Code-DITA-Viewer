@@ -28,6 +28,7 @@ import type { DitaNode } from './parser/domTypes';
 /** attribute name -> its values, in document order. */
 export type ProfileValues = Record<string, string[]>;
 
+/** What a DITAVAL rule does to content that matches it: `include`, `exclude`, `flag` or `passthrough`. */
 export type DitavalAction = 'include' | 'exclude' | 'flag' | 'passthrough';
 
 /**
@@ -45,6 +46,7 @@ export interface DitavalFlag {
   endText?: string;
 }
 
+/** One rule of a DITAVAL file: attribute, optional value and action. */
 export interface DitavalRule {
   att: string;
   /** Absent for the attribute-wide default. */
@@ -54,6 +56,7 @@ export interface DitavalRule {
   flag?: DitavalFlag;
 }
 
+/** A parsed `.ditaval` file: its rules and the default action for attribute values it does not name. */
 export interface Ditaval {
   rules: DitavalRule[];
   /**
@@ -67,6 +70,7 @@ export interface Ditaval {
   error?: string;
 }
 
+/** Conditional processing for a render: a DITAVAL and the values the reader turned off by hand. */
 export interface ProfileFilter {
   ditaval?: Ditaval;
   /** `attribute:value` pairs the reader turned off by hand. */
@@ -363,6 +367,7 @@ export function isExcluded(values: ProfileValues, filter: ProfileFilter | undefi
   return false;
 }
 
+/** One profiling attribute and the values it takes in a set of files, for a filter panel. */
 export interface ProfileGroup {
   att: string;
   values: string[];

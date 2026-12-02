@@ -9,6 +9,10 @@ import type { CrawlResult, KeyDef, RefKind } from './mapCrawlTypes';
 /** How the reference was written: an href, a keyref that resolved to an href, a conref, or a conkeyref. */
 export type GraphVia = 'href' | 'keyref' | 'conref' | 'conkeyref';
 
+/**
+ * One reference in a `ReferenceGraph`: the file and line that hold it, the file it points at when local, its
+ * kind and whether it is remote.
+ */
 export interface GraphEdge {
   /** Absolute path of the file that holds the reference. */
   from: string;
@@ -24,6 +28,10 @@ export interface GraphEdge {
   remote: boolean;
 }
 
+/**
+ * One file of a `ReferenceGraph`: its path, whether it is a map, a topic or another file, and whether it is a
+ * root map.
+ */
 export interface GraphFile {
   /** Absolute path as the crawl or a reference spelled it. */
   path: string;
@@ -33,6 +41,10 @@ export interface GraphFile {
   root: boolean;
 }
 
+/**
+ * Which file references which: every file the crawl opened and every local file a reference points at, and the
+ * edges between them.
+ */
 export interface ReferenceGraph {
   /** Every file the crawl opened and every local file an edge points at, by comparable path. */
   readonly files: ReadonlyMap<string, GraphFile>;

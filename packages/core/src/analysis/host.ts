@@ -7,6 +7,11 @@ import type { PathOps, Platform } from '../platform';
 import type { WalkEntry } from '../language/referenceableFiles';
 import type { WarningSink } from '../warnings';
 
+/**
+ * What the project analysis needs from its host: path operations and asynchronous file access (read, exists,
+ * folder listing), with optional cancellation and warning callbacks. `analysisHostFromFileSystem` makes one
+ * from a `Platform`.
+ */
 export interface AnalysisHost {
   /** Path operations for the file names this host uses (and whether they compare case-sensitively). */
   readonly path: PathOps;

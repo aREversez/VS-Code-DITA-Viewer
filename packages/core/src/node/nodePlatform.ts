@@ -6,6 +6,7 @@ import * as nodePath from 'path';
 import type { FileStat, Platform } from '../platform';
 import type { WalkEntry } from '../language/referenceableFiles';
 
+/** The `Platform` over Node's `fs` and `path`. */
 export const nodePlatform: Platform = {
   fs: {
     readText: (path) => readFileSync(path, 'utf-8'),

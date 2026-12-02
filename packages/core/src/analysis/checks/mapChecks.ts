@@ -23,6 +23,10 @@ import { externalScopeIssues, folderReferenceIssues, formatIssues, incorrectCase
 export type { CheckEnv, CheckId, CompletenessOptions, Issue, IssueCategory, ProfilingPreferences } from './checkTypes';
 export { CHECK_IDS, DEFAULT_COMPLETENESS_OPTIONS, DEFAULT_ENABLED_CHECKS, ISSUE_CATEGORIES, normalizeEnabled, optionsFromSettings } from './checkTypes';
 
+/**
+ * Runs the completeness checks that `opts` turns on over a crawl result and returns the issues, with
+ * duplicates removed.
+ */
 export async function runChecks(
   crawl: CrawlResult,
   opts: CompletenessOptions,

@@ -10,6 +10,7 @@ import { expandDitamapRefs } from './editor/refResolvers';
 import { readSourceText } from './editor/sourceText';
 import { RoleLabelFormatter, renderMapDocument } from './render/mapTypeMap';
 
+/** Input of `renderMapXml`: the map's text and folder, and the optional key map for titles. */
 export interface MapXmlRenderInput {
   xml: string;
   /** Folder of the map: hrefs and submap references resolve against it. */
@@ -25,6 +26,7 @@ export interface MapXmlRenderInput {
   extraProfilingAttrs?: readonly string[];
 }
 
+/** Renders the outline of a map (its topicref tree) as HTML, without the content of the topics. */
 export function renderMapXml(input: MapXmlRenderInput): string {
   const doc = parseDitamap(preprocessEntities(input.xml));
   const read = (path: string, enc: 'utf-8'): string => {

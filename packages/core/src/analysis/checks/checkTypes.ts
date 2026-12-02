@@ -6,6 +6,7 @@ import type { AnalysisHost } from '../host';
 import type { Location } from '../mapCrawlTypes';
 import type { Msg } from '../mapCheckMessages';
 
+/** The settings of the completeness check: which checks run and which DITAVAL files to filter by. */
 export interface CompletenessOptions {
   batchValidate: boolean;
   checkNonDita: boolean;
@@ -24,6 +25,10 @@ export interface CompletenessOptions {
   reportProfilingPreferences: boolean;
 }
 
+/**
+ * The default settings of the completeness check; the usual starting point for the `opts` argument of
+ * `runChecks`.
+ */
 export const DEFAULT_COMPLETENESS_OPTIONS: CompletenessOptions = {
   batchValidate: true,
   checkNonDita: true,
@@ -134,8 +139,13 @@ export const ISSUE_CATEGORIES = [
   'dita-parse',
 ] as const;
 
+/** The category of an `Issue`: one of `ISSUE_CATEGORIES`. */
 export type IssueCategory = (typeof ISSUE_CATEGORIES)[number];
 
+/**
+ * A finding of a completeness check: category, severity, a message code with arguments, the place and related
+ * places.
+ */
 export interface Issue extends Location {
   category: IssueCategory;
   severity: 'error' | 'warning' | 'info';
@@ -147,6 +157,7 @@ export interface Issue extends Location {
   related?: Location[];
 }
 
+/** The profiling attributes and values a project allows, and which attributes may carry only one value. */
 export interface ProfilingPreferences {
   /** attribute name -> allowed values (empty list = any value). */
   attributes: Record<string, string[]>;
@@ -154,6 +165,10 @@ export interface ProfilingPreferences {
   singleValue: string[];
 }
 
+/**
+ * What `runChecks` needs besides the crawl: the analysis host, an optional probe for remote URLs and optional
+ * profiling preferences.
+ */
 export interface CheckEnv {
   host: AnalysisHost;
   /** HEAD-style existence probe for remote URLs; only called when includeRemote is on. */

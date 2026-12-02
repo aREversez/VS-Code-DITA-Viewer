@@ -8,6 +8,7 @@
 import type { DitaDiagnostic } from '../../diagnostics';
 import type { Issue } from './checkTypes';
 
+/** Converts a check `Issue` into a `DitaDiagnostic`, for a host that shows the issues as editor diagnostics. */
 export function issueToDiagnostic(issue: Issue): DitaDiagnostic {
   const line = Math.max(0, issue.line - 1);
   return {

@@ -10,6 +10,7 @@ import { crawlMaps } from './mapCrawl';
 import type { CrawlResult } from './mapCrawlTypes';
 import { computeUnreferencedFiles } from './mapReferenceTools';
 
+/** The file and folder name patterns of `findUnreferencedResources`: comma-separated, with `*` and `?`. */
 export interface UnreferencedFilters {
   includeFiles: string;
   excludeFiles: string;
@@ -88,12 +89,14 @@ export async function listFilteredFiles(
   return out;
 }
 
+/** Input of `findUnreferencedResources`: the maps to start from, the folders to look in and the filters. */
 export interface UnreferencedQuery {
   maps: string[];
   folders: string[];
   filters: UnreferencedFilters;
 }
 
+/** Result of `findUnreferencedResources`: the unreferenced files and the number of files considered. */
 export interface UnreferencedResult {
   /** Absolute paths, sorted, no duplicates. */
   unreferenced: string[];
@@ -111,6 +114,10 @@ export function referencedPaths(crawl: CrawlResult): string[] {
   return [...out];
 }
 
+/**
+ * The files under `query.folders` that none of `query.maps`, nor the topics they reach, refer to, after the
+ * include and exclude filters.
+ */
 export async function findUnreferencedResources(query: UnreferencedQuery, host: AnalysisHost): Promise<UnreferencedResult> {
   const crawl = await crawlMaps(query.maps, host);
   const referenced = referencedPaths(crawl);

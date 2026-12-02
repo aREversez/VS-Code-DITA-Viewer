@@ -112,6 +112,10 @@ export interface TopicRenderResult {
   error?: string;
 }
 
+/**
+ * Input of `renderTopicXml`: the topic's text and folder, the key map, the function that maps an image path to
+ * a URL, the heading level and the optional language.
+ */
 export interface TopicXmlRenderInput {
   xml: string;
   docDir: string;
@@ -165,6 +169,10 @@ export interface TopicXmlRenderInput {
   extraProfilingAttrs?: readonly string[];
 }
 
+/**
+ * Result of `renderTopicXml`: the HTML, the title and the parsed document, or an `error` when the text could
+ * not be rendered.
+ */
 export interface ParsedTopicResult {
   doc?: import('../parser/domTypes').DitaDocument;
   html: string;
@@ -173,6 +181,10 @@ export interface ParsedTopicResult {
 }
 
 
+/**
+ * Renders the XML of one topic to HTML, resolving keys, conrefs and images against `docDir`. Returns the HTML,
+ * the title and the parsed document, or an `error`.
+ */
 export function renderTopicXml(input: TopicXmlRenderInput): ParsedTopicResult {
   const { xml, docDir, keyMap, asWebviewUri, headingLevel, uiLanguage, suppressIndexterm, suppressDraftComment, collectDependencies, bookMembers, clickableExternalXrefs, docFile, markConrefs, refErrors, refErrorTexts, keyScope, extraProfilingAttrs } = input;
   try {

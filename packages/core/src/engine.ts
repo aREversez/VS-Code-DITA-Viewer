@@ -105,8 +105,13 @@ interface DeprecatedEngineFunctions {
   trackSourceReads: InternalEngineFunctions['trackSourceReads'];
 }
 
+/** The functions of an `Engine`: the stable ones, and the deprecated ones that leave the type in 0.7.0. */
 export type EngineFunctions = StableEngineFunctions & DeprecatedEngineFunctions;
 
+/**
+ * The engine a `Platform` gives: the stable rendering, resolving and checking functions bound to that
+ * platform's file system and path operations, with state of its own.
+ */
 export interface Engine extends EngineFunctions {
   readonly platform: Platform;
 }
@@ -124,6 +129,10 @@ export function asInternal(engine: Engine): InternalEngine {
   return engine as unknown as InternalEngine;
 }
 
+/**
+ * Creates an `Engine` on a `Platform`. Two engines never share source overlays, caches, read roots or
+ * counters.
+ */
 export function createEngine(platform: Platform): Engine {
   const runtime = createRuntime(platform);
   const engine: Record<string, unknown> = { platform };
