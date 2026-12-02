@@ -77,6 +77,11 @@ describe('scripts/list-core-imports.cjs', () => {
     assert.deepStrictEqual(run().specifiers, {});
   });
 
+  it('does not read an import mentioned in a trailing comment, and keeps a URL in a string intact', () => {
+    write('a.ts', "const a = 1; // import { fake } from '@dita-viewer/core';\nconst u = 'https://example.com'; import { real } from '@dita-viewer/core';\n");
+    assert.deepStrictEqual(names(run()), ['real']);
+  });
+
   it('counts a file once per name, and tells source from tests', () => {
     write('src/a.ts', "import { parseDita } from '@dita-viewer/core';\nconst again = parseDita;\nimport { parseDita as p2 } from '@dita-viewer/core';\n");
     write('src/test/a.test.ts', "import { parseDita, complete } from '@dita-viewer/core';\n");

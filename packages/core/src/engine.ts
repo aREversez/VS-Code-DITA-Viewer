@@ -23,7 +23,7 @@ type StableEngineFunctions = { [K in StableEngineName]: (typeof api)[K] };
 type InternalEngineFunctions = { [K in InternalEngineName]: (typeof api)[K] };
 
 // Written out member by member because a mapped type cannot carry a JSDoc tag per member.
-// test/engineTiers.test.ts fails if a name is missing here, or listed here that is stable.
+// test/deprecations.test.ts fails if a name is missing here, or listed here that is stable.
 interface DeprecatedEngineFunctions {
   /** @deprecated Use asInternal(engine).buildKeySpace, from '@dita-viewer/core/portable/internal'. It leaves the Engine type in 0.7.0. */
   buildKeySpace: InternalEngineFunctions['buildKeySpace'];

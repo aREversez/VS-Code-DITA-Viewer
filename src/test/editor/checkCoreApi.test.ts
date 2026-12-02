@@ -120,6 +120,15 @@ export interface E {
     assert.match(r.stderr, /'missing' of .* does not resolve to a declaration/);
   });
 
+  it('refuses a default export and `export =` instead of calling them type-only', () => {
+    for (const text of ['declare function f(): void;\nexport default f;\n', 'export default function f(): void;\n', 'declare function f(): void;\nexport { f as default };\n']) {
+      write('entry.d.ts', text);
+      const r = run(['--print', join(dir, 'entry.d.ts')]);
+      assert.notStrictEqual(r.status, 0, text);
+      assert.match(r.stderr, /not supported by the API report/);
+    }
+  });
+
   describe('check mode', () => {
     const pkg = (): void => {
       write(
@@ -139,6 +148,24 @@ export interface E {
       assert.ok(readFileSync(join(dir, 'api', 'sub.api.txt'), 'utf8').includes('c | const |'));
       const ok = check();
       assert.strictEqual(ok.status, 0, ok.stderr);
+    });
+
+    it('fails on a pure reordering of the report, and on a line that appears twice instead of once', () => {
+      pkg();
+      check('--write');
+      const file = join(dir, 'api', 'index.api.txt');
+      const lines = readFileSync(file, 'utf8').split('\n');
+      const at = lines.findIndex((l) => l.startsWith('a | function |'));
+      // The same lines in another order: a set comparison would call this identical.
+      const swapped = [...lines];
+      [swapped[at], swapped[at + 1]] = [swapped[at + 1], swapped[at]];
+      writeFileSync(file, swapped.join('\n'));
+      const reordered = check();
+      assert.strictEqual(reordered.status, 1, reordered.stderr);
+      // The same set of lines, one of them twice.
+      writeFileSync(file, [...lines.slice(0, at + 1), lines[at], ...lines.slice(at + 1)].join('\n'));
+      const duplicated = check();
+      assert.strictEqual(duplicated.status, 1, duplicated.stderr);
     });
 
     it('fails on a removed export, a changed parameter type and an added export', () => {

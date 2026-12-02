@@ -35,6 +35,7 @@ describe('scripts/check-core-tiers.mjs', function () {
     write('package.json', JSON.stringify({ name: 'fixture', exports }));
     write('dist/index.d.ts', index);
     write('dist/internal.d.ts', internal);
+    write('test/fixtures/obsidian-dita-imports.json', JSON.stringify({ measuredAt: 'fixture', runtime: [], types: [] }));
     write('dist/apiTiers.js', `module.exports = ${JSON.stringify({ STABLE_RUNTIME: tiers.runtime ?? [], STABLE_TYPES: tiers.types ?? [], STABLE_SUBPATH: tiers.subpath ?? {} })};`);
   };
   const run = () => spawnSync(process.execPath, [SCRIPT, '--package', dir], { encoding: 'utf8' });
@@ -132,6 +133,12 @@ export interface Base { b: number; }
   it('reports a stable name that nothing exports', () => {
     pack(GOOD_INDEX, GOOD_INTERNAL, { runtime: ['render', 'ghost'], types: ['Mode', 'Opts'] });
     fails(/'ghost' is in a stable list of apiTiers.ts and exported by no entry/);
+  });
+
+  it('fails when the obsidian-dita imports fixture is missing, instead of skipping the check', () => {
+    pack(GOOD_INDEX, GOOD_INTERNAL, GOOD);
+    rmSync(join(dir, 'test', 'fixtures', 'obsidian-dita-imports.json'));
+    fails(/obsidian-dita-imports\.json is missing/);
   });
 
   it('reports a name that obsidian-dita imports when it is not stable', () => {

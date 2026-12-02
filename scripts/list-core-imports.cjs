@@ -21,7 +21,8 @@
 // DESIGN.md 5.11 would not reproduce at HEAD (measured: 118/45 instead of 117/36). `--exclude` adds more
 // path-suffix exclusions for the same situation in another tree.
 //
-// What it cannot see: an import assembled at run time, and a specifier inside a template string that is not
+// What it cannot see: an import assembled at run time, an import written after a ` // ` inside a string on the
+// same line (read as a trailing comment), and a specifier inside a template string that is not
 // an import (it would be read as one). A name that is not an identifier (a quoted import name, or a match
 // that crossed a string boundary, such as `\n  parseDita` from a multi-line fixture written inside a string)
 // is dropped rather than counted.
@@ -39,9 +40,14 @@ const SELF_FIXTURES = ['src/test/editor/listCoreImports.test.ts'];
 
 const isCore = (spec) => spec === PKG || spec.startsWith(PKG + '/');
 
-/** Removes comments so an import written in prose is not counted. Strings are left alone. */
+/**
+ * Removes comments so an import written in prose is not counted: block comments, full-line `//` comments and
+ * trailing `//` comments. A trailing comment is recognised only when the `//` follows whitespace, so the `//`
+ * of a URL in a string (`'https://...'`) is not mistaken for one. Strings are otherwise left alone, so a
+ * string that contains ` // ` loses the rest of its line.
+ */
 function stripComments(text) {
-  return text.replace(/\/\*[\s\S]*?\*\//g, ' ').replace(/^[ \t]*\/\/.*$/gm, '');
+  return text.replace(/\/\*[\s\S]*?\*\//g, ' ').replace(/(^|\s)\/\/.*$/gm, '$1');
 }
 
 /**

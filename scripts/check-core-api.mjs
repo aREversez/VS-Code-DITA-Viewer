@@ -130,6 +130,12 @@ export function valuePaths(checker, sf) {
   const typeOnly = new Set();
   const mark = (name, isType) => (isType ? typeOnly : value).add(name);
   for (const st of sf.statements) {
+    // `export default x`, `export = x` and `export default function f` have an export name (`default`, or the
+    // module itself) that is not the declared one. Classifying them by the declared name would call a default
+    // export type-only without a word, so they are refused until the report learns to record them.
+    if (ts.isExportAssignment(st) || (ts.canHaveModifiers(st) && ts.getModifiers(st)?.some((m) => m.kind === ts.SyntaxKind.DefaultKeyword))) {
+      throw new Error(`'export default' and 'export =' are not supported by the API report (${sf.fileName})`);
+    }
     if (ts.isExportDeclaration(st)) {
       const clause = st.exportClause;
       if (!clause) {
@@ -137,7 +143,10 @@ export function valuePaths(checker, sf) {
         if (!target) throw new Error(`cannot resolve ${st.moduleSpecifier?.getText()} in ${sf.fileName}`);
         for (const e of checker.getExportsOfModule(target)) mark(e.name, st.isTypeOnly);
       } else if (ts.isNamedExports(clause)) {
-        for (const spec of clause.elements) mark(spec.name.text, st.isTypeOnly || spec.isTypeOnly);
+        for (const spec of clause.elements) {
+          if (spec.name.text === 'default') throw new Error(`'export { ... as default }' is not supported by the API report (${sf.fileName})`);
+          mark(spec.name.text, st.isTypeOnly || spec.isTypeOnly);
+        }
       } else {
         throw new Error(`'export * as ns' is not supported by the API report (${sf.fileName})`);
       }
@@ -229,10 +238,33 @@ function entries(pkgDir) {
 
 const read = (file) => readFileSync(file, 'utf8').replace(/\r\n/g, '\n');
 
+/**
+ * A line-by-line difference (longest common subsequence): `-line` for a committed line the build no longer
+ * produces at that place, `+line` for one it adds. Order and duplicates count, so a pure reordering or a line
+ * that appears twice instead of once is a difference too; the reports are sorted and unique, which is why a
+ * set comparison used to look sufficient.
+ */
 function diff(committed, generated) {
-  const a = new Set(committed.split('\n'));
-  const b = new Set(generated.split('\n'));
-  return [...a].filter((l) => !b.has(l)).map((l) => `-${l}`).concat([...b].filter((l) => !a.has(l)).map((l) => `+${l}`));
+  const a = committed.split('\n');
+  const b = generated.split('\n');
+  const lcs = Array.from({ length: a.length + 1 }, () => new Int32Array(b.length + 1));
+  for (let i = a.length - 1; i >= 0; i--) {
+    for (let j = b.length - 1; j >= 0; j--) lcs[i][j] = a[i] === b[j] ? lcs[i + 1][j + 1] + 1 : Math.max(lcs[i + 1][j], lcs[i][j + 1]);
+  }
+  const out = [];
+  let i = 0;
+  let j = 0;
+  while (i < a.length || j < b.length) {
+    if (i < a.length && j < b.length && a[i] === b[j]) {
+      i++;
+      j++;
+    } else if (j >= b.length || (i < a.length && lcs[i + 1][j] >= lcs[i][j + 1])) {
+      out.push(`-${a[i++]}`);
+    } else {
+      out.push(`+${b[j++]}`);
+    }
+  }
+  return out;
 }
 
 function main(argv) {

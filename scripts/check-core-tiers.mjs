@@ -130,8 +130,11 @@ export function checkTiers(pkgDir) {
   for (const name of runtime) if (!exp.get('.').has(name)) problems.push(`.: stable run-time name '${name}' is not exported by the root entry`);
 
   // Hosts measured in use: every name obsidian-dita imports must be stable (5.4, criterion 2 and the 30 names of 5.2).
+  // The fixture is part of the pin: a missing file is a failure, not a reason to skip the check.
   const measured = join(pkgDir, 'test', 'fixtures', 'obsidian-dita-imports.json');
-  if (existsSync(measured)) {
+  if (!existsSync(measured)) {
+    problems.push(`${relative(root, measured)} is missing: it pins the names obsidian-dita imports (measure them with scripts/list-core-imports.cjs)`);
+  } else {
     const fixture = JSON.parse(readFileSync(measured, 'utf8'));
     for (const name of [...fixture.runtime, ...fixture.types]) {
       if (!stableAt('.', name)) problems.push(`obsidian-dita imports '${name}' (${fixture.measuredAt}), which is not stable: a pinned consumer would break at the next tiering release`);
