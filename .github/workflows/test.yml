@@ -61,6 +61,9 @@ jobs:
       - run: npm run check:core-jsdoc
       # The generated documentation site has no broken internal link (DESIGN.md 5.6).
       - run: npm run check:docs-site
+      # Every stable run-time name of @dita-viewer/core has an example, a README snippet or an obsidian-dita use (DESIGN.md 5.4, 5.9).
+      # `npm run verify` ran it; CI did not.
+      - run: npm run check:stable-evidence
       # The code blocks of packages/core/README.md are compiled and run against the built package (DESIGN.md 5.6).
       - run: npm run check:docs
       # VS Code integration tests need a display server on Linux;
