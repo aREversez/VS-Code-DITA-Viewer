@@ -1058,3 +1058,14 @@ Session 3 is implemented: steps 1 (workspaces and the sample project), 2 (`node-
 | The docs and examples need their own site | The Pages site and the examples build and deploy from this repository's CI. | No |
 
 At most one of four, so core stays in this repository.
+
+**Step 3, the go or no-go: no go for now.** Four of the seven criteria are met (1, 2, 4 and, apart from one CI line, 3). Three are open: 5 needs the maintainer, 6 needs a written promise, and 7 needs the other half of D5 in two files. None is a code change to a stable name, so the missing work is small, but a `1.0.0` that carries a promise the README does not yet make would be a promise made by the version number alone. Recommended and taken: do not release `1.0.0` now.
+
+| What is missing | Who | Closed by |
+| --- | --- | --- |
+| `check:stable-evidence` is not in `test.yml` (criterion 3) | Code | `0.7.1`, commit "ci: run check:stable-evidence" |
+| The synchronous I/O contract, written as a promise and scoped correctly: `Platform.fs` and the render pipeline are synchronous, `AnalysisHost` is Promise-based (criterion 6) | Code | `0.7.1`, README "I/O contract" |
+| D5, second half: any other output change comes in a minor release with an "Output" entry in the CHANGELOG, never in a patch (criterion 7) | Code | `0.7.1`, README "Stability and versions" and the CHANGELOG header |
+| `check:completeness:run` on the test corpus and `check:completeness:real` on a private map, both against the maintainer's Oxygen, with the output sent back so each difference can be explained (criterion 5) | Maintainer | Session 4 again, after `0.7.1`; the explained diffs go into this section |
+
+The go or no-go is taken again once criterion 5 has a record. `0.7.1` carries the three code-side items so the npm page shows them; it changes no stable signature and no rendered output.
