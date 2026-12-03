@@ -17,6 +17,7 @@ import { cpSync, existsSync, mkdirSync, mkdtempSync, rmSync, symlinkSync, writeF
 import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { IMAGE_EXT } from '@dita-viewer/core';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const server = join(here, 'dist', 'server.js');
@@ -53,13 +54,17 @@ const stop = () => {
 
 const base = await new Promise((ok, fail) => {
   let seen = '';
+  // Cleared as soon as the server answers: a pending timer would keep this process alive for its full ten seconds.
+  const timer = setTimeout(() => fail(new Error('server did not start within 10 s')), 10000);
   child.stdout.on('data', (d) => {
     seen += d;
     const m = /listening on (http:\/\/127\.0\.0\.1:\d+)/.exec(seen);
-    if (m) ok(m[1]);
+    if (m) {
+      clearTimeout(timer);
+      ok(m[1]);
+    }
   });
   child.on('exit', (code) => fail(new Error(`server exited with ${code} before it listened`)));
-  setTimeout(() => fail(new Error('server did not start within 10 s')), 10000);
 }).catch((e) => {
   console.error('http-server: ' + e.message);
   stop();
@@ -93,6 +98,13 @@ expect('GET /check reports the broken reference of install.dita', r.status === 2
 
 r = await get('/file?path=images/overview.png');
 expect('GET /file serves the sample image', r.status === 200 && r.type === 'image/png', `status ${r.status}, ${r.type}`);
+
+// Every extension the filter admits must be served as an image, not as a download the browser will not show.
+for (const ext of ['png', 'jpg', 'jpeg', 'gif', 'svg', 'webp', 'bmp', 'tif', 'tiff', 'ico', 'emf'].filter((e) => IMAGE_EXT.test('x.' + e))) {
+  writeFileSync(join(root, `probe.${ext}`), 'x');
+  r = await get(`/file?path=probe.${ext}`);
+  expect(`GET /file serves .${ext} as an image`, r.status === 200 && r.type.startsWith('image/'), `status ${r.status}, ${r.type}`);
+}
 
 r = await get('/dita-content.css');
 expect('GET /dita-content.css is css', r.status === 200 && r.type.startsWith('text/css') && r.body.length > 1000, `status ${r.status}, ${r.type}`);

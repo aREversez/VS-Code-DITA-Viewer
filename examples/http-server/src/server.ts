@@ -32,7 +32,11 @@ import { nodePlatform } from '@dita-viewer/core/node';
 
 const host = analysisHostFromFileSystem(nodePlatform);
 const css = readFileSync(createRequire(__filename).resolve('@dita-viewer/core/styles/dita-content.css'));
-const IMAGE_TYPES: Record<string, string> = { '.png': 'image/png', '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.gif': 'image/gif', '.webp': 'image/webp', '.svg': 'image/svg+xml' };
+// One entry for every extension IMAGE_EXT admits, so a file that passes the filter is a file a browser can show.
+const IMAGE_TYPES: Record<string, string> = {
+  '.png': 'image/png', '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.gif': 'image/gif', '.webp': 'image/webp',
+  '.svg': 'image/svg+xml', '.bmp': 'image/bmp', '.tif': 'image/tiff', '.tiff': 'image/tiff', '.ico': 'image/x-icon', '.emf': 'image/emf',
+};
 const esc = (s: string): string => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 
 export function createDitaServer(folder: string): Server {
