@@ -2,11 +2,15 @@
 # generated with TypeDoc from the JSDoc, and the README, COVERAGE, CHANGELOG, ARCHITECTURE, DESIGN and token
 # documents (packages/core/DESIGN.md D6, 5.6).
 #
-# One-time setup by the maintainer: Settings > Pages > Build and deployment > Source = "GitHub Actions".
-# Until that is set the deploy job fails and nothing else is affected.
+# One-time setup by the maintainer: Settings > Pages > Build and deployment > Source = "GitHub Actions", and
+# Settings > Environments > github-pages > Deployment branches and tags: add the tag rule `core-*` (the default
+# rule allows the default branch only, which would refuse a deploy from a tag). Until both are set the deploy job
+# fails and nothing else is affected.
 #
 # The site is built and its links are checked on every push to main that touches the core or the docs scripts,
-# and on demand. A pull request builds and checks it too (the build job) but does not deploy.
+# on every pull request, and on demand. It is deployed only on a core-<version> tag (the release that is on npm)
+# or by hand (workflow_dispatch), so the site describes what is released, never what is merged
+# (packages/core/DESIGN.md 5.6, 5.9).
 
 name: Docs
 
@@ -18,6 +22,8 @@ on:
       - 'scripts/build-core-reference.mjs'
       - 'scripts/check-docs-site.mjs'
       - '.github/workflows/docs.yml'
+    tags:
+      - 'core-[0-9]+.[0-9]+.[0-9]+'
   pull_request:
     branches: [main, dev]
     paths:
@@ -55,15 +61,15 @@ jobs:
       - run: node scripts/check-docs-site.mjs
 
       - uses: actions/configure-pages@v5
-        if: github.event_name != 'pull_request'
+        if: github.event_name == 'workflow_dispatch' || startsWith(github.ref, 'refs/tags/core-')
 
       - uses: actions/upload-pages-artifact@v3
-        if: github.event_name != 'pull_request'
+        if: github.event_name == 'workflow_dispatch' || startsWith(github.ref, 'refs/tags/core-')
         with:
           path: site
 
   deploy:
-    if: github.event_name != 'pull_request'
+    if: github.event_name == 'workflow_dispatch' || startsWith(github.ref, 'refs/tags/core-')
     needs: build
     runs-on: ubuntu-latest
     permissions:
