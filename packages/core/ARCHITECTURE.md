@@ -62,8 +62,8 @@ npm's OIDC trusted publishing: no npm token is stored anywhere.
 
 ```
 # raise "version" in packages/core/package.json, commit, then:
-git tag core-0.6.1                     # the tag must be core-<the version in package.json>
-git push origin core-0.6.1             # push the tag by name: `git push --follow-tags` sends only annotated tags,
+git tag core-0.7.0                     # the tag must be core-<the version in package.json>
+git push origin core-0.7.0             # push the tag by name: `git push --follow-tags` sends only annotated tags,
                                        # and this one is lightweight, so it would stay local and nothing would publish
 ```
 
