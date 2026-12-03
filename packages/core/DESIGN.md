@@ -1,7 +1,7 @@
 # @dita-viewer/core — Design: toward a host-agnostic DITA engine
 
 Status: draft 1 · 2026-11-26 · Phase 1 implemented 2026-11-27 · measured at `e739149` (core 0.3.0)
-Phase 1 is designed in full (section 3). Phase 2 is designed in section 4; step 1, step 2 (2a to 2c), step 3 (3a, 3b), step 4, step 5 and step 6 (6a, 6b) are implemented; the 4.9 decisions were taken as recommended. Phase 3 is designed in section 5 (draft 2, accepted 2026-12-01; session 1 in progress, see 5.11); nothing of it is implemented.
+Phase 1 is designed in full (section 3). Phase 2 is designed in section 4; step 1, step 2 (2a to 2c), step 3 (3a, 3b), step 4, step 5 and step 6 (6a, 6b) are implemented; the 4.9 decisions were taken as recommended. Phase 3 is designed in section 5 (draft 2, accepted 2026-12-01); session 1 (tiering, `core-0.6.0`) and session 2 (documentation, `core-0.6.1`) are implemented, session 3 steps 1 to 3 are implemented (see 5.13) and steps 4 and 5 are pending, session 4 is not started.
 
 ## 0. How to use this document
 
@@ -44,7 +44,7 @@ Explicit non-goal: core is **not a DITA-OT replacement**. It does not aim at pub
 | --- | --- | --- | --- |
 | 1. Decouple | Core runs with no Node built-ins and no process-wide state, behind injected I/O | Done: released as `core-0.4.0` | Portable entry bundles for the browser; Node and in-memory platforms render byte-identical HTML; two engines in one process do not interact; both consumers unchanged. Details in 3.7. |
 | 2. Capabilities | Fill in the DITA semantics hosts need, as host-neutral functions that return structured data | Done: steps 1 to 9 implemented, criteria 1 to 7 checked in "Step 9 as built", released as `core-0.5.0` (criterion 8). The gaps it left on purpose are listed in 1.7 | Each capability is an engine function with fixture tests; a coverage table says supported / partial / unsupported; host features (e.g. the VS Code map checks) contain no DITA logic of their own. |
-| 3. Ecosystem | An outside developer can use core without reading the extension's source | Designed in section 5 (accepted 2026-12-01); session 1 (tiering) ready to release as `core-0.6.0` (the maintainer tags it), sessions 2 to 4 not started, see 5.11 | Consumer-facing README and API reference; stable API tier separated from internals; three examples run in CI; semver policy written down. |
+| 3. Ecosystem | An outside developer can use core without reading the extension's source | Designed in section 5 (accepted 2026-12-01); sessions 1 and 2 implemented (`core-0.6.0`, `core-0.6.1`, see 5.11 and 5.12), session 3 steps 1 to 3 implemented and steps 4 and 5 pending (see 5.13), session 4 not started | Consumer-facing README and API reference; stable API tier separated from internals; three examples run in CI; semver policy written down. |
 
 Order matters: Phase 2 features are written against the engine interfaces from Phase 1, and Phase 3 documents an API that Phase 2 has finished changing.
 
