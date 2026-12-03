@@ -32,6 +32,8 @@ jobs:
       - run: npm test
       # the shared core in packages/core has its own typecheck and tests
       - run: npm run typecheck:core
+      # each package under examples/ typechecks on its own and has the shape DESIGN.md 5.7 asks of it
+      - run: npm run typecheck:examples
       - run: npm run test:core
       - run: npm run lint
       # l10n consistency guard (source strings vs l10n/package.nls catalogs);
@@ -47,6 +49,20 @@ jobs:
       # No module imports itself, directly or through others (the large files are split into
       # modules that must keep pointing one way). Reads sources only, about a second.
       - run: npm run check:cycles
+      # The public surface of @dita-viewer/core is pinned in packages/core/api/*.api.txt (DESIGN.md 5.4):
+      # a change to an export is a committed diff, not a side effect. Builds core, reads the .d.ts files.
+      - run: npm run check:core-api
+      # Every export of every entry is stable (packages/core/src/apiTiers.ts) or internal, and a stable
+      # signature mentions no internal name (DESIGN.md 5.4, 5.5).
+      - run: npm run check:core-tiers
+      # The extension imports the names that are not stable from /internal; a new use of a deprecated name fails here (DESIGN.md 5.5).
+      - run: npm run check:no-deprecated
+      # Every stable name of @dita-viewer/core has a JSDoc summary; the generated reference is made from them (DESIGN.md 5.6).
+      - run: npm run check:core-jsdoc
+      # The generated documentation site has no broken internal link (DESIGN.md 5.6).
+      - run: npm run check:docs-site
+      # The code blocks of packages/core/README.md are compiled and run against the built package (DESIGN.md 5.6).
+      - run: npm run check:docs
       # VS Code integration tests need a display server on Linux;
       # @vscode/test-electron 3.x requires Node >= 22
       - name: E2E tests (Linux)
@@ -107,3 +123,27 @@ jobs:
           key: ${{ runner.os }}-playwright-${{ hashFiles('package-lock.json') }}
       - run: npx playwright install --with-deps chromium
       - run: npm run test:visual
+
+  # The examples are code a reader copies, so they are built and run against the sample project, not only
+  # typechecked (DESIGN.md 5.7). Ubuntu and Node 22 only: their subject is the API, not the path flavour,
+  # and core's own tests cover that on three systems. `npm ci` installs the examples' workspace links and
+  # builds core (the root `prepare` script); test:examples builds it again first, which is a no-op in time.
+  # Each example compares what it prints and writes with a committed expected/ folder.
+  examples:
+    name: Examples (build and run)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      # browser-app runs in Chromium: same cache key and install as the visual job.
+      - name: Cache Playwright browsers
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/ms-playwright
+          key: ${{ runner.os }}-playwright-${{ hashFiles('package-lock.json') }}
+      - run: npx playwright install --with-deps chromium
+      - run: npm run test:examples

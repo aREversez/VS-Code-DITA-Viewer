@@ -22,3 +22,12 @@ test-dita-file/completeness-corpus*/*.raw.xml
 
 # label tables of a real-map run name the files of a map that is not ours
 *.private.json
+
+# check:docs scratch (scripts/check-docs.mjs)
+.docs-check/
+.scratch/
+site/
+packages/core/.typedoc/
+
+# examples/node-cli writes its rendered page here when verify runs
+examples/node-cli/out/

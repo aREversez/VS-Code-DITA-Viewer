@@ -77,6 +77,15 @@ describe('scripts/check-cycles.cjs', () => {
     assert.strictEqual(run().code, 1);
   });
 
+  it('checks the examples when there are any, and passes when there are none', () => {
+    assert.strictEqual(run().code, 0);
+    write('examples/cli/src/a.ts', "import { b } from './b';\nexport const a = () => b();\n");
+    write('examples/cli/src/b.ts', "import { a } from './a';\nexport const b = () => a();\n");
+    const r = run();
+    assert.strictEqual(r.code, 1);
+    assert.ok(r.err.includes('examples/cli/src/a.ts'), r.err);
+  });
+
   it('does not follow test folders', () => {
     write('src/test/t.ts', "import { x } from '../a';\nexport const t = x;\n");
     write('src/a.ts', "import { t } from './test/t';\nexport const x = t;\n");

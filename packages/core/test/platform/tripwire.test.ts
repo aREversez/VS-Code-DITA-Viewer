@@ -4,6 +4,9 @@ import { createEngine } from '../../src/engine';
 import { PORTABLE_PURE } from '../../src/exportKinds';
 import type { Platform } from '../../src/platform';
 import { getDefaultRuntime, setDefaultRuntime } from '../../src/runtime';
+import { createMemoryFileSystem } from '../../src/memoryFileSystem';
+import { posixPath } from '../../src/posixPath';
+import type { Issue } from '../../src/analysis/checks/checkTypes';
 
 // DESIGN.md 3.7 item 4. With no runtime installed, and with an engine over a
 // platform whose every method throws sitting next to them, every name classified
@@ -75,6 +78,102 @@ describe('tripwire: every pure export works with no platform', () => {
     getKeyScopes: () => portable.getKeyScopes(keys),
     getMapRefName: () => portable.getMapRefName(map),
     getMapTitleText: () => portable.getMapTitleText(map),
+    buildFileIndex: () => assert.deepStrictEqual([...portable.buildFileIndex(['/a/Intro.dita'], posixPath).byName.keys()], ['intro.dita']),
+    computeRefEdits: () =>
+      assert.strictEqual(
+        portable.computeRefEdits({ renames: [{ oldPath: '/p/a.dita', newPath: '/p/b.dita' }], files: [{ path: '/p/m.ditamap', text: '<map><topicref href="a.dita"/></map>' }], pathOps: posixPath }).length,
+        1,
+      ),
+    computeUnreferencedFiles: () => assert.deepStrictEqual(portable.computeUnreferencedFiles(['/a', '/b'], ['/a'], true), ['/b']),
+    findBrokenRefs: () => assert.strictEqual(portable.findBrokenRefs({ file: { path: '/p/m.ditamap', text: '<map><topicref href="gone.dita"/></map>' }, exists: () => false, pathOps: posixPath }).length, 1),
+    hrefMatchesTarget: () => assert.strictEqual(portable.hrefMatchesTarget(posixPath, '/p', 'a.dita', '/p/a.dita'), true),
+    mayReferenceRenamed: () => assert.strictEqual(portable.mayReferenceRenamed('/p/m.ditamap', 'a.dita', [{ oldPath: '/p/a.dita', newPath: '/p/b.dita' }], posixPath), true),
+    proposeFixes: () => assert.deepStrictEqual(portable.proposeFixes({ broken: [], index: portable.buildFileIndex([], posixPath), pathOps: posixPath }).proposals, []),
+    refTargetOf: () => assert.strictEqual(portable.refTargetOf('a.dita', undefined, '/p/m.ditamap', posixPath)?.targetPath, '/p/a.dita'),
+    resolveLocalHrefPath: () => assert.strictEqual(portable.resolveLocalHrefPath(posixPath, '/p', 'a.dita'), '/p/a.dita'),
+    stripBom: () => assert.strictEqual(portable.stripBom('\uFEFFx'), 'x'),
+    toRenames: () => assert.deepStrictEqual(portable.toRenames([], posixPath), []),
+    findUnreferencedResources: async () => {
+      const files = { '/p/root.ditamap': '<map><topicref href="a.dita"/></map>', '/p/a.dita': '<topic id="t"><title>T</title><body><image href="used.png"/></body></topic>', '/p/used.png': '', '/p/unused.png': '' };
+      const host = portable.analysisHostFromFileSystem({ fs: createMemoryFileSystem(files), path: posixPath });
+      const res = await portable.findUnreferencedResources({ maps: ['/p/root.ditamap'], folders: ['/p'], filters: portable.normalizeFilters(undefined) }, host);
+      assert.deepStrictEqual(res.unreferenced, ['/p/unused.png']);
+    },
+    listFilteredFiles: async () => {
+      const host = portable.analysisHostFromFileSystem({ fs: createMemoryFileSystem({ '/p/a.png': '', '/p/.git/x': '' }), path: posixPath });
+      assert.deepStrictEqual(await portable.listFilteredFiles('/p', host, portable.normalizeFilters(undefined)), ['/p/a.png']);
+    },
+    normalizeFilters: () => assert.strictEqual(portable.normalizeFilters({ includeFiles: ' ' }).includeFiles, '*'),
+    referencedPaths: () => assert.deepStrictEqual(portable.referencedPaths({ visited: new Map(), rootMaps: ['/m'], refs: [], keyDefs: [] } as never), ['/m']),
+    analysisHostFromFileSystem: async () => {
+      const host = portable.analysisHostFromFileSystem({ fs: createMemoryFileSystem({ '/a.txt': 'x' }), path: posixPath });
+      assert.strictEqual(await host.readFile('/a.txt'), 'x');
+      assert.strictEqual(await host.isDirectory?.('/a.txt'), false);
+    },
+    buildReferenceGraph: async () => {
+      const files = { '/p/root.ditamap': '<map><topicref href="a.dita"/></map>', '/p/a.dita': '<topic id="t"><title>T</title><body><image href="x.png"/></body></topic>' };
+      const host = portable.analysisHostFromFileSystem({ fs: createMemoryFileSystem(files), path: posixPath });
+      const graph = portable.buildReferenceGraph(await portable.crawlMaps(['/p/root.ditamap'], host), true);
+      assert.deepStrictEqual(graph.referencedBy('/p/x.png').map((e) => e.from), ['/p/a.dita']);
+      assert.deepStrictEqual([...graph.reachableFrom(['/p/root.ditamap'])].sort(), ['/p/a.dita', '/p/root.ditamap', '/p/x.png']);
+    },
+    comparablePath: () => portable.comparablePath('A\\B', false),
+    crawlMaps: async () => {
+      const files = { '/p/root.ditamap': '<map><topicref href="a.dita"/></map>', '/p/a.dita': '<topic id="t"><title>T</title><body><image href="x.png"/></body></topic>' };
+      const host = portable.analysisHostFromFileSystem({ fs: createMemoryFileSystem(files), path: posixPath });
+      const crawl = await portable.crawlMaps(['/p/root.ditamap'], host);
+      assert.deepStrictEqual([...crawl.topics], ['/p/a.dita']);
+    },
+    runChecks: async () => {
+      const files = { '/p/root.ditamap': '<map><topicref href="a.dita"/></map>', '/p/a.dita': '<topic id="t"><title>T</title><body><image href="x.png"/></body></topic>' };
+      const host = portable.analysisHostFromFileSystem({ fs: createMemoryFileSystem(files), path: posixPath });
+      const crawl = await portable.crawlMaps(['/p/root.ditamap'], host);
+      const issues = await portable.runChecks(crawl, portable.DEFAULT_COMPLETENESS_OPTIONS, { host });
+      assert.ok(issues.some((i) => i.category === 'missing-resource' && i.message.includes('x.png')), JSON.stringify(issues));
+    },
+    dedupeIssues: () => {
+      const issue: Issue = { category: 'missing-reference', severity: 'error', file: '/p/a.dita', line: 2, msg: portable.msg('ref.missingTopic', 'x.dita'), message: 'Referenced topic not found: x.dita' };
+      assert.strictEqual(portable.dedupeIssues([issue, { ...issue }]).length, 1);
+    },
+    resolveStoredPath: () => assert.strictEqual(portable.resolveStoredPath(posixPath, '/m', 'a/b.ditaval'), '/m/a/b.ditaval'),
+    toStoredPath: () => assert.strictEqual(portable.toStoredPath(posixPath, '/m', '/m/a/b.ditaval'), 'a/b.ditaval'),
+    issueToDiagnostic: () => {
+      const issue: Issue = { category: 'missing-reference', severity: 'error', file: '/p/a.dita', line: 3, msg: portable.msg('ref.missingTopic', 'x.dita'), message: 'Referenced topic not found: x.dita' };
+      assert.deepStrictEqual(portable.issueToDiagnostic(issue), { severity: 'error', message: 'Referenced topic not found: x.dita', startLine: 2, startCol: 0, endLine: 3, endCol: 0 });
+    },
+    normalizeEnabled: () => assert.deepStrictEqual(portable.normalizeEnabled(['nope', 'reportDuplicateKeys']), ['reportDuplicateKeys']),
+    optionsFromSettings: () => {
+      const o = portable.optionsFromSettings(['batchValidate'], ['f.ditaval']);
+      assert.strictEqual(o.batchValidate, true);
+      assert.deepStrictEqual(o.ditavalFiles, []); // "useDitaval" is off, so no DITAVAL applies
+    },
+    chainHas: () => portable.chainHas(' - topic/topic ', 'topic/topic'),
+    classChain: () => portable.classChain('- topic/topic '),
+    classElementTag: () => portable.classElementTag('- topic/topic '),
+    classOf: () => portable.classOf(portable.scanXml('<topic class="- topic/topic "/>').root!),
+    classPairTag: () => portable.classPairTag('topic/topic'),
+    classSyntaxProblem: () => portable.classSyntaxProblem('topic/topic'),
+    declaresGrammar: () => portable.declaresGrammar('<topic/>', {}),
+    defaultClassOf: () => portable.defaultClassOf('p', 'topic'),
+    effectiveClassOf: () => portable.effectiveClassOf('p', undefined, 'topic'),
+    fill: () => portable.fill('{0} {1}', ['a', 'b']),
+    formatMessage: () => portable.formatMessage(portable.msg('ref.multiple', 'a', 2)),
+    hasNavTitle: () => portable.hasNavTitle(portable.scanXml('<topicref navtitle="a"/>').root!),
+    isDitaDoctype: () => portable.isDitaDoctype(portable.readDoctype('<!DOCTYPE topic PUBLIC "-//OASIS//DTD DITA Topic//EN" "topic.dtd"><topic/>')),
+    isDitaHref: () => portable.isDitaHref('a.dita', undefined),
+    isMapTag: () => portable.isMapTag(portable.scanXml('<map/>').root!),
+    keyrefSyntax: () => portable.keyrefSyntax('a/b'),
+    msg: () => portable.msg('ref.multiple', 'a', 2),
+    parseDitavalFilter: () => portable.parseDitavalFilter('<val><prop att="audience" val="a" action="exclude"/></val>').excludes({ audience: 'a' }),
+    parseDitavalRules: () => portable.parseDitavalRules('<val><prop att="audience" val="a" action="exclude"/></val>'),
+    profileValueOf: () => portable.profileValueOf('a b'),
+    pruneExcludedXNodes: () => portable.pruneExcludedXNodes(portable.scanXml('<a><b audience="x"/></a>').root!, { excludes: () => true }, undefined, () => undefined, () => undefined),
+    readDoctype: () => portable.readDoctype('<!DOCTYPE topic SYSTEM "topic.dtd"><topic/>'),
+    scanXml: () => portable.scanXml('<a/>'),
+    sideOfRoot: () => portable.sideOfRoot('topic', '- topic/topic '),
+    walk: () => [...portable.walk(portable.scanXml('<a><b/></a>').root!)],
+    ditavalFlagFor: () => assert.deepStrictEqual(portable.ditavalFlagFor(portable.parseDitaval('<val><prop att="audience" val="a" action="flag" color="red"/></val>'), { audience: ['a'] }), { color: 'red' }),
+    ditavalProfileAttrs: () => assert.deepStrictEqual(portable.ditavalProfileAttrs({ rules: [{ att: 'region', action: 'exclude' }] }), ['region']),
     isEmptyFilter: () => portable.isEmptyFilter(filter),
     isExcluded: () => portable.isExcluded({ audience: ['a'] }, filter),
     isExternalRef: () => portable.isExternalRef('https://x.y'),

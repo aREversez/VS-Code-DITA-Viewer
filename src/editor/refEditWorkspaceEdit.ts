@@ -8,16 +8,16 @@
 // in it, so a user's own changes are never flushed as a side effect of updating
 // references.
 
+import { hostPathKey } from '../hostPath';
 import * as vscode from 'vscode';
-import { FileEdit } from './refRenameEdits';
-import { normalizePathForCompare } from './mapReferenceTools';
+import { FileEdit } from '@dita-viewer/core';
 
 /** Open file-scheme documents keyed by normalized path. */
 export function openFileDocuments(): Map<string, vscode.TextDocument> {
   const open = new Map<string, vscode.TextDocument>();
   for (const doc of vscode.workspace.textDocuments) {
     if (doc.uri.scheme === 'file') {
-      open.set(normalizePathForCompare(doc.uri.fsPath, process.platform), doc);
+      open.set(hostPathKey(doc.uri.fsPath), doc);
     }
   }
   return open;
@@ -50,7 +50,7 @@ export function workspaceEditForRefEdits(opts: {
   let replacements = 0;
 
   for (const fe of fileEdits) {
-    const srcNorm = normalizePathForCompare(fe.sourcePath, process.platform);
+    const srcNorm = hostPathKey(fe.sourcePath);
     const fileText = textBySource.get(srcNorm);
     if (fileText === undefined) continue;
 
@@ -91,7 +91,7 @@ export function dirtyFileDocuments(): Set<string> {
   const dirty = new Set<string>();
   for (const doc of vscode.workspace.textDocuments) {
     if (doc.uri.scheme === 'file' && doc.isDirty) {
-      dirty.add(normalizePathForCompare(doc.uri.fsPath, process.platform));
+      dirty.add(hostPathKey(doc.uri.fsPath));
     }
   }
   return dirty;
@@ -113,11 +113,11 @@ export async function saveRefEdits(opts: {
   dirtyBefore: Set<string>;
 }): Promise<void> {
   const touched = new Set(
-    opts.fileEdits.map((fe) => normalizePathForCompare(fe.sourcePath, process.platform)),
+    opts.fileEdits.map((fe) => hostPathKey(fe.sourcePath)),
   );
   for (const doc of vscode.workspace.textDocuments) {
     if (doc.uri.scheme !== 'file' || !doc.isDirty) continue;
-    const key = normalizePathForCompare(doc.uri.fsPath, process.platform);
+    const key = hostPathKey(doc.uri.fsPath);
     if (!touched.has(key) || opts.dirtyBefore.has(key)) continue;
     await doc.save();
   }

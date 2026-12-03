@@ -8,16 +8,18 @@
 // corpus directory is passed in (never derived from `__dirname`), so the module
 // works both compiled under mocha and bundled by scripts/completeness-baseline.cjs.
 
+import { nodePlatform } from '@dita-viewer/core/node';
 import { access, readFile, readdir, stat } from 'fs/promises';
 import { basename, relative, resolve, sep } from 'path';
-import { DitavalFilter, parseDitaval } from '../../editor/ditaval';
-import { CrawlHost, crawlMaps } from '../../editor/mapCrawl';
+import { DitavalFilter } from '@dita-viewer/core';
+import { parseDitavalFilter } from '@dita-viewer/core/internal';
+import { AnalysisHost, crawlMaps } from '@dita-viewer/core';
 import {
   CompletenessOptions,
   Issue,
   ProfilingPreferences,
   runChecks,
-} from '../../editor/mapChecks';
+} from '@dita-viewer/core';
 
 /** Every check enabled; remote probing off so the harness never touches the network. */
 export const CORPUS_OPTIONS: CompletenessOptions = {
@@ -154,9 +156,9 @@ export interface NormalizedFinding {
   message: string;
 }
 
-function makeDiskHost(): CrawlHost {
+function makeDiskHost(): AnalysisHost {
   return {
-    platform: process.platform,
+    path: nodePlatform.path,
     readFile: (p: string) => readFile(p, 'utf8'),
     exists: async (p: string) => {
       try {
@@ -229,7 +231,7 @@ export async function collectExtensionFindings(
   if (ditavalFiles.length === 0) filters.push(undefined);
   for (const file of ditavalFiles) {
     try {
-      filters.push(parseDitaval(await readFile(file, 'utf8')));
+      filters.push(parseDitavalFilter(await readFile(file, 'utf8')));
     } catch {
       // An unreadable DITAVAL is skipped, not fatal, as in the UI.
     }

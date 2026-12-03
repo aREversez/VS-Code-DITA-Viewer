@@ -1,7 +1,8 @@
 import * as assert from 'assert';
 import { readFileSync } from 'fs';
 import { join } from 'path';
-import { DEFAULT_REF_ERROR_TEXTS, RefErrorTexts } from '@dita-viewer/core';
+import { RefErrorTexts } from '@dita-viewer/core';
+import { DEFAULT_REF_ERROR_TEXTS } from '@dita-viewer/core/internal';
 
 // dist-test/test/editor/refErrorTexts.test.js -> repo root is three levels up.
 const repoRoot = join(__dirname, '..', '..', '..');

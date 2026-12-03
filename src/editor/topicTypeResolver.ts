@@ -3,7 +3,8 @@
 
 import { closeSync, openSync, readFileSync, readSync } from 'fs';
 import { isAbsolute, resolve } from 'path';
-import { decodeHrefPart, noteSourceDependencies, URL_SCHEME_RE } from '@dita-viewer/core';
+import { decodeHrefPart } from '@dita-viewer/core';
+import { noteSourceDependencies, URL_SCHEME_RE } from '@dita-viewer/core/internal';
 
 /**
  * Default topic-type labeler used when no localized labeler is injected.

@@ -9,13 +9,16 @@
 import { readFileSync } from 'fs';
 import { basename } from 'path';
 import { parseDitaval } from '@dita-viewer/core';
-import type { DitavalAction } from '@dita-viewer/core';
+import { ditavalProfileAttrs } from '@dita-viewer/core/internal';
+import type { Ditaval, DitavalAction, DitavalFlag } from '@dita-viewer/core';
 
 export interface DitavalRulePayload {
   att: string;
   /** Absent for the attribute-wide default. */
   val?: string;
   action: DitavalAction;
+  /** On a `flag` rule that asks for something a preview can draw. */
+  flag?: DitavalFlag;
 }
 
 /** Why a chosen .ditaval is not in force. */
@@ -30,6 +33,10 @@ export interface DitavalPayload {
   name: string;
   /** Empty when the file did not read cleanly: a broken filter is not applied. */
   rules: DitavalRulePayload[];
+  /** The action of a `<prop>` with no `att`: the default for every value the file does not mention. */
+  defaultAction?: DitavalAction;
+  /** The `<style-conflict>` colors, for two flags that ask for different ones. */
+  styleConflict?: Ditaval['styleConflict'];
   problem?: DitavalProblem;
 }
 
@@ -48,9 +55,23 @@ export function readDitaval(absPath: string): DitavalPayload {
   if (parsed.error !== undefined) {
     return { path: absPath, name, rules: [], problem: { kind: 'malformed', detail: parsed.error } };
   }
-  return {
+  const payload: DitavalPayload = {
     path: absPath,
     name,
-    rules: parsed.rules.map((r) => (r.val === undefined ? { att: r.att, action: r.action } : { att: r.att, val: r.val, action: r.action })),
+    rules: parsed.rules.map((r) => ({ att: r.att, ...(r.val === undefined ? {} : { val: r.val }), action: r.action, ...(r.flag ? { flag: r.flag } : {}) })),
   };
+  if (parsed.defaultAction !== undefined) payload.defaultAction = parsed.defaultAction;
+  if (parsed.styleConflict !== undefined) payload.styleConflict = parsed.styleConflict;
+  return payload;
+}
+
+/**
+ * The attribute names a filter's rules add to the ten profiling attributes: a
+ * <prop att="region"> names a props specialization, which an element writes as an
+ * attribute of its own name. The renderer stamps those names too (so the
+ * webview's filter can see them), and the stamp has to be made for the names in
+ * force. Empty for no filter or one that did not read.
+ */
+export function extraProfilingAttrsOf(rules: readonly DitavalRulePayload[] | null | undefined): string[] {
+  return rules ? ditavalProfileAttrs({ rules: [...rules] }) : [];
 }

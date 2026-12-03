@@ -1,0 +1,14 @@
+{
+  "name": "@dita-viewer/example-http-server",
+  "version": "0.0.0",
+  "private": true,
+  "description": "A small HTTP server that lists, renders and checks the DITA files of one folder with @dita-viewer/core, on node:http only. Run by CI against examples/sample.",
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "start": "node dist/server.js",
+    "verify": "node verify.mjs"
+  },
+  "dependencies": {
+    "@dita-viewer/core": "*"
+  }
+}

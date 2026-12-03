@@ -3,8 +3,10 @@
 
 import {
   DitaNode,
-  findTopLevelIndextermsInSubtree,
 } from '@dita-viewer/core';
+import {
+  findTopLevelIndextermsInSubtree,
+} from '@dita-viewer/core/internal';
 import { scanHtmlSegments } from './diffInlineMarks';
 import { RenderedBlock } from './diffTypes';
 

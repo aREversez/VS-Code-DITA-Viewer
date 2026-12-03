@@ -1,107 +1,261 @@
 # @dita-viewer/core
 
-Host-neutral DITA parsing and HTML rendering. It lives in the
-[VS Code DITA Viewer](https://github.com/aREversez/VS-Code-DITA-Viewer)
-repository, under `packages/core`, and is shared with
-[obsidian-dita](https://github.com/aREversez/obsidian-dita), which installs it
-from npm.
+A host-agnostic DITA engine for building DITA-powered applications: parsing, key and reference resolution,
+conditional processing (profiling and DITAVAL, with flags), diagnostics, project analysis (completeness checks,
+unreferenced resources, broken references, the reference graph), completion, and HTML rendering of topics, maps,
+books and sites for preview and in-app display. It runs in Node and, through its portable entry, in a browser or
+a worker.
 
-## What is in it
+It is the engine of the [VS Code DITA Viewer](https://github.com/aREversez/VS-Code-DITA-Viewer) (this package
+lives in that repository, under `packages/core`) and of [obsidian-dita](https://github.com/aREversez/obsidian-dita),
+the reference integration.
 
-| Path | Origin |
-| --- | --- |
-| `src/parser/`, `src/render/`, `src/editor/*.ts` | The extension's own parser, renderer and editor files. They were first copied from its `dev` at commit `596202d` into this package, and the extension deleted its copies when it switched to depend on it. Except `editor/topicRender.ts`, which is from the upstream change "move openHrefTarget out of topicRender" (it was identical before that, and the other files were checked identical to `dev` at `de5a237`). The 15 files in `parser/`, `render/` and `editor/` are exactly the transitive import closure of `renderTopicToHtml` and import nothing from `vscode`. |
-| `src/language/ditaLanguageUtils.ts`, `src/language/referenceableFiles.ts` | The extension's files too (same commit): completion-context detection, tag-stack scanning, and the file walk behind `href` completion. Both are `vscode`-free. |
-| `src/keyMapForDocument.ts`, `src/mapRender.ts`, `src/bookRender.ts`, `src/siteRender.ts`, `src/index.ts` | New here. The public API; the key-map lookup without the VS Code workspace features; `renderMapXml`, which sequences the copied map parser and renderer for a `.ditamap` outline; `renderBookXml` for the whole map on one page; and `renderSiteXml`, which renders one map topic at a time plus the sidebar manifest. |
-| `src/profiling.ts` | New here. Conditional processing: read a `.ditaval`, read the profiling values of an element or of the renderer's `data-profile-keys`, decide whether an element stays (DITA-OT rules), list the values for a filter panel, and prune filtered entries from a parsed map. `renderBookXml` and `renderSiteXml` take it as `filter`. Informed by the VS Code viewer's `src/editor/ditaval.ts`, which only answers the exclusion question and is not a drop-in. |
-| `src/index.ts` | New here. The public API. Besides the high-level `render*` functions it exports the parser and renderer entry points (`parseDita`, `parseDitamap`, `renderDocument`, ...) and the types they use, which is everything the VS Code viewer imports from the modules it copied; `test/publicApi.test.ts` pins that list. |
-| `src/completion.ts`, `src/completionData.ts` | New here. Host-neutral completion engine (`complete(text, offset, env)`) and its tables: usual children per element (a ranking aid only, never a filter), enumerated attribute values, which attributes name files. |
-| `styles/dita-content.css` | The topic-content, `.ditamap` outline-tree, and map page/site rules of the VS Code `media/styles.css`, with every `--vscode-*` replaced by a `--dita-*` host token. See the header comment for the complete list of differences. |
-| `styles/TOKENS.md` | The contract between the stylesheet and a host. |
-| `test/` | The upstream tests whose imports stay inside the 15 files (plus tests for completion, map rendering, book and site rendering), unchanged except for import paths. |
+**What it is not.** It is not a DITA-OT replacement. It renders for reading and checks what an editor needs; it does
+not aim at publishing-grade output (full specialization handling, chunking, PDF, and so on). What it supports, and
+what it does not, is one table per feature in [COVERAGE.md](COVERAGE.md), each row tied to a test.
 
-## Changing the shared files
+## Install
 
-This package is edited here. The extension imports it through the npm
-workspace (`"@dita-viewer/core": "*"` links `packages/core`), so a change is in
-the extension's next build with no release in between. obsidian-dita installs
-a published version, so a change reaches it only after a release (see below).
-The extension depends on the core as `*` on purpose: an exact version stops
-matching the workspace after the first bump, and npm would then install the
-published copy next to it.
+```sh
+npm install @dita-viewer/core
+```
 
-The root scripts compile this package before anything that imports it
-(`typecheck`, `build`, `test`, `test:visual`, `test:e2e`, `watch`), because the
-extension reads its `dist/`. `npm run verify` also runs this package's own
-tests. `npm run watch` compiles it once, at the start; after editing it while
-watching, run `npm run build:core`.
+The package ships CommonJS (`dist/`, with the type declarations) and ES modules (`dist-esm/`, for bundlers),
+is tested on Node 20 and 22, and has one dependency (`sax`).
 
-The stylesheet is the same in both places apart from the host. The
-extension's `media/styles.css` reads the same `--dita-*` tokens as
-`styles/dita-content.css` in its content and outline rules, answered from VS
-Code's theme in one `:root` block, and `src/test/media/hostTokens.test.ts`
-fails when the set of tokens the two read drifts apart. What remains is that
-the extension keeps its own copy of the rules; `dita-content.css` also holds the
-Obsidian-only book and site rules the extension does not need.
+## Quickstart: Node
+
+Render a map as one page, then run the completeness checks on it. The snippet writes its own tiny project to a
+temporary folder so that it runs as it stands.
+
+```ts run
+import { mkdtempSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { analysisHostFromFileSystem, crawlMaps, DEFAULT_COMPLETENESS_OPTIONS, renderBookXml, runChecks } from '@dita-viewer/core';
+import { nodePlatform } from '@dita-viewer/core/node';
+
+const dir = mkdtempSync(join(tmpdir(), 'dita-'));
+const mapPath = join(dir, 'guide.ditamap');
+const mapXml = '<map class="- map/map "><title class="- topic/title ">Guide</title>' +
+  '<topicref class="- map/topicref " href="intro.dita"/></map>';
+writeFileSync(mapPath, mapXml);
+writeFileSync(
+  join(dir, 'intro.dita'),
+  '<topic class="- topic/topic " id="intro"><title class="- topic/title ">Introduction</title>' +
+    '<body class="- topic/body "><p class="- topic/p ">See <xref class="- topic/xref " href="gone.dita"/>.</p></body></topic>',
+);
+
+// 1. Render: the whole map on one page. `members` lists the topic files that were read.
+const book = renderBookXml({ xml: mapXml, docDir: dir });
+console.log(book.title, book.members.length, 'topic(s),', book.html.length, 'characters of HTML');
+
+// 2. Check: crawl from the root map, then run the checks the crawl feeds.
+const host = analysisHostFromFileSystem(nodePlatform);
+const crawl = await crawlMaps([mapPath], host);
+const issues = await runChecks(crawl, DEFAULT_COMPLETENESS_OPTIONS, { host });
+for (const issue of issues) console.log(issue.severity, issue.category, issue.message);
+if (!issues.some((i) => i.category === 'missing-reference')) throw new Error('expected the broken xref to be reported');
+```
+
+`renderMapXml` renders the outline of a map and `renderSiteXml` one topic at a time with a sidebar manifest;
+`renderTopicXml` renders a single topic. The HTML they return is styled by `styles/dita-content.css`
+(see [Styling](#styling)).
+
+Elements need a `class` attribute, as in the snippet: core reads the DITA class hierarchy from `@class` and
+does not load a DTD, so a topic without the attributes is reported by the `class-format` check. Documents that
+carry a DOCTYPE the editor resolves get their classes from the DTD in the host, not here.
+
+## Quickstart: browser
+
+`@dita-viewer/core/portable` reaches no Node built-in. Core reads files synchronously and never writes, so a host
+whose file API is asynchronous loads the files it needs first and hands them over as a memory file system.
+
+```ts run
+import { createEngine, createMemoryFileSystem, posixPath } from '@dita-viewer/core/portable';
+
+const mapXml = '<map class="- map/map "><title class="- topic/title ">Guide</title>' +
+  '<topicref class="- map/topicref " href="intro.dita"/></map>';
+const files = {
+  '/ws/guide.ditamap': mapXml,
+  '/ws/intro.dita':
+    '<topic class="- topic/topic " id="intro"><title class="- topic/title ">Introduction</title>' +
+    '<body class="- topic/body "><p class="- topic/p ">Hello.</p></body></topic>',
+};
+
+const engine = createEngine({ fs: createMemoryFileSystem(files), path: posixPath });
+const book = engine.renderBookXml({ xml: mapXml, docDir: '/ws' });
+if (!book.html.includes('Introduction')) throw new Error('the topic was not rendered');
+console.log(book.title, book.members);
+```
+
+The loader is the part that belongs to the page. This one reads a folder the user picked with
+`<input type="file" webkitdirectory>` into the `files` object that `createMemoryFileSystem` takes:
+
+```ts check
+import type { MemoryFileContent } from '@dita-viewer/core/portable';
+
+export async function loadFolder(input: HTMLInputElement): Promise<{ files: Record<string, MemoryFileContent>; root: string }> {
+  const files: Record<string, MemoryFileContent> = {};
+  let root = '';
+  for (const file of Array.from(input.files ?? [])) {
+    // webkitRelativePath is "folder/sub/a.dita"; keep it as an absolute POSIX path under /ws
+    const path = '/ws/' + file.webkitRelativePath;
+    root ||= '/ws/' + file.webkitRelativePath.split('/')[0];
+    files[path] = /\.(dita|ditamap|xml|ditaval)$/i.test(file.name) ? await file.text() : new Uint8Array(await file.arrayBuffer());
+  }
+  return { files, root };
+}
+```
+
+A bundle that uses `createEngine` contains the whole engine, because its methods are looked up by name and a bundler
+cannot tell which ones are used. A host that only needs parsing, profiling or completion imports those pure
+functions from the same entry and gets a much smaller bundle. The in-memory platform is POSIX-only (`/`, no drive
+letters).
+
+## Recipes
+
+Each block is a program of its own and runs against the built package. They use an in-memory project, so they
+need no files; on Node, `nodePlatform` makes the same calls read the disk.
+
+**Choose the checks, and read the messages.** `CHECK_IDS` names the checks a host can switch on;
+`optionsFromSettings` turns a list of them (and DITAVAL files for `useDitaval`) into the options `runChecks` takes.
+An `Issue` carries a `category` from `ISSUE_CATEGORIES` and a code with arguments in `msg`; `formatMessage` renders
+it in English, and `MESSAGE_TEMPLATES` holds the templates, for a host that words its own.
+
+```ts run
+import {
+  analysisHostFromFileSystem, CHECK_IDS, crawlMaps, formatMessage, ISSUE_CATEGORIES, MESSAGE_TEMPLATES, optionsFromSettings, runChecks,
+} from '@dita-viewer/core';
+import { createMemoryFileSystem, posixPath } from '@dita-viewer/core/portable';
+
+const files = {
+  '/ws/guide.ditamap': '<map class="- map/map "><topicref class="- map/topicref " href="intro.dita"/></map>',
+  '/ws/intro.dita':
+    '<topic class="- topic/topic " id="intro"><title class="- topic/title ">Intro</title>' +
+    '<body class="- topic/body "><p class="- topic/p ">See <xref class="- topic/xref " href="gone.dita"/>.</p></body></topic>',
+};
+const host = analysisHostFromFileSystem({ fs: createMemoryFileSystem(files), path: posixPath });
+
+const enabled = CHECK_IDS.filter((id) => id !== 'reportUnreferencedLinks');
+const crawl = await crawlMaps(['/ws/guide.ditamap'], host);
+const issues = await runChecks(crawl, optionsFromSettings(enabled, []), { host });
+
+for (const category of ISSUE_CATEGORIES) {
+  for (const issue of issues.filter((i) => i.category === category)) {
+    console.log(category, '|', formatMessage(issue.msg), '|', MESSAGE_TEMPLATES[issue.msg.code]);
+  }
+}
+if (!issues.some((i) => i.category === 'missing-reference')) throw new Error('expected the broken xref to be reported');
+```
+
+**Fix broken references, and follow a rename.** `findBrokenRefs` reads one file's text and says which references
+point nowhere; `proposeFixes` looks for the file each one probably meant in a `buildFileIndex` of the project's paths.
+`computeRefEdits` goes the other way: given files that were renamed, it returns the text edits that keep every
+reference to them working. Nothing is written; the edits are for the host to apply.
+
+```ts run
+import { buildFileIndex, computeRefEdits, findBrokenRefs, proposeFixes } from '@dita-viewer/core';
+import { posixPath } from '@dita-viewer/core/portable';
+
+const files = [
+  { path: '/ws/guide.ditamap', text: '<map class="- map/map "><topicref class="- map/topicref " href="intro.dita"/></map>' },
+  { path: '/ws/old/usage.dita', text: '<topic class="- topic/topic " id="u"><title class="- topic/title ">U</title></topic>' },
+  {
+    path: '/ws/intro.dita',
+    text: '<topic class="- topic/topic " id="i"><title class="- topic/title ">I</title><body class="- topic/body ">' +
+      '<p class="- topic/p "><xref class="- topic/xref " href="usage.dita"/></p></body></topic>',
+  },
+];
+const known = new Set(files.map((f) => f.path));
+
+// The xref says usage.dita; the file is in old/. Which file did the author mean?
+const broken = findBrokenRefs({ file: files[2], exists: (p) => known.has(p), pathOps: posixPath });
+const plan = proposeFixes({ broken, index: buildFileIndex([...known], posixPath), pathOps: posixPath });
+if (broken.length !== 1 || plan.proposals.length !== 1) throw new Error('expected one broken reference and one proposal');
+console.log(plan.proposals[0].kind, plan.proposals[0].candidates.length, 'candidate(s)');
+
+// intro.dita is renamed: the map's href has to follow.
+const edits = computeRefEdits({ renames: [{ oldPath: '/ws/intro.dita', newPath: '/ws/welcome.dita' }], files, pathOps: posixPath });
+if (!edits.some((e) => e.path === '/ws/guide.ditamap')) throw new Error('expected an edit in the map');
+console.log(edits.map((e) => `${e.path}: ${e.edits.length} edit(s)`).join('; '));
+```
+
+**Ask a DITAVAL.** `parseDitaval` reads the file; `isExcluded`, `ditavalAction` and `ditavalFlagFor` answer for the
+values an element carries, and `createNodeEngine()` from `/node` is the engine on Node's file system for a host that
+wants the engine's methods (and a state of its own) rather than the functions.
+
+```ts run
+import { ditavalAction, ditavalFlagFor, isExcluded, parseDitaval } from '@dita-viewer/core';
+import { createNodeEngine } from '@dita-viewer/core/node';
+
+const ditaval = parseDitaval(
+  '<val><prop att="audience" val="admin" action="exclude"/>' +
+    '<prop att="platform" val="linux" action="flag" color="blue"/></val>',
+);
+if (ditavalAction(ditaval, 'audience', 'admin') !== 'exclude') throw new Error('expected admin to be excluded');
+if (!isExcluded({ audience: ['admin'] }, { ditaval })) throw new Error('expected the admin paragraph to be left out');
+console.log('linux flag:', ditavalFlagFor(ditaval, { platform: ['linux'] })?.color);
+
+const engine = createNodeEngine();
+console.log('engine renders:', typeof engine.renderBookXml);
+```
 
 ## Entry points
 
 - `@dita-viewer/core` — as before. Loading it installs Node's `fs` and `path` as the default platform, so every function works with no setup.
 - `@dita-viewer/core/portable` — for hosts without Node (a browser, a worker). No Node built-in is reachable from it. It exports what needs no platform at top level (parsing, profiling, completion, the language utilities) and `createEngine(platform)`, which gives the rest (rendering, key spaces, diagnostics, reference resolution) as methods. `createMemoryFileSystem(files)` and `posixPath` make a platform over files the host has already loaded; a host whose own file API is asynchronous loads what it needs first, because core reads synchronously and never writes.
 - `@dita-viewer/core/node` — `nodePlatform` and `createNodeEngine()`, an engine on Node's fs and path with state of its own.
-
-```ts
-import { createEngine, createMemoryFileSystem, posixPath } from '@dita-viewer/core/portable';
-
-const engine = createEngine({ fs: createMemoryFileSystem({ '/ws/a.dita': xml }), path: posixPath });
-const { html } = engine.renderTopicXml({ xml, docDir: '/ws', keyMap: new Map(), asWebviewUri: (p) => p, headingLevel: 1 });
-```
-
+- `@dita-viewer/core/internal` and `@dita-viewer/core/portable/internal` — the internal tier (the same two platforms as the root and `/portable`): the building blocks the VS Code extension uses. Not covered by the stability policy below.
 A bundle that uses `createEngine` contains the whole engine, because its methods are looked up by name and a bundler cannot tell which ones are used; a host that only needs parsing, profiling or completion imports those pure functions and gets a much smaller bundle. Functions an engine hands out (the resolvers from `makeFileCache` and friends, a render context) stay bound to that engine, however late they are called.
 
 Two engines never share source overlays, caches, read roots or counters. The in-memory platform is POSIX-only (`/`, no drive letters). `packages/core/DESIGN.md` has the design and the roadmap.
 
-## Two builds
+## Stability and versions
 
-`npm run build` writes `dist/` (CommonJS, with the type declarations) and
-`dist-esm/` (the same modules as ES modules). `package.json` offers `dist-esm`
-under the `module` condition of `exports`, which bundlers such as esbuild take
-and Node ignores; Node, `require` and TypeScript get `dist/`. The point is size:
-a bundler can leave out what the host does not import, which took about 43 KB
-out of the extension's bundle (the site and book renderers, diagnostics and
-completion, none of which it uses). `npm run check:core-pack` checks all three
-paths: a Node `require`, a Node ES module `import`, and a bundler dropping the
-modules it does not use. `dist-esm` is not meant for Node to load directly: its
-relative imports have no file extensions.
+The package has two tiers. **Stable** names are the entry points a host calls, their input and result types, and
+the engine factory; they are listed in `src/apiTiers.ts`, and everything the API report (`api/*.api.txt`) lists
+under the root, `/portable` and `/node` entries that is not tagged `@deprecated` is stable. **Internal** names are
+exported from `@dita-viewer/core/internal` and `@dita-viewer/core/portable/internal`.
 
-## Publishing to npm
+- Covered by the policy: the stable names of every entry, the entry paths in `exports`, the stylesheet paths, the token list of `TOKENS.md`, and the rendered HTML as far as the stylesheet selects it (class names and structure).
+- Not covered: the two internal entries, the layout of `dist/`, deprecated names (they follow the rule below), names ending in `ForTesting`, and the wording of English messages (an `Issue`'s code and arguments are the contract, its `message` is a convenience).
+- While the version is 0.x, a breaking change to a stable name is made only in a minor release and is listed under "Breaking" in [CHANGELOG.md](CHANGELOG.md). A removal or rename is preceded by a release that deprecates the name. A patch release changes no stable signature and adds no required field to an input type.
+- A result type may gain fields. An input type, one a host builds, may gain optional fields only.
+- A deprecation is a `@deprecated` tag, which TypeScript shows in the editor, and a CHANGELOG entry. Core never logs, so a consumer that does not use TypeScript sees nothing; read the CHANGELOG before moving a minor version.
+- After 1.0 "minor" in these lines becomes "major", and a deprecation lasts at least one minor release.
+- Import from `/internal` only with an exact version pin (`"@dita-viewer/core": "0.6.1"`), or accept that a minor release can break you.
 
-Releases are made by `.github/workflows/release-core.yml`, which publishes with
-npm's OIDC trusted publishing: no npm token is stored anywhere.
+Until 0.7.0 the internal names are still exported from the root and `/portable`, tagged `@deprecated`; the fix is to move the import to the internal entry.
 
-```
-# raise "version" in packages/core/package.json, commit, then:
-git tag core-0.2.1                     # the tag must be core-<the version in package.json>
-git push --follow-tags
-```
+## Styling
 
-One-time setup, on npmjs.com: open the package `@dita-viewer/core`, then
-Settings, Trusted Publisher, GitHub Actions, and enter owner `aREversez`,
-repository `VS-Code-DITA-Viewer`, workflow filename `release-core.yml`. It
-must match exactly, and the `repository` field of `package.json` must name the
-same repository, or npm refuses the provenance.
+`styles/dita-content.css` styles the HTML the renderers produce. It reads host tokens (`--dita-fg`, `--dita-bg`,
+`--dita-link`, ...), which the host defines on the element that carries the content; every use has a fallback.
+The token list and what each means is [styles/TOKENS.md](styles/TOKENS.md).
 
-To publish by hand instead:
+```js check
+import { createRequire } from 'node:module';
 
-```
-npm login                              # two-factor authentication is required
-npm run verify
-npm run check:core-pack                # packs, installs the tarball into an empty project, requires it, type-checks it
-cd packages/core
-npm publish                            # publishConfig makes it public; prepublishOnly builds first
+const css = createRequire(import.meta.url).resolve('@dita-viewer/core/styles/dita-content.css');
+console.log('load this file next to the rendered HTML:', css);
 ```
 
-A published version can never be reused, so run `check:core-pack` before every
-release. Until the host-token and selector gaps are closed, keep the version at
-`0.x`: the exported surface is allowed to change. obsidian-dita pins the exact
-version it was built against.
+## More
+
+- [API reference](https://areversez.github.io/VS-Code-DITA-Viewer/): every stable name with its summary, generated from the
+  declarations at each release.
+- [COVERAGE.md](COVERAGE.md): what is supported, partial, unsupported or out of scope, per DITA feature.
+- [CHANGELOG.md](CHANGELOG.md): what changed in each release, and what is deprecated.
+- [ARCHITECTURE.md](https://github.com/aREversez/VS-Code-DITA-Viewer/blob/main/packages/core/ARCHITECTURE.md): for maintainers (provenance, editing, builds, publishing);
+  [DESIGN.md](https://github.com/aREversez/VS-Code-DITA-Viewer/blob/main/packages/core/DESIGN.md) is the design record and the roadmap.
+- [obsidian-dita](https://github.com/aREversez/obsidian-dita) is a complete host built on the package from npm.
+- Examples, each built and run in CI against a small sample project, using stable names only:
+  [node-cli](https://github.com/aREversez/VS-Code-DITA-Viewer/tree/main/examples/node-cli) (render, check, unreferenced files and the reference graph on Node),
+  [http-server](https://github.com/aREversez/VS-Code-DITA-Viewer/tree/main/examples/http-server) (a server on `node:http` with the read boundary, and a test that tries to escape it),
+  [browser-app](https://github.com/aREversez/VS-Code-DITA-Viewer/tree/main/examples/browser-app) (a page that renders a folder the user picks, from `/portable`, in Chromium).
+
+## For maintainers
+
+Provenance of the files, how the package is edited next to the extension, the two builds and publishing are in
+[ARCHITECTURE.md](https://github.com/aREversez/VS-Code-DITA-Viewer/blob/main/packages/core/ARCHITECTURE.md).

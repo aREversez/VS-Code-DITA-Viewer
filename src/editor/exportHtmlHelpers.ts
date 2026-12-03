@@ -3,7 +3,7 @@
 
 import { existsSync, readFileSync } from 'fs';
 import { extname, resolve } from 'path';
-import { isInsideAny } from '@dita-viewer/core';
+import { isInsideAny } from '@dita-viewer/core/internal';
 import { escapeAttr, decodeHrefPart } from './ditaRenderUtils';
 
 /** Builds a self-contained HTML document string. All values are escaped. */

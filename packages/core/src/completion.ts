@@ -17,8 +17,10 @@ import { MAP_STANDARD_TAG_TO_BASETYPE } from './parser/mapTagMap';
 import { collectIds, findUnclosedTag, getAttributesForTag, getCompletionContext } from './language/ditaLanguageUtils';
 import { CHILD_HINTS, ENUM_VALUES, FILE_ATTRS, IMAGE_HREF_TAGS, ROOT_HINTS } from './completionData';
 
+/** What a completion suggestion completes: a tag, a closing tag, an attribute, a value, a key, a file or an id. */
 export type SuggestionKind = 'tag' | 'closeTag' | 'attribute' | 'value' | 'key' | 'file' | 'id';
 
+/** One completion suggestion: the label to match and show, its kind and an explanation. */
 export interface Suggestion {
   /** What the user types to match this, and what is shown. */
   label: string;
@@ -35,12 +37,17 @@ export interface Suggestion {
   boost: number;
 }
 
+/** Suggestions for a position and the offset where the text they replace starts. */
 export interface CompletionResult {
   /** Start of the text the suggestions replace; it ends at the cursor. */
   from: number;
   suggestions: Suggestion[];
 }
 
+/**
+ * What `complete` needs to know about the document and the project: whether it is a map, the key values, the
+ * files an `href` may name and the ids in another file.
+ */
 export interface CompletionEnv {
   /** A .ditamap rather than a topic: picks the element vocabulary. */
   isMap: boolean;
@@ -59,6 +66,10 @@ function rankBoost(index: number): number {
   return Math.max(1, BOOST_MAX - index);
 }
 
+/**
+ * Completion suggestions at `offset` in `text` (tags, attributes, attribute values, keys, files, ids), or
+ * `undefined` when there is nothing to complete there.
+ */
 export async function complete(text: string, offset: number, env: CompletionEnv): Promise<CompletionResult | undefined> {
   const ctx = getCompletionContext(text, offset);
   switch (ctx.kind) {

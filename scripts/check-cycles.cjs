@@ -22,6 +22,8 @@ const ts = require('typescript');
 
 const ROOT = process.env.CHECK_CYCLES_ROOT ? path.resolve(process.env.CHECK_CYCLES_ROOT) : path.resolve(__dirname, '..');
 const ROOTS = ['src', 'packages/core/src'];
+// examples/ holds one package per example; the check follows their relative imports like any other source.
+const OPTIONAL_ROOTS = ['examples'];
 const SKIP_DIR = /(^|\/)(test|test-e2e|test-visual|node_modules|dist|dist-test)(\/|$)/;
 
 function walk(dir, out) {
@@ -62,6 +64,7 @@ function importsOf(file) {
 
 const files = [];
 for (const r of ROOTS) walk(path.join(ROOT, r), files);
+for (const r of OPTIONAL_ROOTS) if (fs.existsSync(path.join(ROOT, r))) walk(path.join(ROOT, r), files);
 const graph = new Map();
 for (const file of files) {
   const targets = [];

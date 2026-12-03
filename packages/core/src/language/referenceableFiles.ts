@@ -14,6 +14,7 @@
 // what let the runtime version switch from readdirSync to
 // workspace.fs.readDirectory without touching a single rule below.
 
+import { directoryUnreadable, type WarningSink } from '../warnings';
 import { join, normalize, relative } from '../runtime/path';
 
 /** One directory entry, reduced to the two facts the walk needs. */
@@ -66,6 +67,7 @@ export const REFERENCEABLE_MAX_DEPTH = 3;
  */
 export const REFERENCEABLE_MAX_RESULTS = 200;
 
+/** Options of `collectReferenceableFiles`: depth and result limits, a cancellation probe and a sink for warnings. */
 export interface CollectOptions {
   maxDepth?: number;
   maxResults?: number;
@@ -75,6 +77,8 @@ export interface CollectOptions {
    * after that is pure waste -- the answer is already unwanted.
    */
   isCancelled?: () => boolean;
+  /** Told about each directory that could not be read; without it the walk skips them silently. */
+  onWarning?: WarningSink;
 }
 
 /**
@@ -105,7 +109,7 @@ export async function collectReferenceableFiles(
       // keep the rest. Completion degrading to "fewer suggestions" beats
       // throwing into VS Code's completion pipeline, and the synchronous walk
       // this replaces swallowed readdirSync failures the same way.
-      console.warn(`Failed to read directory ${dir}:`, e instanceof Error ? e.message : e);
+      options.onWarning?.(directoryUnreadable(dir, e));
       return;
     }
     for (const entry of entries) {

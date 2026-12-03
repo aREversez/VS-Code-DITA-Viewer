@@ -21,9 +21,13 @@ import { renderTopicXml } from './editor/topicRender';
 import { collectMapEntries, getMapTitleText } from './render/mapTypeMap';
 import type { MapEntry, RoleLabelFormatter } from './render/mapTypeMap';
 import type { RefErrorTexts } from './render/refErrorTexts';
-import { pruneExcluded } from './profiling';
+import { ditavalProfileAttrs, pruneExcluded } from './profiling';
 import type { ProfileFilter } from './profiling';
 
+/**
+ * Input of `renderBookXml`: the map's text and folder, and the optional key map, filter, labels and resource
+ * URL mapping.
+ */
 export interface BookXmlRenderInput {
   /** The map's source text. */
   xml: string;
@@ -76,6 +80,10 @@ export interface BookXmlRenderInput {
   refErrorTexts?: Partial<RefErrorTexts>;
 }
 
+/**
+ * Result of `renderBookXml`: the page HTML, the map's title when it has one, and the topic files shown in
+ * reading order.
+ */
 export interface BookXmlRenderResult {
   html: string;
   /** The map's own title, when it has one. */
@@ -125,6 +133,10 @@ function headingLevelFor(entry: MapEntry, base: number): number {
   return Math.min(6, Math.max(1, base + entry.depth));
 }
 
+/**
+ * Renders a map and every topic it reaches as one HTML page, in reading order. Returns the HTML, the map's
+ * title and the topic files that were read.
+ */
 export function renderBookXml(input: BookXmlRenderInput): BookXmlRenderResult {
   const doc: DitaDocument = parseDitamap(preprocessEntities(input.xml));
   const dependencies = input.collectDependencies ?? new Set<string>();
@@ -206,6 +218,9 @@ export function renderBookXml(input: BookXmlRenderInput): BookXmlRenderResult {
       markConrefs: true,
       refErrors: true,
       refErrorTexts: input.refErrorTexts,
+      // Profiled content inside a topic is stamped for the host to hide, and a
+      // specialization the filter names is part of it.
+      extraProfilingAttrs: ditavalProfileAttrs(input.filter?.ditaval),
     });
     if (result.error !== undefined) {
       sections.push(`<p class="dita-book-error">${escapeHtml(result.error)}</p>`);

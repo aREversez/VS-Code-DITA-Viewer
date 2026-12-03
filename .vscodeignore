@@ -17,6 +17,7 @@ dist-test/**
 dist-test-visual/**
 scripts/**
 packages/**
+examples/**
 .github/**
 tsconfig.json
 tsconfig.e2e.json

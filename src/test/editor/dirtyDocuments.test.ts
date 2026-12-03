@@ -16,13 +16,15 @@ import {
   extractBookSearchEntry,
 } from '../../editor/bookSearchIndex';
 import {
+  parseDitamap,
+} from '@dita-viewer/core';
+import {
   setSourceOverlay,
   clearSourceOverlay,
   clearAllSourceOverlays,
   trackSourceReads,
   dependsOn,
-  parseDitamap,
-} from '@dita-viewer/core';
+} from '@dita-viewer/core/internal';
 
 /**
  * A topic that is open and modified in an editor but not saved. Everything

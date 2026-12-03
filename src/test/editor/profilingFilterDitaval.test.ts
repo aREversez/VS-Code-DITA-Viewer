@@ -1,5 +1,6 @@
 import * as assert from 'assert';
-import { isExcluded, parseDitaval, profileValuesOfKeys } from '@dita-viewer/core';
+import { ditavalFlagFor, isExcluded, parseDitaval, profileValuesOfKeys } from '@dita-viewer/core';
+import { PROFILE_ATTRS, ditavalProfileAttrs } from '@dita-viewer/core/internal';
 import { getProfilingFilterScript } from '../../editor/webview/profilingFilterScript';
 
 /**
@@ -12,8 +13,9 @@ import { getProfilingFilterScript } from '../../editor/webview/profilingFilterSc
  * preview applies -- on the same markup.
  */
 
-interface Rule { att: string; val?: string; action: string }
-interface WebviewDitaval { name: string; rules: Rule[]; error?: string }
+interface FlagDetails { color?: string; backcolor?: string; style?: string[]; startText?: string; endText?: string }
+interface Rule { att: string; val?: string; action: string; flag?: FlagDetails }
+interface WebviewDitaval { name: string; rules: Rule[]; defaultAction?: string; styleConflict?: { color?: string; backcolor?: string }; error?: string }
 
 class FakeEl {
   children: FakeEl[] = [];
@@ -35,6 +37,7 @@ class FakeEl {
   appendChild(child: FakeEl): FakeEl { this.children.push(child); return child; }
   remove(): void { this.removed = true; }
   setAttribute(name: string, value: string): void { this.attrs[name] = value; }
+  removeAttribute(name: string): void { delete this.attrs[name]; }
   getAttribute(name: string): string | null { return name in this.attrs ? this.attrs[name] : null; }
   addEventListener(type: string, fn: (e: unknown) => void): void { (this.listeners[type] ||= []).push(fn); }
   getBoundingClientRect(): { bottom: number } { return { bottom: 30 }; }
@@ -47,7 +50,12 @@ const keysOf = (attrs: Record<string, string>): string =>
     .flatMap(([att, raw]) => raw.split(/\s+/).filter(Boolean).map((v) => `${encodeURIComponent(att)}:${encodeURIComponent(v)}`))
     .join(',');
 
-const ditaval = (name: string, rules: Rule[], error?: string): WebviewDitaval => ({ name, rules, ...(error ? { error } : {}) });
+const ditaval = (name: string, rules: Rule[], error?: string, defaultAction?: string): WebviewDitaval => ({
+  name,
+  rules,
+  ...(defaultAction ? { defaultAction } : {}),
+  ...(error ? { error } : {}),
+});
 const exclude = (att: string, val?: string): Rule => (val === undefined ? { att, action: 'exclude' } : { att, val, action: 'exclude' });
 
 function setup(profiled: Array<Record<string, string>>, seeded: WebviewDitaval | null = null) {
@@ -156,6 +164,28 @@ describe('Filter panel: DITAVAL layer', () => {
     assert.deepStrictEqual(t.hidden(), [false, true]);
   });
 
+  // DITA 1.3.2 langRef/ditaval/ditaval-val: a prop with no att "sets a default action of exclude for every
+  // prop value"; the host hands it over as `defaultAction`, apart from the rules.
+  it('lets a global default exclude whatever the file does not mention, and an include override it', () => {
+    const rules: Rule[] = [{ att: 'audience', val: 'novice', action: 'include' }];
+    const t = setup([{ audience: 'novice' }, { audience: 'expert' }, { platform: 'linux' }, {}], ditaval('a.ditaval', rules, undefined, 'exclude'));
+    assert.deepStrictEqual(t.hidden(), [false, true, true, false]);
+    assert.strictEqual(t.api.pfBtn().style['background'], 'var(--color-profiling-label-bg)', 'the button lights: the file acts');
+  });
+
+  it('lets an attribute default beat the global default, and never reaches status or rev', () => {
+    const rules: Rule[] = [{ att: 'platform', action: 'include' }];
+    const t = setup([{ platform: 'linux' }, { audience: 'a' }, { status: 'draft' }, { rev: '2' }], ditaval('a.ditaval', rules, undefined, 'exclude'));
+    assert.deepStrictEqual(t.hidden(), [false, true, false, false]);
+  });
+
+  it('a global default of include, flag or passthrough hides nothing', () => {
+    for (const action of ['include', 'flag', 'passthrough']) {
+      const t = setup([{ audience: 'a' }], ditaval('a.ditaval', [], undefined, action));
+      assert.deepStrictEqual(t.hidden(), [false], action);
+    }
+  });
+
   it('never acts on base, importance, rev or status, as DITA-OT does not', () => {
     const rules: Rule[] = [exclude('status', 'draft'), exclude('rev'), exclude('importance', 'high'), exclude('base')];
     const t = setup([{ status: 'draft' }, { rev: '2' }, { importance: 'high' }, { base: 'x' }], ditaval('a.ditaval', rules));
@@ -242,6 +272,16 @@ describe('Filter panel: DITAVAL layer', () => {
       ['two attributes', '<val><prop att="audience" val="admin" action="exclude"/><prop att="product" val="pro" action="exclude"/></val>'],
       ['non-filterable attribute', '<val><prop att="status" val="draft" action="exclude"/></val>'],
       ['generalised attribute', '<val><prop att="region" val="eu" action="exclude"/></val>'],
+      // Step 8b-4: the renderer stamps region="eu" written directly once the
+      // DITAVAL names it; the webview reads the stamp by name, like the core.
+      ['specialization written as its own attribute', '<val><prop att="region" val="eu" action="exclude"/></val>'],
+      // The global default (a prop with no att).
+      ['global default exclude', '<val><prop action="exclude"/></val>'],
+      ['global default exclude, include some values', '<val><prop action="exclude"/><prop att="audience" val="user" action="include"/><prop att="product" val="pro" action="include"/></val>'],
+      ['global default exclude, an attribute default includes', '<val><prop action="exclude"/><prop att="platform" action="include"/></val>'],
+      ['global default exclude, a specialization included', '<val><prop action="exclude"/><prop att="region" val="us" action="include"/></val>'],
+      ['global default include', '<val><prop action="include"/><prop att="audience" val="admin" action="exclude"/></val>'],
+      ['specialization excluded by default, one value kept', '<val><prop att="region" action="exclude"/><prop att="region" val="us" action="include"/></val>'],
     ];
     const pages: Array<Record<string, string>> = [
       {},
@@ -257,15 +297,125 @@ describe('Filter panel: DITAVAL layer', () => {
       { props: 'region(eu)' },
       { props: 'misc region(eu)' },
       { audience: 'admin', platform: 'linux' },
+      { region: 'eu' },
+      { region: 'eu us' },
+      { region: 'us' },
+      { region: 'eu', audience: 'admin' },
     ];
     for (const [name, xml] of files) {
       it(`${name}: every page element is judged as the core judges it`, () => {
         const parsed = parseDitaval(xml);
         assert.strictEqual(parsed.error, undefined);
-        const payload = ditaval('f.ditaval', parsed.rules.map((r) => (r.val === undefined ? { att: r.att, action: r.action } : { att: r.att, val: r.val, action: r.action })));
-        const t = setup(pages, payload);
-        const expected = pages.map((attrs) => isExcluded(profileValuesOfKeys(keysOf(attrs)), { ditaval: parsed }));
+        const payload = ditaval('f.ditaval', parsed.rules.map((r) => (r.val === undefined ? { att: r.att, action: r.action } : { att: r.att, val: r.val, action: r.action })), undefined, parsed.defaultAction);
+        // The renderer stamps the ten profiling attributes and the names the file adds, nothing else; a
+        // global default makes that matter, because it acts on every value the script is shown.
+        const named = ditavalProfileAttrs(parsed);
+        const stamped = pages.map((attrs) =>
+          Object.fromEntries(Object.entries(attrs).filter(([att]) => (PROFILE_ATTRS as readonly string[]).includes(att) || named.includes(att))),
+        );
+        const t = setup(stamped, payload);
+        const expected = stamped.map((attrs) => isExcluded(profileValuesOfKeys(keysOf(attrs), named), { ditaval: parsed }));
         assert.deepStrictEqual(t.hidden(), expected);
+      });
+    }
+  });
+});
+
+describe('Filter panel: DITAVAL flags', () => {
+  /** What an element shows of its flag, in the terms the core's DitavalFlag uses. */
+  const shown = (el: FakeEl): FlagDetails => {
+    const out: FlagDetails = {};
+    if (el.style['color']) out.color = el.style['color'];
+    if (el.style['backgroundColor']) out.backcolor = el.style['backgroundColor'];
+    const style = ['bold', 'italics', 'underline', 'double-underline', 'overline'].filter((s) => el.classes.has(`flag__style--${s}`));
+    if (style.length > 0) out.style = style;
+    if (el.attrs['data-flag-start']) out.startText = el.attrs['data-flag-start'];
+    if (el.attrs['data-flag-end']) out.endText = el.attrs['data-flag-end'];
+    return out;
+  };
+  const flagRule = (att: string, val: string | undefined, flag: FlagDetails): Rule => ({ att, ...(val === undefined ? {} : { val }), action: 'flag', flag });
+
+  it('draws nothing without a file, or for a file with no flags', () => {
+    const t = setup([{ audience: 'admin' }]);
+    assert.deepStrictEqual(shown(t.elements[0]), {});
+    const u = setup([{ audience: 'admin' }], ditaval('f', [exclude('audience', 'user')]));
+    assert.deepStrictEqual(shown(u.elements[0]), {});
+  });
+
+  it('draws the color, background, style and start/end text of a flagged value, and only on that element', () => {
+    const t = setup(
+      [{ platform: 'linux' }, { platform: 'windows' }],
+      ditaval('f', [flagRule('platform', 'linux', { color: 'red', backcolor: '#eee', style: ['bold', 'underline'], startText: 'LINUX', endText: 'END' })]),
+    );
+    assert.deepStrictEqual(shown(t.elements[0]), { color: 'red', backcolor: '#eee', style: ['bold', 'underline'], startText: 'LINUX', endText: 'END' });
+    assert.deepStrictEqual(shown(t.elements[1]), {});
+  });
+
+  it('draws a revprop flag on rev, which the include/exclude lookup never reads', () => {
+    const t = setup([{ rev: 'r2' }], ditaval('f', [flagRule('rev', 'r2', { backcolor: 'green' })]));
+    assert.deepStrictEqual(shown(t.elements[0]), { backcolor: 'green' });
+  });
+
+  it('draws the style-conflict color when two flags disagree', () => {
+    const rules = [flagRule('platform', 'linux', { color: 'red' }), flagRule('platform', 'mac', { color: 'blue' })];
+    const t = setup([{ platform: 'linux mac' }], { ...ditaval('f', rules), styleConflict: { color: 'black' } });
+    assert.deepStrictEqual(shown(t.elements[0]), { color: 'black' });
+  });
+
+  it('takes a flag back when the file is cleared or replaced, and puts the new one on', () => {
+    const t = setup([{ platform: 'linux' }], ditaval('a', [flagRule('platform', 'linux', { color: 'red', style: ['bold'], startText: 'S' })]));
+    t.send({ type: 'setDitaval', ditaval: ditaval('b', [flagRule('platform', 'linux', { backcolor: 'blue' })]) });
+    assert.deepStrictEqual(shown(t.elements[0]), { backcolor: 'blue' });
+    t.send({ type: 'setDitaval', ditaval: null });
+    assert.deepStrictEqual(shown(t.elements[0]), {});
+  });
+
+  it('leaves the inline style of an element it never flagged alone', () => {
+    const t = setup([{ platform: 'linux' }], ditaval('f', [exclude('audience', 'x')]));
+    t.elements[0].style['color'] = 'purple';
+    t.send({ type: 'setDitaval', ditaval: ditaval('g', [exclude('audience', 'y')]) });
+    assert.strictEqual(t.elements[0].style['color'], 'purple');
+  });
+
+  describe('agrees with the core', () => {
+    const files: Array<[string, string]> = [
+      ['a value and an attribute default', '<val><prop att="platform" val="linux" action="flag" color="red" style="bold"/><prop att="platform" action="flag" style="italics"/></val>'],
+      ['own rule not a flag beats the default', '<val><prop att="audience" action="flag" color="red"/><prop att="audience" val="admin" action="include"/></val>'],
+      ['conflict colors', '<val><prop att="platform" val="linux" action="flag" color="red" backcolor="#111"/><prop att="platform" val="windows" action="flag" color="blue" backcolor="#222"/><style-conflict foreground-conflict-color="black"/></val>'],
+      ['no conflict color: first wins', '<val><prop att="platform" val="linux" action="flag" color="red"/><prop att="platform" val="windows" action="flag" color="blue"/></val>'],
+      ['start and end text across attributes', '<val><prop att="audience" val="admin" action="flag"><startflag><alt-text>A</alt-text></startflag></prop><prop att="product" val="pro" action="flag"><endflag><alt-text>P</alt-text></endflag></prop></val>'],
+      ['revprop', '<val><revprop val="r2" action="flag" color="green" style="overline"/></val>'],
+      ['revprop with no val is the default, its own value wins', '<val><revprop action="flag" color="gray"/><revprop val="r2" action="flag" color="green"/></val>'],
+      ['specialization', '<val><prop att="region" val="eu" action="flag" color="orange"/></val>'],
+      ['status is not read', '<val><prop att="status" val="draft" action="flag" color="red"/></val>'],
+    ];
+    const pages: Array<Record<string, string>> = [
+      {},
+      { audience: 'admin' },
+      { audience: 'admin user' },
+      { platform: 'linux' },
+      { platform: 'linux windows' },
+      { platform: 'windows', product: 'pro' },
+      { audience: 'admin', product: 'pro' },
+      { rev: 'r2' },
+      { rev: 'r1' },
+      { status: 'draft' },
+      { props: 'region(eu)' },
+      { region: 'eu' },
+    ];
+    for (const [name, xml] of files) {
+      it(`${name}: every page element shows what the core resolves`, () => {
+        const parsed = parseDitaval(xml);
+        assert.strictEqual(parsed.error, undefined);
+        const payload: WebviewDitaval = { name: 'f', rules: parsed.rules as Rule[], ...(parsed.styleConflict ? { styleConflict: parsed.styleConflict } : {}) };
+        const named = ditavalProfileAttrs(parsed);
+        const stamped = pages.map((attrs) =>
+          Object.fromEntries(Object.entries(attrs).filter(([att]) => (PROFILE_ATTRS as readonly string[]).includes(att) || named.includes(att))),
+        );
+        const t = setup(stamped, payload);
+        const expected = stamped.map((attrs) => ditavalFlagFor(parsed, profileValuesOfKeys(keysOf(attrs), named)) ?? {});
+        assert.deepStrictEqual(t.elements.map(shown), expected);
+        if (!name.endsWith('is not read')) assert.ok(expected.some((e) => Object.keys(e).length > 0), 'the table must exercise a flag');
       });
     }
   });

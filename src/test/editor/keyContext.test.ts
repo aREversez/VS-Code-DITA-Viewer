@@ -9,7 +9,7 @@ import {
   reportKeyContextMissing,
   onKeyContextMissing,
 } from '../../editor/keyContext';
-import { keySourceMaps, isKeyContextAvailable } from '@dita-viewer/core';
+import { keySourceMaps, isKeyContextAvailable } from '@dita-viewer/core/internal';
 
 describe('keyContext state', () => {
   afterEach(() => {

@@ -2,7 +2,8 @@ import * as assert from 'assert';
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, statSync, utimesSync, writeFileSync } from 'fs';
 import { tmpdir } from 'os';
 import { join, resolve } from 'path';
-import { buildKeySpace, collectMapEntries, type MapEntry, parseDitamap, preprocessEntities } from '@dita-viewer/core';
+import { parseDitamap, preprocessEntities } from '@dita-viewer/core';
+import { buildKeySpace, collectMapEntries, type MapEntry } from '@dita-viewer/core/internal';
 import {
   renderBookPlaceholder,
   renderBookError,
@@ -1790,5 +1791,32 @@ describe('key scopes in Book and Docsite rendering', () => {
     const manifest = buildBookNavManifest(entries, dir);
     assert.deepStrictEqual(sitePageKeyScope(manifest, join(dir, 'one.dita')), [['s2']]);
     assert.strictEqual(sitePageKeyScope(manifest, join(dir, 'nobody.dita')), undefined);
+  });
+});
+
+
+// Step 8b-4: the book assembly hands the names a DITAVAL adds to renderTopicCached,
+// which stamps (and caches apart) a directly-written props specialization.
+describe('renderBookParts and the attribute names of a DITAVAL', () => {
+  let dir: string;
+  beforeEach(() => {
+    dir = mkdtempSync(join(tmpdir(), 'book-extra-profiling-'));
+    mkdirSync(join(dir, 'topics'));
+    writeFileSync(join(dir, 'topics', 'a.dita'), '<topic id="a"><title>A</title><body><p region="emea">m1</p><p>m2</p></body></topic>');
+    clearTopicRenderCache();
+  });
+  afterEach(() => rmSync(dir, { recursive: true, force: true }));
+
+  const keyMap = new Map<string, string>();
+  const stamps = (extra?: readonly string[]): string[] => {
+    const entries = collectMapEntries(parseMap('<map><topicref href="topics/a.dita"/></map>').root, () => undefined);
+    const parts = renderBookParts({ entries, docDir: dir, keyMap, fileToWebviewUri: (p) => p, uiLanguage: 'en', extraProfilingAttrs: extra });
+    return parts.flatMap((p) => [...p.html.matchAll(/data-profile-keys="([^"]*)"/g)].map((m) => m[1]));
+  };
+
+  it('stamps what the filter names, and never serves the plain render for it or the reverse', () => {
+    assert.deepStrictEqual(stamps(), []);
+    assert.deepStrictEqual(stamps(['region']), ['region:emea']);
+    assert.deepStrictEqual(stamps(), []);
   });
 });

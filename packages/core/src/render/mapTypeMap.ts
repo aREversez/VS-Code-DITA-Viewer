@@ -21,7 +21,8 @@ function getAttr(node: DitaNode, name: string): string | undefined {
   return node.attributes?.[name];
 }
 
-type ResolveKey = (key: string) => string | undefined;
+/** Looks a key up for the functions that name a map entry or extract text: its text, or undefined when the key has none. */
+export type ResolveKey = (key: string) => string | undefined;
 
 // BookMap topicref specializations carry structural semantics beyond a plain
 // reference — surface them as role badges in tree view / sidebar / entries
@@ -205,6 +206,7 @@ export function getDisplayName(node: DitaNode, resolveKey?: ResolveKey): string 
   return getDisplayNameInfo(node, resolveKey).text;
 }
 
+/** Options of `getDisplayNameInfo`. */
 export interface DisplayNameOptions {
   /**
    * Whether topicmeta > keywords > keyword may name the entry (default true).
@@ -293,12 +295,12 @@ function isNavigable(node: DitaNode): boolean {
  * cascaded set for the Filter panel to hide inherited-only rows too; only
  * the visible chrome is scoped to what a node declares for itself.
  */
-function ownProfilingMarkup(node: DitaNode): { boxClass: string; label: string } {
-  const own = mergeProfilingAttrs(node.attributes, {});
-  const ownKeys = profilingKeysAttr(own);
+function ownProfilingMarkup(node: DitaNode, extra: readonly string[] | undefined): { boxClass: string; label: string } {
+  const own = mergeProfilingAttrs(node.attributes, {}, extra);
+  const ownKeys = profilingKeysAttr(own, extra);
   return {
     boxClass: ownKeys ? ' profiled' : '',
-    label: ownKeys ? `<span class="profiling-label">${profilingChipsHtml(own)}</span>` : '',
+    label: ownKeys ? `<span class="profiling-label">${profilingChipsHtml(own, extra)}</span>` : '',
   };
 }
 
@@ -329,7 +331,7 @@ function renderRef(node: DitaNode, ctx: MapRenderContext, renderChildren: (node:
   // for the same attribute name. Children inherit this merged result, not
   // just this node's own attributes, so a.dita's rule reaches grandchildren
   // through b.dita even if b.dita sets nothing of its own.
-  const effectiveProfiling = mergeProfilingAttrs(node.attributes, ctx.inheritedProfiling || {});
+  const effectiveProfiling = mergeProfilingAttrs(node.attributes, ctx.inheritedProfiling || {}, ctx.extraProfilingAttrs);
   // Children of a topicref are one level deeper
   const childCtx: MapRenderContext = { ...ctx, depth: depth + 1, inheritedProfiling: effectiveProfiling };
   const childrenHtml = renderChildrenForNode(node, childCtx, renderChildren);
@@ -342,9 +344,9 @@ function renderRef(node: DitaNode, ctx: MapRenderContext, renderChildren: (node:
   // around a topicref's own attribute, enclosing its whole subtree with
   // the label appearing once at the bottom, rather than re-labeling every
   // descendant with the same inherited chip.
-  const profileKeys = profilingKeysAttr(effectiveProfiling);
+  const profileKeys = profilingKeysAttr(effectiveProfiling, ctx.extraProfilingAttrs);
   const profileAttr = profileKeys ? safeAttr('data-profile-keys', profileKeys) : '';
-  const { boxClass, label: profileLabel } = ownProfilingMarkup(node);
+  const { boxClass, label: profileLabel } = ownProfilingMarkup(node, ctx.extraProfilingAttrs);
 
   const icon = nav
     ? '<span class="map-tree-icon map-tree-icon--file" aria-hidden="true">\u{1F4C4}</span>'
@@ -393,6 +395,8 @@ export interface MapRenderContext {
    * passing it down to its children.
    */
   inheritedProfiling?: Record<string, string>;
+  /** See RenderContext.extraProfilingAttrs: names a DITAVAL adds to the ten. */
+  extraProfilingAttrs?: readonly string[];
 }
 
 /**
@@ -429,7 +433,7 @@ const MAP_BASE_TYPE_RENDERERS: Record<string, Renderer> = {
     );
     // A select-att set directly on <map> (rare, but valid DITA) applies as
     // the baseline every top-level topicref inherits from.
-    const effectiveProfiling = mergeProfilingAttrs(node.attributes, ctx.inheritedProfiling || {});
+    const effectiveProfiling = mergeProfilingAttrs(node.attributes, ctx.inheritedProfiling || {}, ctx.extraProfilingAttrs);
     const bodyCtx: MapRenderContext = { ...ctx, inheritedProfiling: effectiveProfiling };
     const bodyHtml = bodyChildren
       .filter((c) => c.type === 'element')
@@ -447,12 +451,12 @@ const MAP_BASE_TYPE_RENDERERS: Record<string, Renderer> = {
   'map/topicref': renderRef,
   'map/topichead': (node, ctx, renderChildren) => {
     const displayName = getDisplayName(node, ctx.resolveKey);
-    const effectiveProfiling = mergeProfilingAttrs(node.attributes, ctx.inheritedProfiling || {});
+    const effectiveProfiling = mergeProfilingAttrs(node.attributes, ctx.inheritedProfiling || {}, ctx.extraProfilingAttrs);
     const childCtx: MapRenderContext = { ...ctx, depth: (ctx.depth ?? 0) + 1, inheritedProfiling: effectiveProfiling };
     const childrenHtml = renderChildrenForNode(node, childCtx, renderChildren);
-    const profileKeys = profilingKeysAttr(effectiveProfiling);
+    const profileKeys = profilingKeysAttr(effectiveProfiling, ctx.extraProfilingAttrs);
     const profileAttr = profileKeys ? safeAttr('data-profile-keys', profileKeys) : '';
-    const { boxClass, label: profileLabel } = ownProfilingMarkup(node);
+    const { boxClass, label: profileLabel } = ownProfilingMarkup(node, ctx.extraProfilingAttrs);
     return `<li class="map-tree-item map-tree-item--head${boxClass}" role="treeitem"${profileAttr}>
       <span class="map-tree-label map-tree-label--head">${escapeAttr(displayName)}</span>
       ${childrenHtml ? `<ul class="map-tree" role="group">${childrenHtml}</ul>` : ''}
@@ -462,7 +466,7 @@ const MAP_BASE_TYPE_RENDERERS: Record<string, Renderer> = {
   'map/topicgroup': (node, ctx, renderChildren) => {
     // topicgroup has no navtitle/entry of its own, but it can still carry
     // select-atts that its topicref children should inherit.
-    const effectiveProfiling = mergeProfilingAttrs(node.attributes, ctx.inheritedProfiling || {});
+    const effectiveProfiling = mergeProfilingAttrs(node.attributes, ctx.inheritedProfiling || {}, ctx.extraProfilingAttrs);
     const childCtx: MapRenderContext = { ...ctx, inheritedProfiling: effectiveProfiling };
     const childrenHtml = renderChildrenForNode(node, childCtx, renderChildren);
     // No visible label of its own (topicgroup is purely a profiling
@@ -479,12 +483,12 @@ const MAP_BASE_TYPE_RENDERERS: Record<string, Renderer> = {
     const displayName = node.tagName
       ? node.tagName.charAt(0).toUpperCase() + node.tagName.slice(1)
       : '(unnamed)';
-    const effectiveProfiling = mergeProfilingAttrs(node.attributes, ctx.inheritedProfiling || {});
+    const effectiveProfiling = mergeProfilingAttrs(node.attributes, ctx.inheritedProfiling || {}, ctx.extraProfilingAttrs);
     const childCtx: MapRenderContext = { ...ctx, inheritedProfiling: effectiveProfiling };
     const childrenHtml = renderChildrenForNode(node, childCtx, renderChildren);
-    const profileKeys = profilingKeysAttr(effectiveProfiling);
+    const profileKeys = profilingKeysAttr(effectiveProfiling, ctx.extraProfilingAttrs);
     const profileAttr = profileKeys ? safeAttr('data-profile-keys', profileKeys) : '';
-    const { boxClass, label: profileLabel } = ownProfilingMarkup(node);
+    const { boxClass, label: profileLabel } = ownProfilingMarkup(node, ctx.extraProfilingAttrs);
     return `<li class="map-tree-item map-tree-item--structural${boxClass}" role="treeitem"${profileAttr}>
       <span class="map-tree-label map-tree-label--structural">${escapeAttr(displayName)}</span>
       ${childrenHtml ? `<ul class="map-tree" role="group">${childrenHtml}</ul>` : ''}
@@ -569,6 +573,29 @@ export function isDitamapRef(node: DitaNode): boolean {
   if (!href || !isLocalHref(href, node.attributes?.scope)) return false;
   const pathPart = href.split('#')[0].toLowerCase();
   return pathPart.endsWith('.ditamap') || node.attributes?.format === 'ditamap';
+}
+
+/**
+ * Every ditamap-ref element in the tree, in document order (see isDitamapRef
+ * for what counts as one). collectMapEntries treats those elements as
+ * transparent wrappers on the assumption expandDitamapRefs has spliced the
+ * referenced map's children in already, so an UNexpanded tree -- a map read
+ * straight off disk -- would carry no record of the submap reference at all.
+ * "Find Maps Referencing This File" reads maps unexpanded on purpose (a
+ * submap should surface as "referenced by the parent map's <mapref>", not be
+ * re-attributed to the parent), so it lists these beside the entries. The
+ * wrapper keeps its own href after expansion, and the spliced children may
+ * pull in further submaps of their own, so this walks on into them.
+ */
+export function collectDitamapRefs(root: DitaNode): DitaNode[] {
+  const out: DitaNode[] = [];
+  const walk = (node: DitaNode): void => {
+    if (node.type !== 'element') return;
+    if (isDitamapRef(node)) out.push(node);
+    for (const child of node.children || []) walk(child);
+  };
+  walk(root);
+  return out;
 }
 
 export interface MapEntry {
@@ -718,7 +745,7 @@ export function collectMapEntries(
 
 export function renderMapDocument(
   root: DitaNode,
-  options: { docDir: string; resolveKey?: ResolveKey; roleFormat?: RoleLabelFormatter; treeLabel?: string },
+  options: { docDir: string; resolveKey?: ResolveKey; roleFormat?: RoleLabelFormatter; treeLabel?: string; extraProfilingAttrs?: readonly string[] },
 ): string {
   function renderElement(node: DitaNode, ctx: MapRenderContext): string {
     if (node.type === 'text') return '';
@@ -736,6 +763,7 @@ export function renderMapDocument(
     roleLabel: createBookRoleLabeler(options.roleFormat),
     depth: 0,
     treeLabel: options.treeLabel,
+    extraProfilingAttrs: options.extraProfilingAttrs,
   };
 
   return renderElement(root, ctx);

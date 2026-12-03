@@ -9,6 +9,7 @@
 
 import type { WalkEntry } from './language/referenceableFiles';
 
+/** Size and modification time of a file, as a `FileSystem` reports them. */
 export interface FileStat {
   readonly size: number;
   readonly mtimeMs: number;
@@ -33,6 +34,7 @@ export interface FileSystem {
   realPath?(path: string): string;
 }
 
+/** Path operations for the file names a host uses, in the flavour of its platform (POSIX or Windows). */
 export interface PathOps {
   readonly sep: string;
   /** Replaces `process.platform === 'win32'` lower-casing: false means path keys are lower-cased. */
@@ -46,6 +48,7 @@ export interface PathOps {
   extname(path: string): string;
 }
 
+/** What core needs from its host: a `FileSystem` and `PathOps`. Core reads and never writes. */
 export interface Platform {
   readonly fs: FileSystem;
   readonly path: PathOps;

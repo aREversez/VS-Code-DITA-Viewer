@@ -2,10 +2,12 @@ import * as vscode from 'vscode';
 import {
   parseDitamap,
   preprocessEntities,
+} from '@dita-viewer/core';
+import {
   renderMapDocument,
   collectMapEntries,
   trackSourceReads,
-} from '@dita-viewer/core';
+} from '@dita-viewer/core/internal';
 import { openSourceBesidePreview } from './sourceEditorOpener';
 import { discoverTemplates, discoverTemplateRoots, templateDisplayName, templateWantsOutline, SiteTemplate, TemplateRoot } from './siteTemplates';
 import { buildTemplateStyleText, templateBodyAttrs, templateDataAttr } from './templateStyle';
@@ -29,7 +31,7 @@ import { basename, dirname, join, resolve } from 'path';
 import { randomBytes } from 'crypto';
 import { readForDocument, writeForDocument } from './perDocumentState';
 import { MAP_VIEW_STATE_KEY, parseMapViewState } from './mapViewState';
-import { ditavalForDocument, handleDitavalRequest, isDitavalRequest } from './profilingDitaval';
+import { ditavalForDocument, extraProfilingAttrsForDocument, handleDitavalRequest, isDitavalRequest, profilingAttrsChanged } from './profilingDitaval';
 import { refErrorTexts } from './refErrorTexts';
 
 // Test-only hook: see the identical comment in DitaViewerProvider.ts.
@@ -190,7 +192,7 @@ export class MapViewerProvider implements vscode.CustomTextEditorProvider {
         return built.error !== undefined ? undefined : { manifest: built.manifest, keyMap: built.keyMap, bookMembers: built.bookMembers };
       },
       renderSiteHome: (manifest) => this.renderSiteHomeContent(document, manifest),
-      renderSiteTopic: (absPath, keyMap, bookMembers, keyScope) => this.renderSiteTopicContent(absPath, webview, keyMap, bookMembers, keyScope),
+      renderSiteTopic: (absPath, keyMap, bookMembers, keyScope) => this.renderSiteTopicContent(absPath, webview, keyMap, bookMembers, keyScope, extraProfilingAttrsForDocument(this.context.globalState, document.uri)),
       readViewState: () => parseMapViewState(readForDocument(this.context.globalState, MAP_VIEW_STATE_KEY, document.uri)),
       writeViewState: (state) => writeForDocument(this.context.globalState, MAP_VIEW_STATE_KEY, document.uri, state),
       recordRenderedHtml: (html) => {
@@ -248,7 +250,7 @@ export class MapViewerProvider implements vscode.CustomTextEditorProvider {
         return;
       case MSG_CHOOSE_DITAVAL:
       case MSG_CLEAR_DITAVAL:
-        void this.handleDitaval(message.type, document, webviewPanel);
+        void this.handleDitaval(message.type, document, webviewPanel, panel);
         return;
       case MSG_REQUEST_FULL_RENDER:
         // The webview declined a patch: its DOM does not match the baseline
@@ -269,15 +271,21 @@ export class MapViewerProvider implements vscode.CustomTextEditorProvider {
    * this map, and tell the webview what to apply. A post rather than a render,
    * so the panel keeps its place in Outline, Book and Docsite view alike.
    */
-  private async handleDitaval(type: string, document: vscode.TextDocument, webviewPanel: vscode.WebviewPanel): Promise<void> {
+  private async handleDitaval(type: string, document: vscode.TextDocument, webviewPanel: vscode.WebviewPanel, panel: MapPanelController): Promise<void> {
     if (!isDitavalRequest(type)) return;
+    const namesBefore = extraProfilingAttrsForDocument(this.context.globalState, document.uri);
     const outcome = await handleDitavalRequest(type, this.context.globalState, document);
     if (!outcome) return;
     try {
       void webviewPanel.webview.postMessage({ type: MSG_SET_DITAVAL, ditaval: outcome.ditaval });
     } catch {
       // The panel was closed while the file dialog was open.
+      return;
     }
+    // The rows and topics on screen were stamped for the previous file's names.
+    // When the new file names other attributes, re-render the content (not a
+    // reload) so the stamps match what the panel now filters on.
+    if (profilingAttrsChanged(namesBefore, extraProfilingAttrsForDocument(this.context.globalState, document.uri))) panel.requestUpdate('content');
   }
 
   private handleOpenTopic(message: { [key: string]: unknown }, document: vscode.TextDocument): void {
@@ -542,6 +550,7 @@ export class MapViewerProvider implements vscode.CustomTextEditorProvider {
     keyMap: Map<string, string>,
     bookMembers: ReadonlySet<string>,
     keyScope?: string[][],
+    extraProfilingAttrs?: readonly string[],
   ): { html: string; error?: undefined } | { html?: undefined; error: string } {
     const topicDir = dirname(absPath);
     const asWebviewUri = (relPath: string): string => {
@@ -561,6 +570,7 @@ export class MapViewerProvider implements vscode.CustomTextEditorProvider {
       bookMembers,
       keyScope,
       refErrorTexts: refErrorTexts(),
+      extraProfilingAttrs,
     });
     if (result.error) return { error: result.error };
     return { html: result.html };
@@ -704,7 +714,7 @@ export class MapViewerProvider implements vscode.CustomTextEditorProvider {
           // tracked -- the home page reads no topic file of its own.
           return { html: homeHtml, sidebarHtml, sidebarTreeHtml, resolvedSitePage, siteManifest: manifest, siteKeyMap: keyMap, siteBookMembers: bookMembers, pageFiles: new Set() };
         }
-        const pageTracked = trackSourceReads(() => this.renderSiteTopicContent(resolvedSitePage, webview, keyMap, bookMembers, sitePageKeyScope(manifest, resolvedSitePage)));
+        const pageTracked = trackSourceReads(() => this.renderSiteTopicContent(resolvedSitePage, webview, keyMap, bookMembers, sitePageKeyScope(manifest, resolvedSitePage), extraProfilingAttrsForDocument(this.context.globalState, document.uri)));
         const topic = pageTracked.result;
         if (topic.error !== undefined) return { error: topic.error };
         // manifest/keyMap/bookMembers go back to the caller too
@@ -738,6 +748,7 @@ export class MapViewerProvider implements vscode.CustomTextEditorProvider {
           resolveKey: (k) => keyMap.get(k),
           roleFormat: formatLocalizedRole,
           treeLabel: vscode.l10n.t('Document outline'),
+          extraProfilingAttrs: extraProfilingAttrsForDocument(this.context.globalState, document.uri),
         });
       }
       return { html: content, parts, sidebarHtml, sidebarTreeHtml };
@@ -1028,6 +1039,7 @@ ${shell.html}
       fileToWebviewUri: (absPath) => webview.asWebviewUri(vscode.Uri.file(absPath)).toString(),
       uiLanguage: vscode.env.language,
       refErrorTexts: refErrorTexts(),
+      extraProfilingAttrs: extraProfilingAttrsForDocument(this.context.globalState, document.uri),
     });
 
     // Book mode's own sidebar (nested-fold-and-highlight-plan.md item 1) --

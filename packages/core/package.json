@@ -1,7 +1,7 @@
 {
   "name": "@dita-viewer/core",
-  "version": "0.4.0",
-  "description": "Host-neutral DITA parsing and HTML rendering core, shared by the VS Code DITA Viewer and obsidian-dita.",
+  "version": "0.6.1",
+  "description": "Host-agnostic DITA engine: parsing, key and reference resolution, conditional processing, diagnostics, project analysis and HTML rendering. Shared by the VS Code DITA Viewer and obsidian-dita.",
   "keywords": [
     "dita",
     "dita-ot",
@@ -30,10 +30,20 @@
       "module": "./dist-esm/index.js",
       "default": "./dist/index.js"
     },
+    "./internal": {
+      "types": "./dist/internal.d.ts",
+      "module": "./dist-esm/internal.js",
+      "default": "./dist/internal.js"
+    },
     "./portable": {
       "types": "./dist/portable.d.ts",
       "module": "./dist-esm/portable.js",
       "default": "./dist/portable.js"
+    },
+    "./portable/internal": {
+      "types": "./dist/portableInternal.d.ts",
+      "module": "./dist-esm/portableInternal.js",
+      "default": "./dist/portableInternal.js"
     },
     "./node": {
       "types": "./dist/node/index.d.ts",
@@ -46,13 +56,17 @@
   "typesVersions": {
     "*": {
       "portable": ["dist/portable.d.ts"],
-      "node": ["dist/node/index.d.ts"]
+      "node": ["dist/node/index.d.ts"],
+      "internal": ["dist/internal.d.ts"],
+      "portable/internal": ["dist/portableInternal.d.ts"]
     }
   },
   "files": [
     "dist",
     "dist-esm",
     "styles",
+    "COVERAGE.md",
+    "CHANGELOG.md",
     "!dist/**/*.map"
   ],
   "scripts": {

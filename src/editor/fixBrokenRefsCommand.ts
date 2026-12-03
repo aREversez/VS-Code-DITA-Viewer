@@ -12,23 +12,26 @@
 // preselected: a name that differs in case only is a different file on a
 // case-sensitive file system, and several files of that name is a question.
 
+import { hostPath, hostPathKey } from '../hostPath';
 import * as vscode from 'vscode';
 import { existsSync } from 'fs';
 import { readFile } from 'fs/promises';
 import {
-  type ChosenFix,
   type FixPlan,
   type FixProposal,
-  MAX_INDEXED_FILES,
-  MAX_SCANNED_FILES,
   buildFileIndex,
   findBrokenRefs,
   proposeFixes,
+} from '@dita-viewer/core';
+import {
+  type ChosenFix,
+  MAX_INDEXED_FILES,
+  MAX_SCANNED_FILES,
   toRenames,
-} from './brokenRefs';
-import { type FileInput, computeRefEdits, stripBom } from './refRenameEdits';
+} from '@dita-viewer/core/internal';
+import { type FileInput, computeRefEdits } from '@dita-viewer/core';
+import { stripBom } from '@dita-viewer/core/internal';
 import { dirtyFileDocuments, openFileDocuments, saveRefEdits, workspaceEditForRefEdits } from './refEditWorkspaceEdit';
-import { normalizePathForCompare } from './mapReferenceTools';
 
 const FIX_CMD = 'ditaViewer.fixBrokenReferences';
 const SCAN_GLOB = '**/*.{dita,ditamap,xml}';
@@ -71,7 +74,7 @@ async function scanFiles(scope: vscode.Uri[] | undefined): Promise<{ uris: vscod
   const found: vscode.Uri[] = [];
   const seen = new Set<string>();
   const add = (uri: vscode.Uri): void => {
-    const key = normalizePathForCompare(uri.fsPath, process.platform);
+    const key = hostPathKey(uri.fsPath);
     if (seen.has(key)) return;
     seen.add(key);
     found.push(uri);
@@ -104,7 +107,7 @@ async function readScannedFiles(
 ): Promise<FileInput[]> {
   const files: FileInput[] = [];
   const readOne = async (uri: vscode.Uri): Promise<FileInput | undefined> => {
-    const normPath = normalizePathForCompare(uri.fsPath, process.platform);
+    const normPath = hostPathKey(uri.fsPath);
     const openDoc = openDocs.get(normPath);
     if (openDoc) return { path: uri.fsPath, text: openDoc.getText() };
     try {
@@ -124,7 +127,7 @@ async function readScannedFiles(
 function memoizedExists(): (p: string) => boolean {
   const cache = new Map<string, boolean>();
   return (p: string) => {
-    const key = normalizePathForCompare(p, process.platform);
+    const key = hostPathKey(p);
     const hit = cache.get(key);
     if (hit !== undefined) return hit;
     const answer = existsSync(p);
@@ -150,7 +153,7 @@ async function scan(scope: vscode.Uri[] | undefined): Promise<Scan | undefined> 
 
       const exists = memoizedExists();
       const broken = files.flatMap((file) =>
-        findBrokenRefs({ file, exists, platform: process.platform }),
+        findBrokenRefs({ file, exists, pathOps: hostPath }),
       );
       if (broken.length === 0) {
         return { files, textBySource: new Map(), openDocs, plan: { proposals: [], moves: [] }, truncated, indexComplete: true };
@@ -168,16 +171,16 @@ async function scan(scope: vscode.Uri[] | undefined): Promise<Scan | undefined> 
         broken,
         index: buildFileIndex(
           indexed.map((u) => u.fsPath),
-          process.platform,
+          hostPath,
         ),
-        platform: process.platform,
+        pathOps: hostPath,
         roots,
         indexComplete,
       });
 
       const textBySource = new Map<string, string>();
       for (const file of files) {
-        textBySource.set(normalizePathForCompare(file.path, process.platform), file.text);
+        textBySource.set(hostPathKey(file.path), file.text);
       }
       return { files, textBySource, openDocs, plan, truncated, indexComplete };
     },
@@ -298,10 +301,10 @@ function silentPath(p: FixProposal): string | undefined {
 // ── Apply ───────────────────────────────────────────────────────────────
 
 async function applyChosen(scanResult: Scan, chosen: ChosenFix[]): Promise<{ updated: number; files: number }> {
-  const renames = toRenames(chosen, process.platform);
+  const renames = toRenames(chosen, hostPath);
   if (renames.length === 0) return { updated: 0, files: 0 };
 
-  const fileEdits = computeRefEdits({ renames, files: scanResult.files, platform: process.platform });
+  const fileEdits = computeRefEdits({ renames, files: scanResult.files, pathOps: hostPath });
   const applied = workspaceEditForRefEdits({
     fileEdits,
     textBySource: scanResult.textBySource,
@@ -347,7 +350,7 @@ function reportUnmatched(scanResult: Scan): number {
   );
   for (const p of unmatched) {
     for (const ref of p.target.refs) {
-      const text = scanResult.textBySource.get(normalizePathForCompare(ref.file, process.platform)) ?? '';
+      const text = scanResult.textBySource.get(hostPathKey(ref.file)) ?? '';
       out.appendLine(`  ${relLabel(ref.file)}:${lineOf(text, ref.valueStart)}  ${ref.value}`);
     }
   }

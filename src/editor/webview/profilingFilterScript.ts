@@ -61,10 +61,11 @@ export function getProfilingFilterScript(opts: {
 
   // What the file says to do with one value of one attribute; 'include' when it
   // is silent. Same lookup as the core's ditavalAction: an explicit val rule
-  // wins, else the attribute-wide default (a rule with no val), else include.
+  // wins, else the attribute-wide default (a rule with no val), else the file's
+  // global default (a prop with no att, sent as defaultAction), else include.
   function pfDitavalAction(att, val) {
     if (!pfDitaval || !pfDitaval.rules || pfNotDitavalFilterable[att] === true) return 'include';
-    var fallback = 'include';
+    var fallback = pfDitaval.defaultAction || 'include';
     for (var i = 0; i < pfDitaval.rules.length; i++) {
       var rule = pfDitaval.rules[i];
       if (rule.att !== att) continue;
@@ -76,6 +77,7 @@ export function getProfilingFilterScript(opts: {
 
   function pfDitavalActive() {
     if (!pfDitaval || !pfDitaval.rules) return false;
+    if (pfDitaval.defaultAction === 'exclude') return true;
     for (var i = 0; i < pfDitaval.rules.length; i++) {
       if (pfDitaval.rules[i].action === 'exclude') return true;
     }
@@ -140,6 +142,78 @@ export function getProfilingFilterScript(opts: {
     return false;
   }
 
+  // The flag an element carries under the file: the core's ditavalFlagFor, for
+  // the same reason pfDitavalAction copies ditavalAction. For every value of
+  // every attribute (rev included; base, importance and status never), the
+  // value's own rule, else the attribute's default (a rule with no val); only a
+  // flag rule counts. The flags are united; two colors that differ become the
+  // style-conflict color when the file names one, else the first in file order.
+  function pfFlagFor(keysAttr) {
+    if (!pfDitaval || !pfDitaval.rules) return null;
+    var values = pfValuesOfKeys(keysAttr);
+    var found = [];
+    for (var att in values) {
+      if (!Object.prototype.hasOwnProperty.call(values, att)) continue;
+      if (att !== 'rev' && pfNotDitavalFilterable[att] === true) continue;
+      for (var v = 0; v < values[att].length; v++) {
+        var own = null, fallback = null;
+        for (var i = 0; i < pfDitaval.rules.length; i++) {
+          var rule = pfDitaval.rules[i];
+          if (rule.att !== att) continue;
+          if (rule.val === values[att][v]) { if (!own) own = rule; }
+          else if (rule.val === undefined || rule.val === null) fallback = rule;
+        }
+        var chosen = own || fallback;
+        if (chosen && chosen.action === 'flag' && chosen.flag) found.push(chosen.flag);
+      }
+    }
+    if (found.length === 0) return null;
+    var conflict = pfDitaval.styleConflict || {};
+    function distinct(get) {
+      var out = [];
+      for (var f = 0; f < found.length; f++) {
+        var x = get(found[f]);
+        if (x !== undefined && x !== null && out.indexOf(x) < 0) out.push(x);
+      }
+      return out;
+    }
+    var colors = distinct(function(f) { return f.color; });
+    var backs = distinct(function(f) { return f.backcolor; });
+    var styles = [];
+    for (var k = 0; k < found.length; k++) {
+      var list = found[k].style || [];
+      for (var m = 0; m < list.length; m++) if (styles.indexOf(list[m]) < 0) styles.push(list[m]);
+    }
+    var starts = distinct(function(f) { return f.startText; });
+    var ends = distinct(function(f) { return f.endText; });
+    return {
+      color: colors.length > 1 && conflict.color ? conflict.color : colors[0],
+      backcolor: backs.length > 1 && conflict.backcolor ? conflict.backcolor : backs[0],
+      style: styles,
+      startText: starts.length ? starts.join(' ') : undefined,
+      endText: ends.length ? ends.join(' ') : undefined
+    };
+  }
+
+  var pfFlagStyles = ['bold', 'italics', 'underline', 'double-underline', 'overline'];
+
+  // Draw an element's flag, or take back what was drawn. Colors go inline,
+  // styles are the flag__style--* classes of DITA-OT's output (styled in
+  // styles.css), and the start / end text rides on data attributes the
+  // stylesheet shows before / after the element's content, so no markup is
+  // inserted. An element this never flagged is left exactly as it was.
+  function pfApplyFlag(el, flag) {
+    if (!flag && !el.__pfFlagged) return;
+    el.__pfFlagged = !!flag;
+    el.style.color = (flag && flag.color) || '';
+    el.style.backgroundColor = (flag && flag.backcolor) || '';
+    for (var i = 0; i < pfFlagStyles.length; i++) {
+      el.classList.toggle('flag__style--' + pfFlagStyles[i], !!(flag && flag.style && flag.style.indexOf(pfFlagStyles[i]) >= 0));
+    }
+    if (flag && flag.startText) el.setAttribute('data-flag-start', flag.startText); else el.removeAttribute('data-flag-start');
+    if (flag && flag.endText) el.setAttribute('data-flag-end', flag.endText); else el.removeAttribute('data-flag-end');
+  }
+
   // Whether the Filter button itself reflects "something is actually being
   // hidden right now" -- mirrors the Flags button's own highlight-on-active
   // treatment (applyProfilingToggle above) so the two controls read the
@@ -164,6 +238,7 @@ export function getProfilingFilterScript(opts: {
       }
       if (!hide) hide = pfDitavalHides(keysAttr);
       els[i].classList.toggle('profile-filtered-out', hide);
+      pfApplyFlag(els[i], pfFlagFor(keysAttr));
     }
     pfUpdateButtonState();
   }

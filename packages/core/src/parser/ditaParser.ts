@@ -518,10 +518,18 @@ function stripDoctype(xml: string): string {
 const _parseDita = makeParser(STANDARD_TAG_TO_BASETYPE);
 const _parseDitamap = makeParser(MAP_STANDARD_TAG_TO_BASETYPE);
 
+/**
+ * Parses the XML of a topic into a `DitaDocument`, resolving each element's base type from its tag or its
+ * `@class`.
+ */
 export function parseDita(xml: string): DitaDocument {
   return _parseDita(xml);
 }
 
+/**
+ * Parses the XML of a map into a `DitaDocument`; like `parseDita`, with the map vocabulary for tags that carry
+ * no `@class`.
+ */
 export function parseDitamap(xml: string): DitaDocument {
   return _parseDitamap(xml);
 }

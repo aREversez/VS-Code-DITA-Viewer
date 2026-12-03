@@ -1,6 +1,7 @@
 import { readFileSync } from 'fs';
 import { join } from 'path';
-import { parseDita, renderDocument } from '@dita-viewer/core';
+import { parseDita } from '@dita-viewer/core';
+import { renderDocument } from '@dita-viewer/core/internal';
 
 const sampleDir = join(__dirname, '..', '..', 'test-dita-file');
 

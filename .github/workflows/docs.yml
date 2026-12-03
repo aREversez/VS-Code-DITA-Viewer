@@ -1,0 +1,83 @@
+# Publish the documentation site of @dita-viewer/core to GitHub Pages: the API reference of the stable names,
+# generated with TypeDoc from the JSDoc, and the README, COVERAGE, CHANGELOG, ARCHITECTURE, DESIGN and token
+# documents (packages/core/DESIGN.md D6, 5.6).
+#
+# One-time setup by the maintainer: Settings > Pages > Build and deployment > Source = "GitHub Actions", and
+# Settings > Environments > github-pages > Deployment branches and tags: add the tag rule `core-*` (the default
+# rule allows the default branch only, which would refuse a deploy from a tag). Until both are set the deploy job
+# fails and nothing else is affected.
+#
+# The site is built and its links are checked on every push to main that touches the core or the docs scripts,
+# on every pull request, and on demand. It is deployed only on a core-<version> tag (the release that is on npm)
+# or by hand (workflow_dispatch), so the site describes what is released, never what is merged
+# (packages/core/DESIGN.md 5.6, 5.9).
+
+name: Docs
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'packages/core/**'
+      - 'scripts/build-core-reference.mjs'
+      - 'scripts/check-docs-site.mjs'
+      - '.github/workflows/docs.yml'
+    tags:
+      - 'core-[0-9]+.[0-9]+.[0-9]+'
+  pull_request:
+    branches: [main, dev]
+    paths:
+      - 'packages/core/**'
+      - 'scripts/build-core-reference.mjs'
+      - 'scripts/check-docs-site.mjs'
+      - '.github/workflows/docs.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - run: npm ci
+
+      # The "source" links of the reference point at this commit, so they stay right after the file moves.
+      - run: npm run docs:api
+        env:
+          DOCS_REF: ${{ github.sha }}
+
+      - run: node scripts/check-docs-site.mjs
+
+      - uses: actions/configure-pages@v5
+        if: github.event_name == 'workflow_dispatch' || startsWith(github.ref, 'refs/tags/core-')
+
+      - uses: actions/upload-pages-artifact@v3
+        if: github.event_name == 'workflow_dispatch' || startsWith(github.ref, 'refs/tags/core-')
+        with:
+          path: site
+
+  deploy:
+    if: github.event_name == 'workflow_dispatch' || startsWith(github.ref, 'refs/tags/core-')
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4

@@ -1,7 +1,8 @@
 import { readFileSync, realpathSync } from 'fs';
 import { homedir } from 'os';
 import { basename, dirname, isAbsolute, join, relative, resolve, sep } from 'path';
-import { parseDitamap, preprocessEntities, collectMapEntries } from '@dita-viewer/core';
+import { parseDitamap, preprocessEntities } from '@dita-viewer/core';
+import { collectMapEntries } from '@dita-viewer/core/internal';
 import { expandDitamapRefs, decodeHrefPart } from './ditaRenderUtils';
 import { windowsSystemExe } from './windowsExe';
 import { quoteCmdArg } from './cmdQuote';

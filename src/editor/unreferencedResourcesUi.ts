@@ -18,30 +18,34 @@ import { basename, dirname } from 'path';
 import {
   FolderStat,
   RememberedExtensions,
-  UnreferencedFilters,
   defaultCheckedExtensions,
   extensionOf,
   filesUnder,
   folderStats,
-  listFilteredFiles,
   mergeRoots,
-  normalizeFilters,
-  referencedPaths,
   referencedResourceFolders,
   rememberExtensions,
   suggestFolders,
   summarizeExtensions,
-} from './unreferencedResources';
-import { CrawlResult, crawlMaps } from './mapCrawl';
+} from './unreferencedPicker';
+import {
+  CrawlResult,
+  UnreferencedFilters,
+  crawlMaps,
+} from '@dita-viewer/core';
+import {
+  computeUnreferencedFiles,
+  listFilteredFiles,
+  normalizeFilters,
+  referencedPaths,
+} from '@dita-viewer/core/internal';
 import { clearCompletenessResults } from './completenessCheckUi';
-import { computeUnreferencedFiles } from './mapReferenceTools';
 import {
   MapCheckDeps,
   PickManyItem,
   activeMapPath,
   browseFiles,
   browseFolders,
-  listHost,
   makeHost,
   mapFromArg,
   pickMany,
@@ -87,10 +91,10 @@ interface Scan {
 async function addFolder(scan: Scan, dir: string, token: vscode.CancellationToken): Promise<void> {
   const host = makeHost(token);
   const have = new Set(scan.files);
-  const fresh = (await listFilteredFiles(dir, listHost, readFilters(), host.cancelled)).filter((f) => !have.has(f));
+  const fresh = (await listFilteredFiles(dir, host, readFilters())).filter((f) => !have.has(f));
   const referenced = [...scan.referenced];
   scan.files.push(...fresh);
-  scan.unreferenced.push(...computeUnreferencedFiles(fresh, referenced, host.platform));
+  scan.unreferenced.push(...computeUnreferencedFiles(fresh, referenced, host.path.caseSensitive));
   const roots = mergeRoots([...scan.stats.map((s) => s.dir), dir]);
   const stats = new Map(scan.stats.map((s) => [s.dir, s]));
   for (const s of folderStats(scan.files, scan.unreferenced, roots, STATS_DEPTH)) stats.set(s.dir, s);
@@ -116,7 +120,7 @@ async function scanMaps(maps: string[]): Promise<Scan | undefined> {
         const files: string[] = [];
         const seen = new Set<string>();
         for (const root of roots) {
-          for (const f of await listFilteredFiles(root, listHost, filters, host.cancelled)) {
+          for (const f of await listFilteredFiles(root, host, filters)) {
             if (!seen.has(f)) {
               seen.add(f);
               files.push(f);
@@ -124,7 +128,7 @@ async function scanMaps(maps: string[]): Promise<Scan | undefined> {
           }
         }
         if (token.isCancellationRequested) return undefined;
-        const unreferenced = computeUnreferencedFiles(files, referenced, host.platform);
+        const unreferenced = computeUnreferencedFiles(files, referenced, host.path.caseSensitive);
         const stats = folderStats(files, unreferenced, roots, STATS_DEPTH);
         return { maps, crawl, referenced, files, unreferenced, stats, suggested: suggestFolders(stats, resourceFolders, mapDirs) };
       } catch (err) {

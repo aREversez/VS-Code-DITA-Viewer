@@ -17,6 +17,7 @@
 // locale controls the whole shape, punctuation included: zh-cn wraps the
 // reason in full-width parentheses（…）where English uses (…) .
 
+/** The words a broken-reference hint shows, for a host that displays another language than English. */
 export interface RefErrorTexts {
   /**
    * Placeholder chip replacing a conref that pulled nothing.

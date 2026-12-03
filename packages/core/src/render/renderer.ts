@@ -95,6 +95,14 @@ export interface RenderContext {
    */
   suppressDraftComment?: boolean;
   /**
+   * Attribute names, beyond the ten profiling attributes, that an element may
+   * write directly because a DITAVAL names them (ditavalProfileAttrs): a props
+   * specialization is an attribute of its own name. Elements carrying one are
+   * stamped with data-profile-keys and a chip like any profiled element, so the
+   * webview's filter can see them. Part of renderTopicCached's cache key.
+   */
+  extraProfilingAttrs?: readonly string[];
+  /**
    * When true, <indexterm> content is never rendered -- neither as an
    * inline chip in the body nor pulled out of <prolog><metadata><keywords>.
    * Index terms are authoring metadata (an index-generation hint for a
@@ -119,6 +127,16 @@ export interface RenderContext {
    * directory (see buildRenderContext).
    */
   resolveKeyHref?: (key: string) => string | undefined;
+  /**
+   * The key's own text, or undefined when the definition has none (resolveKey
+   * answers a text-less key with the key's name instead). Lets an element that
+   * is empty tell a key that supplies content from one that only supplies a
+   * target: an xref takes its link text from the target in the second case, and
+   * an empty image takes the key's text as its alt text (DITA 1.3, "Processing
+   * key references to generate text or link text"). Without it both elements
+   * keep using resolveKey's answer.
+   */
+  resolveKeyText?: (key: string) => string | undefined;
   /**
    * Opt-in for the standalone single-topic preview: cross-file xrefs whose
    * target is NOT part of a book (no isInCurrentBook context) render as a
@@ -241,10 +259,11 @@ function profilingAttrLabel(attr: string): string {
 export function mergeProfilingAttrs(
   own: Record<string, string> | undefined,
   inherited: Record<string, string>,
+  extra: readonly string[] = [],
 ): Record<string, string> {
   const effective: Record<string, string> = { ...inherited };
   const attrs = own || {};
-  for (const name of PROFILING_ATTRS) {
+  for (const name of extra.length === 0 ? PROFILING_ATTRS : [...PROFILING_ATTRS, ...extra.filter((n) => !PROFILING_ATTRS.includes(n))]) {
     const v = attrs[name];
     if (v && v.trim()) effective[name] = v;
   }
@@ -252,21 +271,22 @@ export function mergeProfilingAttrs(
 }
 
 /** The data-profile-keys attribute value the webview's filter panel keys off of. */
-export function profilingKeysAttr(effective: Record<string, string>): string {
-  const chips = getProfilingChipsFromEffective(effective);
+export function profilingKeysAttr(effective: Record<string, string>, extra: readonly string[] = []): string {
+  const chips = getProfilingChipsFromEffective(effective, extra);
   return chips.map((c) => `${encodeURIComponent(c.attr)}:${encodeURIComponent(c.value)}`).join(',');
 }
 
 /** Human-readable "Attr [value]" chip spans, for visual display next to a map entry. */
-export function profilingChipsHtml(effective: Record<string, string>): string {
-  return getProfilingChipsFromEffective(effective)
+export function profilingChipsHtml(effective: Record<string, string>, extra: readonly string[] = []): string {
+  return getProfilingChipsFromEffective(effective, extra)
     .map((c) => `<span class="profiling-chip">${escapeHtml(profilingAttrLabel(c.attr))} <span class="profiling-chip__value">[${escapeHtml(c.value)}]</span></span>`)
     .join('');
 }
 
-function getProfilingChipsFromEffective(effective: Record<string, string>): { attr: string; value: string }[] {
+function getProfilingChipsFromEffective(effective: Record<string, string>, extra: readonly string[] = []): { attr: string; value: string }[] {
   const chips: { attr: string; value: string }[] = [];
-  for (const name of PROFILING_ATTRS) {
+  const names = extra.length === 0 ? PROFILING_ATTRS : [...PROFILING_ATTRS, ...extra.filter((n) => !PROFILING_ATTRS.includes(n))];
+  for (const name of names) {
     const raw = effective[name];
     if (!raw) continue;
     for (const token of raw.trim().split(/\s+/)) {
@@ -291,8 +311,8 @@ const INLINE_PROFILING_BASETYPES = new Set([
   'topic/menucascade', 'topic/shortcut',
 ]);
 
-function getProfilingChips(node: DitaNode): { attr: string; value: string }[] {
-  return getProfilingChipsFromEffective(node.attributes || {});
+function getProfilingChips(node: DitaNode, extra: readonly string[] = []): { attr: string; value: string }[] {
+  return getProfilingChipsFromEffective(node.attributes || {}, extra);
 }
 
 // li (and other block content whose own layout/marker position depends on
@@ -370,8 +390,8 @@ function injectBlockProfiling(html: string, tagName: string, keysAttr: string, l
   return `${out.slice(0, closeIdx)}<span class="profiling-label">${labelHtml}</span>${out.slice(closeIdx)}`;
 }
 
-function wrapProfilingHighlight(html: string, node: DitaNode, tagName?: string): string {
-  const chips = getProfilingChips(node);
+function wrapProfilingHighlight(html: string, node: DitaNode, tagName?: string, extra: readonly string[] = []): string {
+  const chips = getProfilingChips(node, extra);
   if (chips.length === 0) return html;
   const inline = node.baseType ? INLINE_PROFILING_BASETYPES.has(node.baseType) : false;
   const labelHtml = chips
@@ -671,15 +691,16 @@ function renderRefErrorPlaceholder(node: DitaNode, context: RenderContext, ref: 
  * Per DITA keyref semantics, the key's resource target becomes the
  * referencing element's effective href when the element carries no href of
  * its own -- this is what turns `<xref keyref="k"/>` into a link to the
- * key's target. Applies to link-shaped elements only (topic/xref): other
- * keyref consumers (ph, keyword, term) never link, and handing topic/link
- * a href would change its rendered shape without the webview-side handling
- * to click it safely, so the gate stays on the element's base type.
+ * key's target, and `<image keyref="k"/>` into the picture the key names.
+ * Applies to topic/xref and topic/image only: other keyref consumers (ph,
+ * keyword, term) never link, and handing topic/link a href would change its
+ * rendered shape without the webview-side handling to click it safely, so
+ * the gate stays on the element's base type.
  * Resolved for local content too: `<xref keyref="k">text</xref>` keeps its
  * text and still links to the key's target.
  */
 function withResolvedKeyHref(node: DitaNode, keyref: string, context: RenderContext): DitaNode {
-  if (node.baseType !== 'topic/xref') return node;
+  if (node.baseType !== 'topic/xref' && node.baseType !== 'topic/image') return node;
   if (!context.resolveKeyHref || node.attributes?.href) return node;
   const keyHref = context.resolveKeyHref(keyref);
   if (!keyHref) {
@@ -695,12 +716,31 @@ function withResolvedKeyHref(node: DitaNode, keyref: string, context: RenderCont
 function resolveKeyrefForNode(node: DitaNode, context: RenderContext): DitaNode {
   const keyref = node.attributes?.keyref;
   if (!keyref || !context.resolveKey) return node;
+  // An image's children are its alt text, not content to replace: the key
+  // supplies the picture, and its text only when the image is empty and has
+  // no alt of its own, as an alt (equivalent to an <alt> child).
+  if (node.baseType === 'topic/image') {
+    const withHref = withResolvedKeyHref(node, keyref, context);
+    const isEmpty = !(node.children || []).some((c) => c.type === 'element' || (c.text || '').trim() !== '');
+    const altText = isEmpty && !node.attributes?.alt ? context.resolveKeyText?.(keyref) : undefined;
+    return altText ? { ...withHref, attributes: { ...withHref.attributes, alt: altText } } : withHref;
+  }
   // Per the DITA spec, existing element content wins over the key-resolved
   // text — only substitute when the element is effectively empty.
   const hasLocalContent = (node.children || []).some(
     (c) => c.type === 'element' || (c.text || '').trim() !== '',
   );
   if (hasLocalContent) return withResolvedKeyHref(node, keyref, context);
+  // A key that only names a target gives an empty xref no content: its link
+  // text then comes from the target, as for a direct href, not from the key's name.
+  if (
+    node.baseType === 'topic/xref' &&
+    context.resolveKeyText &&
+    context.resolveKeyHref?.(keyref) &&
+    !context.resolveKeyText(keyref)
+  ) {
+    return withResolvedKeyHref(node, keyref, context);
+  }
   const resolved = context.resolveKey(keyref);
   if (!resolved) return node;
   // Strip keyref after resolving, replace children with resolved text
@@ -750,12 +790,12 @@ function renderEffectiveNode(
       // Before the profiling wrapper: an inline element's wrapper span would
       // otherwise become the "first tag" the mark lands on.
       if (mark) html = markConrefContent(html, mark, baseType, !!context.insideConref);
-      html = wrapProfilingHighlight(html, effectiveNode, tagName);
+      html = wrapProfilingHighlight(html, effectiveNode, tagName, context.extraProfilingAttrs);
     }
     return html;
   }
 
-  return wrapProfilingHighlight(renderChildren(effectiveNode, childCtx), effectiveNode);
+  return wrapProfilingHighlight(renderChildren(effectiveNode, childCtx), effectiveNode, undefined, context.extraProfilingAttrs);
 }
 
 // conrefend replaces a *single* referencing element with a *run* of

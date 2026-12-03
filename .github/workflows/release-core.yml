@@ -1,7 +1,7 @@
 # Publish @dita-viewer/core to npm when a core-<version> tag is pushed.
 #
 #   # raise "version" in packages/core/package.json, commit, then:
-#   git tag core-0.2.1 && git push --follow-tags
+#   git tag core-0.2.1 && git push origin core-0.2.1   (push the tag by name: --follow-tags skips lightweight tags)
 #
 # Publishing uses npm's OIDC trusted publishing: no NODE_AUTH_TOKEN is stored
 # anywhere. The package must already exist on npm and carry a trusted publisher

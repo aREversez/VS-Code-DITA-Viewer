@@ -120,6 +120,7 @@ function relative(from: string, to: string): string {
   return out.join('/');
 }
 
+/** `PathOps` with POSIX semantics (`/`, case-sensitive), for hosts without Node's `path`. */
 export const posixPath: PathOps = {
   sep: '/',
   caseSensitive: true,

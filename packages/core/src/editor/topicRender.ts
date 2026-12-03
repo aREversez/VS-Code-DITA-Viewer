@@ -3,6 +3,7 @@
 // unchanged topics. Moved verbatim from ditaRenderUtils.ts (P5 pure refactor);
 // imports its dependencies from sibling modules so no cycle through the barrel.
 
+import { directoryUnreadable, type WarningSink } from '../warnings';
 import { dirname, join } from '../runtime/path';
 import { exists, readDir } from '../runtime/fs';
 import { utf8ByteLength } from '../utf8';
@@ -101,6 +102,8 @@ export interface TopicRenderInput {
    *  wording for the broken-reference hints. Part of renderTopicCached's
    *  cache key: the same topic renders different hint text per locale. */
   refErrorTexts?: Partial<RefErrorTexts>;
+  /** See RenderContext.extraProfilingAttrs. Part of renderTopicCached's cache key. */
+  extraProfilingAttrs?: readonly string[];
 }
 
 export interface TopicRenderResult {
@@ -109,6 +112,10 @@ export interface TopicRenderResult {
   error?: string;
 }
 
+/**
+ * Input of `renderTopicXml`: the topic's text and folder, the key map, the function that maps an image path to
+ * a URL, the heading level and the optional language.
+ */
 export interface TopicXmlRenderInput {
   xml: string;
   docDir: string;
@@ -158,8 +165,14 @@ export interface TopicXmlRenderInput {
   refErrorTexts?: Partial<RefErrorTexts>;
   /** See BuildRenderContextInput.keyScope. */
   keyScope?: string[][];
+  /** See TopicRenderInput.extraProfilingAttrs. */
+  extraProfilingAttrs?: readonly string[];
 }
 
+/**
+ * Result of `renderTopicXml`: the HTML, the title and the parsed document, or an `error` when the text could
+ * not be rendered.
+ */
 export interface ParsedTopicResult {
   doc?: import('../parser/domTypes').DitaDocument;
   html: string;
@@ -168,8 +181,12 @@ export interface ParsedTopicResult {
 }
 
 
+/**
+ * Renders the XML of one topic to HTML, resolving keys, conrefs and images against `docDir`. Returns the HTML,
+ * the title and the parsed document, or an `error`.
+ */
 export function renderTopicXml(input: TopicXmlRenderInput): ParsedTopicResult {
-  const { xml, docDir, keyMap, asWebviewUri, headingLevel, uiLanguage, suppressIndexterm, suppressDraftComment, collectDependencies, bookMembers, clickableExternalXrefs, docFile, markConrefs, refErrors, refErrorTexts, keyScope } = input;
+  const { xml, docDir, keyMap, asWebviewUri, headingLevel, uiLanguage, suppressIndexterm, suppressDraftComment, collectDependencies, bookMembers, clickableExternalXrefs, docFile, markConrefs, refErrors, refErrorTexts, keyScope, extraProfilingAttrs } = input;
   try {
     const preprocessedXml = preprocessEntities(xml);
     const ditaDoc = parseDita(preprocessedXml);
@@ -198,6 +215,7 @@ export function renderTopicXml(input: TopicXmlRenderInput): ParsedTopicResult {
       refErrors,
       refErrorTexts,
       keyScope,
+      extraProfilingAttrs,
     });
 
     const html = renderDocument(ditaDoc.root, ctx);
@@ -218,7 +236,7 @@ export function renderTopicXml(input: TopicXmlRenderInput): ParsedTopicResult {
 }
 
 export function renderTopicToHtml(input: TopicRenderInput): TopicRenderResult {
-  const { filePath, keyMap, asWebviewUri, headingLevel, uiLanguage, suppressIndexterm, suppressDraftComment, collectDependencies, bookMembers, clickableExternalXrefs, markConrefs, refErrors, refErrorTexts, keyScope } = input;
+  const { filePath, keyMap, asWebviewUri, headingLevel, uiLanguage, suppressIndexterm, suppressDraftComment, collectDependencies, bookMembers, clickableExternalXrefs, markConrefs, refErrors, refErrorTexts, keyScope, extraProfilingAttrs } = input;
   try {
     if (!exists(filePath)) {
       return { html: '', error: `File not found: ${filePath}` };
@@ -244,6 +262,7 @@ export function renderTopicToHtml(input: TopicRenderInput): TopicRenderResult {
       refErrors,
       refErrorTexts,
       keyScope,
+      extraProfilingAttrs,
     });
     return { html: result.html, title: result.title, error: result.error };
   } catch (err) {
@@ -284,7 +303,12 @@ export function stampFiles(files: string[]): string {
  * unrelated .ditamap happens to sit directly in a further-up ancestor, if
  * any, instead of the real one (kill test: keyMap.test.ts).
  */
-export function collectDitamapFilesUpward(startDir: string, root: string, stopAtFirstMatch: boolean): string[] {
+export function collectDitamapFilesUpward(
+  startDir: string,
+  root: string,
+  stopAtFirstMatch: boolean,
+  onWarning?: WarningSink,
+): string[] {
   const results: string[] = [];
   // A directory two ancestor levels up recursively covers everything a
   // closer level already scanned, so without this a .ditamap nested a
@@ -293,7 +317,7 @@ export function collectDitamapFilesUpward(startDir: string, root: string, stopAt
   const visited = new Set<string>();
   let dir = startDir;
   while (dir.length >= root.length) {
-    collectDitamapFilesRecursive(dir, results, visited);
+    collectDitamapFilesRecursive(dir, results, visited, onWarning);
     if (stopAtFirstMatch && results.length > 0) return results;
     const parent = dirname(dir);
     if (parent === dir) break;
@@ -302,20 +326,25 @@ export function collectDitamapFilesUpward(startDir: string, root: string, stopAt
   return results;
 }
 
-function collectDitamapFilesRecursive(dir: string, results: string[], visited: Set<string>): void {
+function collectDitamapFilesRecursive(
+  dir: string,
+  results: string[],
+  visited: Set<string>,
+  onWarning: WarningSink | undefined,
+): void {
   if (visited.has(dir)) return;
   visited.add(dir);
   let entries: WalkEntry[];
   try {
     entries = readDir(dir);
   } catch (e) {
-    console.warn(`Failed to read directory ${dir}:`, e instanceof Error ? e.message : e);
+    onWarning?.(directoryUnreadable(dir, e));
     return;
   }
   for (const entry of entries) {
     const full = join(dir, entry.name);
     if (entry.isDirectory) {
-      collectDitamapFilesRecursive(full, results, visited);
+      collectDitamapFilesRecursive(full, results, visited, onWarning);
     } else if (entry.name.toLowerCase().endsWith('.ditamap')) {
       results.push(full);
     }
@@ -458,7 +487,11 @@ export function renderTopicCached(input: TopicRenderInput): TopicRenderResult {
   // JSON of the (small, fixed-shape) overrides object is a cheap fingerprint;
   // undefined and {} normalize to the same string.
   const textsKey = JSON.stringify(input.refErrorTexts ?? {});
-  const key = `${input.filePath}\u0000${input.headingLevel}\u0000${input.keyScope ? JSON.stringify(input.keyScope) : ''}\u0000${textsKey}`;
+  // The attribute names a DITAVAL adds decide which elements are stamped, so a
+  // render made without them must not answer one made with them. Sorted: the
+  // same set in another order is the same render.
+  const extraKey = input.extraProfilingAttrs && input.extraProfilingAttrs.length > 0 ? [...input.extraProfilingAttrs].sort().join(',') : '';
+  const key = `${input.filePath}\u0000${input.headingLevel}\u0000${input.keyScope ? JSON.stringify(input.keyScope) : ''}\u0000${textsKey}\u0000${extraKey}`;
 
   const cached = topicCache().entries.get(key);
   if (

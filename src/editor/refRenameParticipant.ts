@@ -16,17 +16,19 @@
 // behaviour — an extension cannot override a File Explorer label — so it is
 // accepted here in exchange for the correct undo/preview semantics above.
 
+import { hostPath, hostPathKey } from '../hostPath';
 import * as vscode from 'vscode';
 import { readFile } from 'fs/promises';
 import {
   computeRefEdits,
-  mayReferenceRenamed,
-  stripBom,
   type RenameEntry,
   type FileInput,
-} from './refRenameEdits';
-import { normalizePathForCompare } from './mapReferenceTools';
-import { MAX_SCANNED_FILES } from './brokenRefs';
+} from '@dita-viewer/core';
+import {
+  mayReferenceRenamed,
+  stripBom,
+} from '@dita-viewer/core/internal';
+import { MAX_SCANNED_FILES } from '@dita-viewer/core/internal';
 import { openFileDocuments, workspaceEditForRefEdits } from './refEditWorkspaceEdit';
 
 export function registerRefRenameParticipant(context: vscode.ExtensionContext): void {
@@ -112,7 +114,7 @@ async function handleRename(
 
   // Compute edits via the pure function
   const openDocs = openFileDocuments();
-  const fileEdits = computeRefEdits({ renames, files, platform: process.platform });
+  const fileEdits = computeRefEdits({ renames, files, pathOps: hostPath });
 
   if (truncated) {
     vscode.window.showWarningMessage(
@@ -124,7 +126,7 @@ async function handleRename(
   // current (pre-rename) path.
   const textBySource = new Map<string, string>();
   for (const fi of files) {
-    textBySource.set(normalizePathForCompare(fi.path, process.platform), fi.text);
+    textBySource.set(hostPathKey(fi.path), fi.text);
   }
 
   // Build ONE WorkspaceEdit covering every affected file, open or closed. This
@@ -178,7 +180,7 @@ async function collectCandidates(
   const openDocs = openFileDocuments();
   const files: FileInput[] = [];
   const readOne = async (uri: vscode.Uri): Promise<FileInput | undefined> => {
-    const normPath = normalizePathForCompare(uri.fsPath, process.platform);
+    const normPath = hostPathKey(uri.fsPath);
     // Prefer unsaved editor content (VS Code's text has no BOM), else disk.
     const openDoc = openDocs.get(normPath);
     let text: string;
@@ -191,7 +193,7 @@ async function collectCandidates(
         return undefined;
       }
     }
-    if (!mayReferenceRenamed(uri.fsPath, text, renames, process.platform)) return undefined;
+    if (!mayReferenceRenamed(uri.fsPath, text, renames, hostPath)) return undefined;
     return { path: uri.fsPath, text };
   };
   for (let i = 0; i < workingUris.length; i += READ_CONCURRENCY) {
@@ -215,13 +217,13 @@ export async function computeRenameEditsForTesting(
   renames: RenameEntry[],
 ): Promise<Array<{ sourcePath: string; path: string; newText: string }>> {
   const { files } = await collectCandidates(renames);
-  const fileEdits = computeRefEdits({ renames, files, platform: process.platform });
+  const fileEdits = computeRefEdits({ renames, files, pathOps: hostPath });
   const textBySource = new Map<string, string>();
   for (const fi of files) {
-    textBySource.set(normalizePathForCompare(fi.path, process.platform), fi.text);
+    textBySource.set(hostPathKey(fi.path), fi.text);
   }
   return fileEdits.map((fe) => {
-    const src = textBySource.get(normalizePathForCompare(fe.sourcePath, process.platform)) ?? '';
+    const src = textBySource.get(hostPathKey(fe.sourcePath)) ?? '';
     let out = src;
     for (const edit of [...fe.edits].sort((a, b) => b.start - a.start)) {
       out = out.slice(0, edit.start) + edit.newText + out.slice(edit.end);

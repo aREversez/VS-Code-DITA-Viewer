@@ -4,6 +4,8 @@
 // behind href/conref completion in referenceableFiles.ts -- both unit-tested,
 // and neither imports vscode, which is what keeps them testable that way.
 
+import { hostPath } from '../hostPath';
+import { warnToConsole } from '../warnToConsole';
 import * as vscode from 'vscode';
 import { existsSync, readFileSync } from 'fs';
 import { dirname, isAbsolute, resolve, normalize } from 'path';
@@ -13,8 +15,18 @@ import {
   collectMapSymbols,
   collectRefEntries,
   collectTopicSymbols,
-  collectUnknownElements,
   DocSymbolSpec,
+  offsetToLineCol,
+  splitRefFragment,
+  collectReferenceableFiles,
+  WalkEntry,
+  parseDita,
+  parseDitamap,
+  preprocessEntities,
+  DitaNode,
+} from '@dita-viewer/core';
+import {
+  collectUnknownElements,
   findConrefTargetOffset,
   findEnclosingKeydefKeys,
   findIdAttrAt,
@@ -27,21 +39,14 @@ import {
   getCloseTagCompletion,
   getCompletionContext,
   isExternalRef,
-  offsetToLineCol,
-  splitRefFragment,
-  collectReferenceableFiles,
-  WalkEntry,
-  parseDita,
-  parseDitamap,
-  preprocessEntities,
-  DitaNode,
   STANDARD_TAG_TO_BASETYPE,
   MAP_STANDARD_TAG_TO_BASETYPE,
-} from '@dita-viewer/core';
+} from '@dita-viewer/core/internal';
 import { buildKeyMap, getKeySourceMaps } from '../editor/DitaViewerProvider';
 import { onKeyContextChanged } from '../editor/keyContext';
 import { decodeHrefPart } from '../editor/ditaRenderUtils';
-import { findBrokenRefs, refTargetOf } from '../editor/brokenRefs';
+import { findBrokenRefs } from '@dita-viewer/core';
+import { refTargetOf } from '@dita-viewer/core/internal';
 import { scanMarkup } from './xmlTagBalance';
 import { isDiffVirtualScheme } from '../editor/diffScheme';
 
@@ -366,7 +371,7 @@ async function listReferenceableFiles(
         isDirectory: (type & vscode.FileType.Directory) !== 0,
       }));
     },
-    { isCancelled: (): boolean => token.isCancellationRequested },
+    { isCancelled: (): boolean => token.isCancellationRequested, onWarning: warnToConsole },
   );
 }
 
@@ -550,7 +555,7 @@ function validateDocument(document: vscode.TextDocument, collection: vscode.Diag
   for (const ref of findBrokenRefs({
     file: { path: docPath, text },
     exists: existsSync,
-    platform: process.platform,
+    pathOps: hostPath,
   })) {
     const d = new vscode.Diagnostic(
       new vscode.Range(document.positionAt(ref.valueStart), document.positionAt(ref.valueEnd)),
@@ -589,7 +594,7 @@ function validateDocument(document: vscode.TextDocument, collection: vscode.Diag
     // fragment names.
     if (entry.attr !== 'href' && entry.attr !== 'conref') continue;
     if (isExternalRef(entry.value, entry.scope)) continue;
-    const target = refTargetOf(entry.value, entry.scope, docPath, process.platform);
+    const target = refTargetOf(entry.value, entry.scope, docPath, hostPath);
     if (!target || !target.fragment) continue;
     if (!/\.(dita|xml)$/i.test(target.filePart || docPath)) continue;
 

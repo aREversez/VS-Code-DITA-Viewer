@@ -5,11 +5,12 @@ const js = require('@eslint/js');
 
 module.exports = [
   {
-    ignores: ['dist/**', 'node_modules/**', 'test/**', '*.config.js', '*.cjs', 'packages/*/dist/**', 'packages/*/dist-esm/**', 'packages/*/dist-test/**'],
+    ignores: ['dist/**', 'node_modules/**', 'test/**', '*.config.js', '*.cjs', 'packages/*/dist/**', 'packages/*/dist-esm/**', 'packages/*/dist-test/**', 'examples/**/dist/**', 'examples/sample/**'],
   },
   {
     // packages/core/src is published to npm: it gets the same rules as the extension.
-    files: ['src/**/*.ts', 'packages/core/src/**/*.ts'],
+    // The examples are code a reader copies, so they get them too.
+    files: ['src/**/*.ts', 'packages/core/src/**/*.ts', 'examples/**/*.ts'],
     languageOptions: {
       parser: tsParser,
       parserOptions: {
@@ -39,6 +40,8 @@ module.exports = [
     files: ['packages/core/src/**/*.ts'],
     ignores: ['packages/core/src/node/**'],
     rules: {
+      // Core reports through the host's onWarning sink (packages/core/src/warnings.ts), never the console.
+      'no-console': 'error',
       'no-restricted-imports': [
         'error',
         {
@@ -63,10 +66,13 @@ module.exports = [
   // Test files legitimately use require()-style imports: they hijack the
   // module cache (new Module + _compile) to stub 'vscode' and lazily load
   // compiled output, which cannot be expressed as static ESM imports.
+  // Both rule names: typescript-eslint v7 still ships the old no-var-requires
+  // beside the new no-require-imports, each flagged separately.
   {
     files: ['src/test/**/*.ts', 'src/test-e2e/**/*.ts', 'src/test-visual/**/*.ts'],
     rules: {
       '@typescript-eslint/no-require-imports': 'off',
+      '@typescript-eslint/no-var-requires': 'off',
     },
   },
   // Plain-JS tooling and the diff webview: not type-checked by tsc, so lint is

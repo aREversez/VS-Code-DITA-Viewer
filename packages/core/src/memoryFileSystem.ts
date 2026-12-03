@@ -9,8 +9,13 @@ import type { FileStat, FileSystem } from './platform';
 import type { WalkEntry } from './language/referenceableFiles';
 import { posixPath } from './posixPath';
 
+/** The content of a file in a memory file system: text, or bytes for an image. */
 export type MemoryFileContent = string | Uint8Array;
 
+/**
+ * A `FileSystem` over files held in memory, which can also be changed with `set` and `delete`. Paths are
+ * absolute and POSIX.
+ */
 export interface MemoryFileSystem extends FileSystem {
   /** Adds or replaces a file. Its `mtimeMs` becomes a number no earlier call has produced. */
   set(path: string, content: MemoryFileContent): void;

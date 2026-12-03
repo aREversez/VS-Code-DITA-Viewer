@@ -4,10 +4,12 @@ import * as vscode from 'vscode';
 import {
   parseDita,
   preprocessEntities,
+} from '@dita-viewer/core';
+import {
   renderDocument,
   buildRenderContext,
   trackSourceReads,
-} from '@dita-viewer/core';
+} from '@dita-viewer/core/internal';
 import { dirname, join, resolve } from 'path';
 import { randomBytes } from 'crypto';
 import { getWebviewScript } from './webview/topicScript';
@@ -24,7 +26,7 @@ import { readForDocument, writeForDocument } from './perDocumentState';
 import { affectsPanel } from './sourceOverlaySync';
 import { createSourcePreviewSyncGate } from './sourcePreviewSyncGate';
 import { MSG_CHOOSE_DITAVAL, MSG_CLEAR_DITAVAL, MSG_SET_DITAVAL } from './mapMessages';
-import { ditavalForDocument, handleDitavalRequest } from './profilingDitaval';
+import { ditavalForDocument, extraProfilingAttrsForDocument, handleDitavalRequest, profilingAttrsChanged } from './profilingDitaval';
 import { refErrorTexts } from './refErrorTexts';
 
 // Test-only hook: @vscode/test-electron integration tests can't read a
@@ -228,8 +230,14 @@ export class DitaViewerProvider implements vscode.CustomTextEditorProvider {
         // The Filter panel's DITAVAL row: the dialog and the disk read are
         // here, the ticking and hiding stay in the webview. The reply is a
         // post, not a re-render, so the panel keeps its scroll and tick state.
+        const namesBefore = extraProfilingAttrsForDocument(this.context.globalState, document.uri);
         void handleDitavalRequest(message.type, this.context.globalState, document).then((outcome) => {
-          if (outcome && !disposed) webviewPanel.webview.postMessage({ type: MSG_SET_DITAVAL, ditaval: outcome.ditaval });
+          if (!outcome || disposed) return;
+          webviewPanel.webview.postMessage({ type: MSG_SET_DITAVAL, ditaval: outcome.ditaval });
+          // The page was stamped for the names of the previous file. When the
+          // new one names other attributes, re-render the content (no reload:
+          // the panel keeps its scroll) so the stamps match what it filters on.
+          if (profilingAttrsChanged(namesBefore, extraProfilingAttrsForDocument(this.context.globalState, document.uri))) requestUpdate('content');
         });
       }
     });
@@ -524,6 +532,9 @@ export class DitaViewerProvider implements vscode.CustomTextEditorProvider {
         // instead of silently empty elements, in the editor's own language.
         refErrors: true,
         refErrorTexts: refErrorTexts(),
+        // A <prop att="region"> of the DITAVAL in force names a props
+        // specialization; stamp it so the Filter panel can hide on it.
+        extraProfilingAttrs: extraProfilingAttrsForDocument(this.context.globalState, document.uri),
       });
 
       const content = renderDocument(ditaDoc.root, ctx);

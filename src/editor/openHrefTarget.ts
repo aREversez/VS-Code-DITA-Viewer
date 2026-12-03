@@ -8,7 +8,8 @@
 // vscode import either and stays unit-testable.
 
 import { extname, resolve } from 'path';
-import { decodeHrefPart, isInsideAny } from '@dita-viewer/core';
+import { decodeHrefPart } from '@dita-viewer/core';
+import { isInsideAny } from '@dita-viewer/core/internal';
 
 // What the OS may be asked to open for a hotspot or link. Anything else (an
 // .exe, .lnk, .bat, a script, a shell-registered type) is only revealed in the

@@ -3,7 +3,7 @@
 // this can be unit-tested directly; the vscode glue lives in
 // wrapSelectionCommand.ts.
 
-import { STANDARD_TAG_TO_BASETYPE, MAP_STANDARD_TAG_TO_BASETYPE } from '@dita-viewer/core';
+import { STANDARD_TAG_TO_BASETYPE, MAP_STANDARD_TAG_TO_BASETYPE } from '@dita-viewer/core/internal';
 
 export interface WrapTagCandidate {
   tag: string;

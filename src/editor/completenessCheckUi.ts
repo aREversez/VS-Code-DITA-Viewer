@@ -6,28 +6,32 @@
 // the Problems panel (the category is shown beside each one) with a summary
 // notification that opens it. Which checks are on and which DITAVAL files apply are ordinary settings
 // (dita-viewer.completenessCheck.*), so a team can share them in
-// .vscode/settings.json. The checks themselves are pure and live in
-// mapCrawl.ts / mapChecks.ts.
+// .vscode/settings.json. The checks themselves are pure and live in core
+// (analysis/mapCrawl.ts / analysis/checks/), reached through the AnalysisHost.
 
 import * as vscode from 'vscode';
 import { promises as fsp } from 'fs';
 import { basename, dirname } from 'path';
-import { crawlMaps } from './mapCrawl';
-import { parseDitaval, DitavalFilter } from './ditaval';
+import { crawlMaps } from '@dita-viewer/core';
+import { DitavalFilter } from '@dita-viewer/core';
+import { parseDitavalFilter } from '@dita-viewer/core/internal';
 import {
-  CheckId,
   CompletenessOptions,
-  DEFAULT_ENABLED_CHECKS,
   Issue,
   IssueCategory,
   ProfilingPreferences,
-  normalizeEnabled,
   optionsFromSettings,
-  resolveStoredPath,
   runChecks,
+} from '@dita-viewer/core';
+import {
+  CheckId,
+  DEFAULT_ENABLED_CHECKS,
+  normalizeEnabled,
+  resolveStoredPath,
   toStoredPath,
-} from './mapChecks';
-import { Msg, MsgCode, formatMessage } from './mapCheckMessages';
+} from '@dita-viewer/core/internal';
+import { nodePlatform } from '@dita-viewer/core/node';
+import { Msg, MsgCode, formatMessage } from '@dita-viewer/core';
 import {
   MapCheckDeps,
   activeMapPath,
@@ -249,7 +253,7 @@ export async function runCompleteness(map: string, options: CompletenessOptions,
   if (options.ditavalFiles.length === 0) filters.push(undefined);
   for (const f of options.ditavalFiles) {
     try {
-      filters.push(parseDitaval(await fsp.readFile(f, 'utf8')));
+      filters.push(parseDitavalFilter(await fsp.readFile(f, 'utf8')));
     } catch {
       vscode.window.showWarningMessage(vscode.l10n.t('DITAVAL file could not be read: {0}', f));
     }
@@ -285,7 +289,7 @@ function readEnabled(): string[] {
 
 function readDitavalFiles(mapDir: string): string[] {
   const v = vscode.workspace.getConfiguration(SETTINGS).get<string[]>('ditavalFiles');
-  return (Array.isArray(v) ? v : []).map((s) => resolveStoredPath(mapDir, s));
+  return (Array.isArray(v) ? v : []).map((s) => resolveStoredPath(nodePlatform.path, mapDir, s));
 }
 
 // -- The check picker ---------------------------------------------------------
@@ -419,7 +423,7 @@ async function chooseAndRun(map: string): Promise<void> {
     const previous = readDitavalFiles(mapDir)[0];
     const files = await browseFiles(vscode.l10n.t('DITAVAL Filter Files'), ['ditaval'], true, previous ?? mapDir);
     if (files.length === 0) return; // dialog dismissed: cancel the run rather than silently run unfiltered
-    await updateSetting(SETTINGS, 'ditavalFiles', files.map((f) => toStoredPath(mapDir, f)));
+    await updateSetting(SETTINGS, 'ditavalFiles', files.map((f) => toStoredPath(nodePlatform.path, mapDir, f)));
   }
   await updateSetting(SETTINGS, 'enabledChecks', picked);
   await run(res.map);

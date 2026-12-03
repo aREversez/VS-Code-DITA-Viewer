@@ -17,11 +17,11 @@
 // being carried on the Diagnostic -- which this version of the API has no field
 // for anyway.
 
+import { hostPath, hostPathKey } from '../hostPath';
 import * as vscode from 'vscode';
-import { type BrokenRef, buildFileIndex, findBrokenRefs, proposeFixes } from './brokenRefs';
-import { computeRefEdits } from './refRenameEdits';
+import { type BrokenRef, buildFileIndex, findBrokenRefs, proposeFixes } from '@dita-viewer/core';
+import { computeRefEdits } from '@dita-viewer/core';
 import { workspaceEditForRefEdits } from './refEditWorkspaceEdit';
-import { normalizePathForCompare } from './mapReferenceTools';
 
 const MISSING_FILE_CODE = 'missing-file';
 const EXCLUDE_GLOB = '**/{node_modules,.git}/**';
@@ -36,7 +36,7 @@ const DITA_SELECTOR: vscode.DocumentSelector = [
 const relLabel = (p: string): string => vscode.workspace.asRelativePath(p, false);
 
 function samePath(a: string, b: string): boolean {
-  return normalizePathForCompare(a, process.platform) === normalizePathForCompare(b, process.platform);
+  return hostPathKey(a) === hostPathKey(b);
 }
 
 /** Every reference in the document whose file part resolves to nothing. */
@@ -44,7 +44,7 @@ function brokenRefsIn(document: vscode.TextDocument): BrokenRef[] {
   return findBrokenRefs({
     file: { path: document.uri.fsPath, text: document.getText() },
     exists: () => false,
-    platform: process.platform,
+    pathOps: hostPath,
   });
 }
 
@@ -82,9 +82,9 @@ function editFor(document: vscode.TextDocument, targetPath: string, newPath: str
   const fileEdits = computeRefEdits({
     renames: [{ oldPath: targetPath, newPath }],
     files: [{ path: sourcePath, text }],
-    platform: process.platform,
+    pathOps: hostPath,
   });
-  const key = normalizePathForCompare(sourcePath, process.platform);
+  const key = hostPathKey(sourcePath);
   const applied = workspaceEditForRefEdits({
     fileEdits,
     textBySource: new Map([[key, text]]),
@@ -131,8 +131,8 @@ export class BrokenRefCodeActions implements vscode.CodeActionProvider {
 
     const plan = proposeFixes({
       broken,
-      index: buildFileIndex(found, process.platform),
-      platform: process.platform,
+      index: buildFileIndex(found, hostPath),
+      pathOps: hostPath,
       roots: (vscode.workspace.workspaceFolders ?? []).map((f) => f.uri.fsPath),
     });
     const proposal = plan.proposals[0];

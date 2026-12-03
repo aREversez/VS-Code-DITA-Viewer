@@ -1,7 +1,9 @@
 // End-to-end sanity check: parse + render the OASIS spec's imagemap example
 // exactly the way DitaViewerProvider does (same RenderContext shape), and
 // print the resulting HTML for manual inspection.
-const { parseDita, preprocessEntities, renderDocument } = require('@dita-viewer/core');
+const { parseDita, preprocessEntities } = require('@dita-viewer/core');
+// renderDocument is not stable: since core 0.6.0 the root keeps it as a deprecated alias that goes in 0.7.0.
+const { renderDocument } = require('@dita-viewer/core/internal');
 
 const xml = `<?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE topic PUBLIC "-//OASIS//DTD DITA Topic//EN" "topic.dtd">

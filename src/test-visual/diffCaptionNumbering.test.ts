@@ -14,7 +14,7 @@ import * as assert from 'assert';
 import { readFileSync } from 'fs';
 import { join, resolve } from 'path';
 import { chromium, type Browser } from 'playwright';
-import { renderElement, type RenderContext } from '@dita-viewer/core';
+import { renderElement, type RenderContext } from '@dita-viewer/core/internal';
 import { diffTopics, type DiffTopicsInput } from '../editor/ditaDiffEngine';
 import { renderDiffColumns, diffColumnLangAttr } from '../editor/ditaDiffRender';
 

@@ -53,6 +53,7 @@ const FORBIDDEN = [
   'extension/src/',
   'extension/test-dita-file/',
   'extension/.github/',
+  'extension/examples/',
   'extension/dist-test/',
   'extension/dist-test-visual/',
   'extension/dist/e2e/',

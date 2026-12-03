@@ -4,7 +4,8 @@
 import * as vscode from 'vscode';
 import { randomBytes } from 'crypto';
 import { dirname, join, basename, resolve } from 'path';
-import { DitaNode, renderElement, RenderContext, buildRenderContext } from '@dita-viewer/core';
+import { DitaNode } from '@dita-viewer/core';
+import { renderElement, RenderContext, buildRenderContext } from '@dita-viewer/core/internal';
 import {
   buildKeyMap,
 } from './DitaViewerProvider';

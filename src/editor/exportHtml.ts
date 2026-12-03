@@ -5,7 +5,8 @@
 import * as vscode from 'vscode';
 import { readFileSync, writeFileSync } from 'fs';
 import { basename, dirname, join, resolve } from 'path';
-import { parseDitamap, preprocessEntities, collectMapEntries, getMapTitleText } from '@dita-viewer/core';
+import { parseDitamap, preprocessEntities, getMapTitleText } from '@dita-viewer/core';
+import { collectMapEntries } from '@dita-viewer/core/internal';
 import { formatLocalizedRole } from '../language/bookRoleL10n';
 import { expandDitamapRefs, renderTopicToHtml, decodeHrefPart } from './ditaRenderUtils';
 import { buildKeyMap } from './DitaViewerProvider';
