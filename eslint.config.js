@@ -5,11 +5,12 @@ const js = require('@eslint/js');
 
 module.exports = [
   {
-    ignores: ['dist/**', 'node_modules/**', 'test/**', '*.config.js', '*.cjs', 'packages/*/dist/**', 'packages/*/dist-esm/**', 'packages/*/dist-test/**'],
+    ignores: ['dist/**', 'node_modules/**', 'test/**', '*.config.js', '*.cjs', 'packages/*/dist/**', 'packages/*/dist-esm/**', 'packages/*/dist-test/**', 'examples/**/dist/**', 'examples/sample/**'],
   },
   {
     // packages/core/src is published to npm: it gets the same rules as the extension.
-    files: ['src/**/*.ts', 'packages/core/src/**/*.ts'],
+    // The examples are code a reader copies, so they get them too.
+    files: ['src/**/*.ts', 'packages/core/src/**/*.ts', 'examples/**/*.ts'],
     languageOptions: {
       parser: tsParser,
       parserOptions: {

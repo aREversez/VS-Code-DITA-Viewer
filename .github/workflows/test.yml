@@ -32,6 +32,8 @@ jobs:
       - run: npm test
       # the shared core in packages/core has its own typecheck and tests
       - run: npm run typecheck:core
+      # each package under examples/ typechecks on its own and has the shape DESIGN.md 5.7 asks of it
+      - run: npm run typecheck:examples
       - run: npm run test:core
       - run: npm run lint
       # l10n consistency guard (source strings vs l10n/package.nls catalogs);

@@ -794,7 +794,8 @@
     }
   },
   "workspaces": [
-    "packages/*"
+    "packages/*",
+    "examples/*"
   ],
   "scripts": {
     "build:core": "npm run build -w @dita-viewer/core",
@@ -805,12 +806,14 @@
     "build:dev": "node esbuild.config.js --dev",
     "prewatch": "npm run build:core",
     "watch": "node esbuild.config.js --watch",
-    "lint": "eslint src/ packages/core/src/ scripts/ media/diff-webview.js --max-warnings 0",
-    "lint:fix": "eslint src/ packages/core/src/ scripts/ media/diff-webview.js --fix",
+    "lint": "eslint src/ packages/core/src/ scripts/ examples/ media/diff-webview.js --max-warnings 0 --no-error-on-unmatched-pattern",
+    "lint:fix": "eslint src/ packages/core/src/ scripts/ examples/ media/diff-webview.js --fix --no-error-on-unmatched-pattern",
     "pretypecheck": "npm run build:core",
     "typecheck": "tsc --noEmit -p tsconfig.json",
     "typecheck:core": "npm run typecheck -w @dita-viewer/core",
-    "verify": "npm run typecheck && npm run typecheck:core && tsc --noEmit -p tsconfig.e2e.json && npm run lint && npm run build && npm run check:l10n && npm run check:webview && npm run check:dita-class && npm run check:cycles && npm run check:analysis-ownership && npm run check:core-portable && npm run check:core-api && npm run check:core-tiers && npm run check:no-deprecated && npm run check:core-jsdoc && npm run check:docs-site && npm run check:docs && npm test && npm run test:core",
+    "pretypecheck:examples": "npm run build:core",
+    "typecheck:examples": "node scripts/typecheck-examples.cjs",
+    "verify": "npm run typecheck && npm run typecheck:core && npm run typecheck:examples && tsc --noEmit -p tsconfig.e2e.json && npm run lint && npm run build && npm run check:l10n && npm run check:webview && npm run check:dita-class && npm run check:cycles && npm run check:analysis-ownership && npm run check:core-portable && npm run check:core-api && npm run check:core-tiers && npm run check:no-deprecated && npm run check:core-jsdoc && npm run check:docs-site && npm run check:docs && npm test && npm run test:core",
     "check:l10n": "node scripts/check-l10n.cjs",
     "check:webview": "node scripts/check-webview-scope.cjs && node scripts/check-map-message-parity.cjs",
     "check:dita-class": "node scripts/extract-dita-class.cjs --check-module",
