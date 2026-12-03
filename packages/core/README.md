@@ -68,8 +68,9 @@ carry a DOCTYPE the editor resolves get their classes from the DTD in the host, 
 
 ## Quickstart: browser
 
-`@dita-viewer/core/portable` reaches no Node built-in. Core reads files synchronously and never writes, so a host
-whose file API is asynchronous loads the files it needs first and hands them over as a memory file system.
+`@dita-viewer/core/portable` reaches no Node built-in. The rendering and checking functions read files
+synchronously (see [I/O contract](#io-contract)), so a host whose file API is asynchronous loads the files it
+needs first and hands them over as a memory file system.
 
 ```ts run
 import { createEngine, createMemoryFileSystem, posixPath } from '@dita-viewer/core/portable';
@@ -204,12 +205,28 @@ console.log('engine renders:', typeof engine.renderBookXml);
 ## Entry points
 
 - `@dita-viewer/core` — as before. Loading it installs Node's `fs` and `path` as the default platform, so every function works with no setup.
-- `@dita-viewer/core/portable` — for hosts without Node (a browser, a worker). No Node built-in is reachable from it. It exports what needs no platform at top level (parsing, profiling, completion, the language utilities) and `createEngine(platform)`, which gives the rest (rendering, key spaces, diagnostics, reference resolution) as methods. `createMemoryFileSystem(files)` and `posixPath` make a platform over files the host has already loaded; a host whose own file API is asynchronous loads what it needs first, because core reads synchronously and never writes.
+- `@dita-viewer/core/portable` — for hosts without Node (a browser, a worker). No Node built-in is reachable from it. It exports what needs no platform at top level (parsing, profiling, completion, the language utilities) and `createEngine(platform)`, which gives the rest (rendering, key spaces, diagnostics, reference resolution) as methods. `createMemoryFileSystem(files)` and `posixPath` make a platform over files the host has already loaded; a host whose own file API is asynchronous loads what it needs first, because the engine reads synchronously (see [I/O contract](#io-contract)).
 - `@dita-viewer/core/node` — `nodePlatform` and `createNodeEngine()`, an engine on Node's fs and path with state of its own.
 - `@dita-viewer/core/internal` and `@dita-viewer/core/portable/internal` — the internal tier (the same two platforms as the root and `/portable`): the building blocks the VS Code extension uses. Not covered by the stability policy below.
 A bundle that uses `createEngine` contains the whole engine, because its methods are looked up by name and a bundler cannot tell which ones are used; a host that only needs parsing, profiling or completion imports those pure functions and gets a much smaller bundle. Functions an engine hands out (the resolvers from `makeFileCache` and friends, a render context) stay bound to that engine, however late they are called.
 
 Two engines never share source overlays, caches, read roots or counters. The in-memory platform is POSIX-only (`/`, no drive letters). `packages/core/DESIGN.md` has the design and the roadmap.
+
+## I/O contract
+
+Core never writes. How it reads depends on which part you call:
+
+- **Synchronous: `Platform.fs` and everything built on it.** Parsing, rendering (`renderTopicXml`, `renderMapXml`,
+  `renderSiteXml`, `renderBookXml`), key spaces, diagnostics and reference resolution read through
+  `Platform.fs`, whose methods return values and throw, and they return values, not Promises. A host whose file
+  API is asynchronous loads the files first and passes them to `createMemoryFileSystem`.
+- **Promise-based: `AnalysisHost` and the project analysis.** `crawlMaps` and the other whole-project functions
+  take an `AnalysisHost`, whose `readFile`, `exists` and folder listing return Promises and which may report
+  cancellation. `analysisHostFromFileSystem(platform)` makes one from a synchronous platform.
+- **The promise.** The synchronous methods stay synchronous for the whole 1.x line: a stable function that returns a
+  value does not start returning a Promise, and `Platform.fs` does not become asynchronous. A host that cannot preload
+  its files would need a new entry point next to the current ones, not a change to them. `AnalysisHost` stays
+  Promise-based.
 
 ## Stability and versions
 
@@ -219,6 +236,7 @@ under the root, `/portable` and `/node` entries is stable. **Internal** names ar
 exported from `@dita-viewer/core/internal` and `@dita-viewer/core/portable/internal`.
 
 - Covered by the policy: the stable names of every entry, the entry paths in `exports`, the stylesheet paths, the token list of `TOKENS.md`, and the rendered HTML as far as the stylesheet selects it (class names and structure).
+- Rendered HTML: the class names and structure that the stylesheet and `TOKENS.md` select on do not change except as a breaking change. Any other change to the output (text, attribute values, whitespace, new or removed markup the stylesheet does not select) is made only in a minor release, with an "Output" entry in [CHANGELOG.md](CHANGELOG.md), never in a patch release. A host that compares output byte for byte (golden files) should read that entry before moving a minor version.
 - Not covered: the two internal entries, the layout of `dist/`, deprecated names (they follow the rule below), names ending in `ForTesting`, and the wording of English messages (an `Issue`'s code and arguments are the contract, its `message` is a convenience).
 - While the version is 0.x, a breaking change to a stable name is made only in a minor release and is listed under "Breaking" in [CHANGELOG.md](CHANGELOG.md). A removal or rename is preceded by a release that deprecates the name. A patch release changes no stable signature and adds no required field to an input type.
 - A result type may gain fields. An input type, one a host builds, may gain optional fields only.

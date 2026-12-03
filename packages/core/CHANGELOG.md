@@ -4,7 +4,24 @@ All notable changes to `@dita-viewer/core`. The policy that decides what counts 
 "Stability and versions" section of the [README](README.md); in short, while the version is 0.x a stable name
 changes its signature only in a minor release, and is deprecated in a release before it is removed.
 
+Rendered output: the class names and structure the stylesheet selects on change only as a breaking change. Any other
+change to the output is made in a minor release and listed here under "Output", never in a patch release.
+
 Releases before 0.6.0 are recorded in the git history and the tags `core-0.2.1` to `core-0.5.0`.
+
+## Unreleased
+
+### Documentation
+
+- The README has an "I/O contract" section. It says which part is synchronous (`Platform.fs` and the rendering,
+  key-space, diagnostic and reference functions built on it) and which is Promise-based (`AnalysisHost` and the
+  project analysis), and promises that the synchronous methods stay synchronous through 1.x; an async-only host would
+  get a new entry, not a change to the current ones. The earlier sentence, "core reads files synchronously", was
+  too broad.
+- The README's "Stability and versions" states what is promised about rendered HTML: class names and structure the
+  stylesheet selects on are covered; any other output change comes in a minor release under "Output", never in a patch.
+
+No stable name, signature or rendered output changed.
 
 ## 0.7.0 - 2026-12-03
 
