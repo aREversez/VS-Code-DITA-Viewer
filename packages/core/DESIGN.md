@@ -1035,3 +1035,26 @@ Session 3 is implemented: steps 1 (workspaces and the sample project), 2 (`node-
 - **Found in step 1: the tier check would have gone blind.** `check-core-tiers` recognised an internal name only if the root exported it, so after the removal a stable signature could mention an internal type and pass. It now reads the internal entry's names too; the new case in `checkCoreTiers.test.ts` fails on the old script.
 - **A script the deprecation check cannot see.** `scripts/bench-book-render.js` required `collectMapEntries` from the root; plain JavaScript is outside `check:no-deprecated`. It now requires `/internal`.
 - **Release.** Version 0.7.0. The gates of 5.5: 0.6.0 is released; the packed tarball passes `verify` in a fresh obsidian-dita `main` (`aa5907a`) with only its dependency line (and the lockfile) changed; the extension's `verify` is green; the CHANGELOG lists every removed name. Tagging `core-0.7.0` is the maintainer's.
+
+**Step 2, the readiness table.** Measured 2026-12-03 on `bf97ee9` (tag `core-0.7.0`, published; npm's integrity equals a local pack of that commit).
+
+| # | Criterion (5.3, D3) | State | Measured |
+| --- | --- | --- | --- |
+| 1 | A 0.6.x release with no stable name or signature changed except by addition | **Met** | The five API reports are identical at `core-0.6.0` and `core-0.6.1`. From 0.6.1 to 0.7.0 no stable name was removed. The report lines that differ are `buildFileIndex` and `parseDitavalFilter` (deprecated aliases in 0.6.x, stable now) and `EngineFunctions` (the announced removal of its deprecated members). |
+| 2 | Aliases removed in 0.7.0 with the paired obsidian-dita patch verified | **Met** | obsidian-dita `dev` (`7ba7055`) pins 0.7.0 from the registry and passes `verify` (510 tests, 11 release checks); it imports 30 run-time and 12 type names, all stable. Its `main` still pins 0.5.0. |
+| 3 | Quickstarts and examples run in CI; every stable name has an example, snippet or obsidian-dita use | **Met, one gate missing in CI** | CI run 603 on `bf97ee9` succeeded; `test.yml` runs `check:docs` and `test:examples`. `check:stable-evidence` passes (58 stable run-time names; types are not counted) but `test.yml` does not run it: only `npm run verify` does. |
+| 4 | Semver policy and core `CHANGELOG.md` published in the tarball | **Met** | The 0.7.0 tarball on npm holds `README.md` (the policy) and `CHANGELOG.md`. |
+| 5 | `check:completeness:run` and `:real` run by the maintainer against this release, diffs explained | **Not met** | No such run is on record. The committed Oxygen reports for the six corpora are older (last changed 2026-11-02); `oxygenParity.test.ts` holds the current code to them on every run (196 findings matched, 15 extension only, 27 Oxygen only). That is not a new Oxygen run and does not cover a real map. |
+| 6 | The synchronous I/O contract written as part of the 1.0 promise | **Not met** | The README says "Core reads files synchronously", not as a promise and not that an async host would need a new entry. The sentence is also too broad: `Platform.fs` is synchronous, but `AnalysisHost` (`crawlMaps` and the other project analysis) is Promise-based. The promise has to say which is which. |
+| 7 | D1 final, D5 written, 1.6 triggers re-measured | **Not met** (D5 partly) | D1 is final (1.6). The triggers are below. Of D5 the README has the class-name and structure contract; neither the README nor the CHANGELOG has the other half, that any other output change comes only in a minor release, with a CHANGELOG entry "Output". 5.9, item 6 asks for it in both. |
+
+**The 1.6 triggers, re-measured 2026-12-03** (two or more are needed to split the repository):
+
+| Trigger | Measured | Met |
+| --- | --- | --- |
+| A third-party consumer or contributor exists | None identified. The npm registry search reports 0 dependents (960 downloads in the last week, 1466 in the last month; who downloads is not known). The repository page shows 0 stars, 1 fork and no listed contributors. The history has several author names and addresses, which the maintainer would have to confirm as their own or their agents'. | No (maintainer to confirm) |
+| The API is tiered and near 1.0 | Tiered since 0.6.0, internal names gone from the stable entries since 0.7.0. Three criteria above are open. Three gaps in the stable tier were found after the first cut (ten types, `buildFileIndex`, `parseDitavalFilter`). | A judgement: tiered yes, "near" is the maintainer's call |
+| Core changes no longer need paired extension changes | Same method as 5.3, which this reproduces at `933175b` (43 paired, 43 core-only, 114 neither). Last 200 commits now: 64, 50, 86. Since `933175b`, 29 of 40 core-touching commits also touch something else, and 20 of those 40 touch `src/`. | No |
+| The docs and examples need their own site | The Pages site and the examples build and deploy from this repository's CI. | No |
+
+At most one of four, so core stays in this repository.
