@@ -203,5 +203,5 @@ function main(argv) {
   return 0;
 }
 
-module.exports = { parseCoreImports, collect, summarize };
+module.exports = { parseCoreImports, collect, summarize, stripComments };
 if (require.main === module) process.exit(main(process.argv.slice(2)));

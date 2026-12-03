@@ -113,6 +113,94 @@ cannot tell which ones are used. A host that only needs parsing, profiling or co
 functions from the same entry and gets a much smaller bundle. The in-memory platform is POSIX-only (`/`, no drive
 letters).
 
+## Recipes
+
+Each block is a program of its own and runs against the built package. They use an in-memory project, so they
+need no files; on Node, `nodePlatform` makes the same calls read the disk.
+
+**Choose the checks, and read the messages.** `CHECK_IDS` names the checks a host can switch on;
+`optionsFromSettings` turns a list of them (and DITAVAL files for `useDitaval`) into the options `runChecks` takes.
+An `Issue` carries a `category` from `ISSUE_CATEGORIES` and a code with arguments in `msg`; `formatMessage` renders
+it in English, and `MESSAGE_TEMPLATES` holds the templates, for a host that words its own.
+
+```ts run
+import {
+  analysisHostFromFileSystem, CHECK_IDS, crawlMaps, formatMessage, ISSUE_CATEGORIES, MESSAGE_TEMPLATES, optionsFromSettings, runChecks,
+} from '@dita-viewer/core';
+import { createMemoryFileSystem, posixPath } from '@dita-viewer/core/portable';
+
+const files = {
+  '/ws/guide.ditamap': '<map class="- map/map "><topicref class="- map/topicref " href="intro.dita"/></map>',
+  '/ws/intro.dita':
+    '<topic class="- topic/topic " id="intro"><title class="- topic/title ">Intro</title>' +
+    '<body class="- topic/body "><p class="- topic/p ">See <xref class="- topic/xref " href="gone.dita"/>.</p></body></topic>',
+};
+const host = analysisHostFromFileSystem({ fs: createMemoryFileSystem(files), path: posixPath });
+
+const enabled = CHECK_IDS.filter((id) => id !== 'reportUnreferencedLinks');
+const crawl = await crawlMaps(['/ws/guide.ditamap'], host);
+const issues = await runChecks(crawl, optionsFromSettings(enabled, []), { host });
+
+for (const category of ISSUE_CATEGORIES) {
+  for (const issue of issues.filter((i) => i.category === category)) {
+    console.log(category, '|', formatMessage(issue.msg), '|', MESSAGE_TEMPLATES[issue.msg.code]);
+  }
+}
+if (!issues.some((i) => i.category === 'missing-reference')) throw new Error('expected the broken xref to be reported');
+```
+
+**Fix broken references, and follow a rename.** `findBrokenRefs` reads one file's text and says which references
+point nowhere; `proposeFixes` looks for the file each one probably meant in a `buildFileIndex` of the project's paths.
+`computeRefEdits` goes the other way: given files that were renamed, it returns the text edits that keep every
+reference to them working. Nothing is written; the edits are for the host to apply.
+
+```ts run
+import { buildFileIndex, computeRefEdits, findBrokenRefs, proposeFixes } from '@dita-viewer/core';
+import { posixPath } from '@dita-viewer/core/portable';
+
+const files = [
+  { path: '/ws/guide.ditamap', text: '<map class="- map/map "><topicref class="- map/topicref " href="intro.dita"/></map>' },
+  { path: '/ws/old/usage.dita', text: '<topic class="- topic/topic " id="u"><title class="- topic/title ">U</title></topic>' },
+  {
+    path: '/ws/intro.dita',
+    text: '<topic class="- topic/topic " id="i"><title class="- topic/title ">I</title><body class="- topic/body ">' +
+      '<p class="- topic/p "><xref class="- topic/xref " href="usage.dita"/></p></body></topic>',
+  },
+];
+const known = new Set(files.map((f) => f.path));
+
+// The xref says usage.dita; the file is in old/. Which file did the author mean?
+const broken = findBrokenRefs({ file: files[2], exists: (p) => known.has(p), pathOps: posixPath });
+const plan = proposeFixes({ broken, index: buildFileIndex([...known], posixPath), pathOps: posixPath });
+if (broken.length !== 1 || plan.proposals.length !== 1) throw new Error('expected one broken reference and one proposal');
+console.log(plan.proposals[0].kind, plan.proposals[0].candidates.length, 'candidate(s)');
+
+// intro.dita is renamed: the map's href has to follow.
+const edits = computeRefEdits({ renames: [{ oldPath: '/ws/intro.dita', newPath: '/ws/welcome.dita' }], files, pathOps: posixPath });
+if (!edits.some((e) => e.path === '/ws/guide.ditamap')) throw new Error('expected an edit in the map');
+console.log(edits.map((e) => `${e.path}: ${e.edits.length} edit(s)`).join('; '));
+```
+
+**Ask a DITAVAL.** `parseDitaval` reads the file; `isExcluded`, `ditavalAction` and `ditavalFlagFor` answer for the
+values an element carries, and `createNodeEngine()` from `/node` is the engine on Node's file system for a host that
+wants the engine's methods (and a state of its own) rather than the functions.
+
+```ts run
+import { ditavalAction, ditavalFlagFor, isExcluded, parseDitaval } from '@dita-viewer/core';
+import { createNodeEngine } from '@dita-viewer/core/node';
+
+const ditaval = parseDitaval(
+  '<val><prop att="audience" val="admin" action="exclude"/>' +
+    '<prop att="platform" val="linux" action="flag" color="blue"/></val>',
+);
+if (ditavalAction(ditaval, 'audience', 'admin') !== 'exclude') throw new Error('expected admin to be excluded');
+if (!isExcluded({ audience: ['admin'] }, { ditaval })) throw new Error('expected the admin paragraph to be left out');
+console.log('linux flag:', ditavalFlagFor(ditaval, { platform: ['linux'] })?.color);
+
+const engine = createNodeEngine();
+console.log('engine renders:', typeof engine.renderBookXml);
+```
+
 ## Entry points
 
 - `@dita-viewer/core` — as before. Loading it installs Node's `fs` and `path` as the default platform, so every function works with no setup.
@@ -162,6 +250,10 @@ console.log('load this file next to the rendered HTML:', css);
 - [ARCHITECTURE.md](https://github.com/aREversez/VS-Code-DITA-Viewer/blob/main/packages/core/ARCHITECTURE.md): for maintainers (provenance, editing, builds, publishing);
   [DESIGN.md](https://github.com/aREversez/VS-Code-DITA-Viewer/blob/main/packages/core/DESIGN.md) is the design record and the roadmap.
 - [obsidian-dita](https://github.com/aREversez/obsidian-dita) is a complete host built on the package from npm.
+- Examples, each built and run in CI against a small sample project, using stable names only:
+  [node-cli](https://github.com/aREversez/VS-Code-DITA-Viewer/tree/main/examples/node-cli) (render, check, unreferenced files and the reference graph on Node),
+  [http-server](https://github.com/aREversez/VS-Code-DITA-Viewer/tree/main/examples/http-server) (a server on `node:http` with the read boundary, and a test that tries to escape it),
+  [browser-app](https://github.com/aREversez/VS-Code-DITA-Viewer/tree/main/examples/browser-app) (a page that renders a folder the user picks, from `/portable`, in Chromium).
 
 ## For maintainers
 
