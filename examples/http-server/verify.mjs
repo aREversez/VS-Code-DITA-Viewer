@@ -71,7 +71,9 @@ const base = await new Promise((ok, fail) => {
   process.exit(1);
 });
 
+let gets = 0;
 async function get(path) {
+  gets++;
   const r = await fetch(base + path, { redirect: 'manual' });
   return { status: r.status, type: r.headers.get('content-type') ?? '', body: await r.text() };
 }
@@ -109,6 +111,10 @@ for (const ext of ['png', 'jpg', 'jpeg', 'gif', 'svg', 'webp', 'bmp', 'tif', 'ti
 r = await get('/dita-content.css');
 expect('GET /dita-content.css is css', r.status === 200 && r.type.startsWith('text/css') && r.body.length > 1000, `status ${r.status}, ${r.type}`);
 
+// A name that passes both guards but names nothing is a 404, not a 500 from an unguarded read.
+r = await get('/file?path=no-such-image.png');
+expect('GET /file for a missing image is 404', r.status === 404, `status ${r.status}`);
+
 // ---- it refuses -----------------------------------------------------------------------------------------
 const refused = [
   ['/topic?path=../root-outside/secret.dita', 'a ".." out of the folder'],
@@ -135,4 +141,4 @@ if (failures.length) {
   for (const f of failures) console.error('  - ' + f);
   process.exit(1);
 }
-console.log(`http-server: 5 requests answered, ${refused.length + 1} attempts to read outside the folder refused`);
+console.log(`http-server: ${gets - refused.length} requests answered, ${refused.length + 1} attempts to read outside the folder refused`);

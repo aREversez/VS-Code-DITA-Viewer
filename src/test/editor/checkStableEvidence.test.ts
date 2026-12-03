@@ -53,6 +53,13 @@ describe('scripts/check-stable-evidence.mjs', function () {
     assert.ok(!r.out.includes('- alpha') && !r.out.includes('- gamma'), r.out);
   });
 
+  it('does not count a name that only the example\'s verify harness imports', () => {
+    example('cli', 'verify.mjs', "import { alpha } from '@dita-viewer/core';\nalpha();\n");
+    const r = run();
+    assert.strictEqual(r.code, 1);
+    assert.ok(r.out.includes('- alpha'), r.out);
+  });
+
   it('does not count a name that an example only mentions in a comment or a string', () => {
     example('cli', 'src/a.ts', "// import { alpha, beta } from '@dita-viewer/core';\n/* import { gamma } from '@dita-viewer/core/node'; */\nconst s = 'alpha';\n");
     const r = run();
