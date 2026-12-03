@@ -8,7 +8,10 @@ import { dirname, join, resolve } from 'path';
 // does not build, when its expectation does not match, and when an example has nothing to run at all.
 const SCRIPT = resolve(__dirname, '..', '..', '..', 'scripts', 'run-examples.cjs');
 
-describe('scripts/run-examples.cjs', () => {
+describe('scripts/run-examples.cjs', function () {
+  // Each case starts node and npm child processes; a slow runner needs more than mocha's default.
+  this.timeout(30000);
+
   let root: string;
   beforeEach(() => {
     root = mkdtempSync(join(tmpdir(), 'run-examples-'));

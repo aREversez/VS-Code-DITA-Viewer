@@ -1,0 +1,14 @@
+{
+  "name": "@dita-viewer/example-browser-app",
+  "version": "0.0.0",
+  "private": true,
+  "description": "A page that reads a folder the user picks into @dita-viewer/core/portable and renders its map, with no Node built-in. Run by CI in Chromium against examples/sample.",
+  "scripts": {
+    "build": "node build.mjs",
+    "start": "node serve.mjs",
+    "verify": "node verify.mjs"
+  },
+  "dependencies": {
+    "@dita-viewer/core": "*"
+  }
+}

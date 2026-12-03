@@ -139,4 +139,11 @@ jobs:
           node-version: 22
           cache: npm
       - run: npm ci
+      # browser-app runs in Chromium: same cache key and install as the visual job.
+      - name: Cache Playwright browsers
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/ms-playwright
+          key: ${{ runner.os }}-playwright-${{ hashFiles('package-lock.json') }}
+      - run: npx playwright install --with-deps chromium
       - run: npm run test:examples
