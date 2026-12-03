@@ -1,0 +1,69 @@
+{
+  "files": [
+    {
+      "file": "guide.ditamap",
+      "kind": "map",
+      "root": true,
+      "referencedBy": []
+    },
+    {
+      "file": "images/overview.png",
+      "kind": "other",
+      "root": false,
+      "referencedBy": [
+        "install.dita:13 (image, href)"
+      ]
+    },
+    {
+      "file": "install.dita",
+      "kind": "topic",
+      "root": false,
+      "referencedBy": [
+        "guide.ditamap:6 (topicref, href)"
+      ]
+    },
+    {
+      "file": "intro.dita",
+      "kind": "topic",
+      "root": false,
+      "referencedBy": [
+        "guide.ditamap:5 (topicref, href)"
+      ]
+    },
+    {
+      "file": "keys.ditamap",
+      "kind": "map",
+      "root": false,
+      "referencedBy": [
+        "guide.ditamap:4 (mapref, href)"
+      ]
+    },
+    {
+      "file": "troubleshooting.dita",
+      "kind": "other",
+      "root": false,
+      "referencedBy": [
+        "install.dita:15 (xref, href)"
+      ]
+    },
+    {
+      "file": "usage.dita",
+      "kind": "topic",
+      "root": false,
+      "referencedBy": [
+        "keys.ditamap:4 (keydef, href)",
+        "guide.ditamap:7 (topicref, href)",
+        "intro.dita:7 (xref, keyref)"
+      ]
+    }
+  ],
+  "reachable": [
+    "guide.ditamap",
+    "images/overview.png",
+    "install.dita",
+    "intro.dita",
+    "keys.ditamap",
+    "troubleshooting.dita",
+    "usage.dita"
+  ]
+}

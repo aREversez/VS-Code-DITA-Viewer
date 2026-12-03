@@ -28,3 +28,6 @@ test-dita-file/completeness-corpus*/*.raw.xml
 .scratch/
 site/
 packages/core/.typedoc/
+
+# examples/node-cli writes its rendered page here when verify runs
+examples/node-cli/out/

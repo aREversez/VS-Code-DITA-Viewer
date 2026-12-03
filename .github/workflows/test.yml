@@ -123,3 +123,20 @@ jobs:
           key: ${{ runner.os }}-playwright-${{ hashFiles('package-lock.json') }}
       - run: npx playwright install --with-deps chromium
       - run: npm run test:visual
+
+  # The examples are code a reader copies, so they are built and run against the sample project, not only
+  # typechecked (DESIGN.md 5.7). Ubuntu and Node 22 only: their subject is the API, not the path flavour,
+  # and core's own tests cover that on three systems. `npm ci` installs the examples' workspace links and
+  # builds core (the root `prepare` script); test:examples builds it again first, which is a no-op in time.
+  # Each example compares what it prints and writes with a committed expected/ folder.
+  examples:
+    name: Examples (build and run)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm run test:examples

@@ -1,0 +1,32 @@
+[
+  {
+    "file": "install.dita",
+    "line": 15,
+    "severity": "error",
+    "category": "missing-reference",
+    "message": "Referenced topic not found: troubleshooting.dita",
+    "diagnostic": {
+      "severity": "error",
+      "message": "Referenced topic not found: troubleshooting.dita",
+      "startLine": 14,
+      "startCol": 0,
+      "endLine": 15,
+      "endCol": 0
+    }
+  },
+  {
+    "file": "install.dita",
+    "line": 15,
+    "severity": "warning",
+    "category": "unreferenced-link",
+    "message": "Link target is not referenced in any map: troubleshooting.dita",
+    "diagnostic": {
+      "severity": "warning",
+      "message": "Link target is not referenced in any map: troubleshooting.dita",
+      "startLine": 14,
+      "startCol": 0,
+      "endLine": 15,
+      "endCol": 0
+    }
+  }
+]

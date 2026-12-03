@@ -1,0 +1,17 @@
+{
+  "name": "@dita-viewer/example-node-cli",
+  "version": "0.0.0",
+  "private": true,
+  "description": "A command line that renders, checks and analyses a DITA map with @dita-viewer/core on Node. Run by CI against examples/sample.",
+  "bin": {
+    "dita-core-cli": "./dist/cli.js"
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "start": "node dist/cli.js",
+    "verify": "node verify.mjs"
+  },
+  "dependencies": {
+    "@dita-viewer/core": "*"
+  }
+}

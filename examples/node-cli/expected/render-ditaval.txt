@@ -1,0 +1,2 @@
+wrote <node-cli>/out/guide.html: Sample Guide, 3 topic(s)
+usage.dita: the DITAVAL leaves out 1 element(s)
