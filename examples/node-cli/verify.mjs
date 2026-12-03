@@ -24,9 +24,12 @@ if (!existsSync(cli)) {
   process.exit(1);
 }
 
-// Absolute paths differ per machine. The report paths are already relative; the rendered page and the
-// "wrote ..." line are the two places that still hold one.
-const normalize = (text) => text.replaceAll(sample, '<sample>').replaceAll(here, '<node-cli>').replace(/\r\n/g, '\n');
+// Absolute paths differ per machine. The report paths are already relative and use "/"; the rendered page
+// (data-dita-book-file) and the "wrote ..." line are the two places that still hold an absolute path, in the
+// platform's own form. The prefix is replaced first, while it still matches, and then what follows it is
+// written with "/", so Windows gives the text Linux does. (Neither the sample nor the page holds a literal
+// backslash, so nothing else is touched.)
+const normalize = (text) => text.replaceAll(sample, '<sample>').replaceAll(here, '<node-cli>').replaceAll('\\', '/').replace(/\r\n/g, '\n');
 
 function run(args) {
   const r = spawnSync(process.execPath, [cli, ...args], { cwd: here, encoding: 'utf8' });

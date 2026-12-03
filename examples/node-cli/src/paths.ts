@@ -1,5 +1,6 @@
-// Paths in the reports are relative to the project folder and use "/", so the same run gives the same text on
-// every machine and operating system. That is what lets CI compare a run with a committed file.
+// Paths in the reports are relative to the project folder and use "/", so the same report is the same text on
+// every machine and operating system. The page `render` writes and its "wrote ..." line hold absolute paths in
+// the platform's own form; verify.mjs makes those portable before it compares them with a committed file.
 
 import { relative, sep } from 'node:path';
 

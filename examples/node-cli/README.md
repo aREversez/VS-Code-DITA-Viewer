@@ -39,6 +39,9 @@ what the engine reports about them. The job `examples` in `.github/workflows/tes
   run `npm run verify -- --update` and read the diff of `expected/` before committing it.
 - Paths in the reports are relative to the project and use `/`; the rendered page holds absolute paths, which
   `verify` replaces with `<sample>` before comparing.
+  The page and the `wrote ...` line hold them in the platform's own form, so `verify` also writes the `\` of
+  Windows as `/`. CI runs this example on Ubuntu only (`DESIGN.md` 5.7); the Windows form is covered by that
+  replacement and has not been run in CI.
 
 ## Things to know
 
