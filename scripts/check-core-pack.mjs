@@ -258,7 +258,7 @@ console.log(Object.keys(core).length);`,
       const pi = require('@dita-viewer/core/portable/internal');
       if (typeof internal.classChain !== 'function' || 'parseDita' in internal) throw new Error('internal surface');
       if (typeof root.parseDita !== 'function') throw new Error('root surface');
-      if (root.classChain !== undefined && internal.classChain !== root.classChain) throw new Error('internal is not the root function while the root still exports it');
+      if (root.classChain !== undefined) throw new Error('the root still exports an internal name');
       if (typeof pi.classChain !== 'function' || 'renderTopicToHtml' in pi || 'parseDita' in pi) throw new Error('portable internal surface');
       const engine = require('@dita-viewer/core/node').createNodeEngine();
       if (pi.asInternal(engine) !== engine || typeof engine.topicRenderCacheSize !== 'function') throw new Error('asInternal');

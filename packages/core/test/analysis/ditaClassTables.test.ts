@@ -1,7 +1,7 @@
 import * as assert from 'assert';
 import { classChain } from '../../src/analysis/ditaClass';
 import { MAP_CLASS_DEFAULTS, TOPIC_CLASS_DEFAULTS } from '../../src/parser/ditaClassDefaults';
-import { MAP_STANDARD_TAG_TO_BASETYPE, STANDARD_TAG_TO_BASETYPE } from '../../src/api';
+import { MAP_STANDARD_TAG_TO_BASETYPE, STANDARD_TAG_TO_BASETYPE } from '../../src/internal';
 
 /**
  * The hand-maintained tag -> base type maps and the generated @class table hold

@@ -1,12 +1,11 @@
 // The names of the internal tier, with no side effect and no Node dependency (packages/core/DESIGN.md 5.4, 5.5).
 //
-// Every export of the root entry that src/apiTiers.ts does not list as stable, from the module that declares
-// it: the render tables and caches, the source overlay, the resolvers, the `@class` and XML-scan helpers, the
+// Every name that src/apiTiers.ts does not list as stable, from the module that declares it: the render tables and caches, the source overlay, the resolvers, the `@class` and XML-scan helpers, the
 // language-position helpers, and the types of those. internal.ts is this list plus the Node default runtime;
-// api.ts builds the deprecated root aliases from it. It has to stay free of Node: api.ts is reachable from the
-// portable entry (engine.ts reads it), and check:core-portable bundles that entry for a browser.
+// surface.ts joins it with api.ts for the engine and the static analysis. It has to stay free of Node: engine.ts
+// reaches it, and check:core-portable bundles the portable entry for a browser.
 //
-// Generated once from api.ts and kept by hand; test/apiTiers.test.ts and scripts/check-core-tiers.mjs fail on
+// Kept by hand; test/apiTiers.test.ts and scripts/check-core-tiers.mjs fail on
 // a name that is in neither this file nor apiTiers.ts.
 
 export { buildTitleMap, collectDitamapFilesUpward } from './editor/topicRender';

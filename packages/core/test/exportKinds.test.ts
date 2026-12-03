@@ -1,6 +1,6 @@
 import * as assert from 'assert';
 import * as path from 'path';
-import * as api from '../src/api';
+import * as api from '../src/surface';
 import { PORTABLE_PURE, ROOT_ONLY, RUNTIME_DEPENDENT } from '../src/exportKinds';
 import { analyseRuntimeReach } from './helpers/reachesRuntime';
 
@@ -11,7 +11,7 @@ describe('export classification (src/exportKinds.ts)', function () {
   const all = Object.keys(api).sort();
   const lists = { PORTABLE_PURE, RUNTIME_DEPENDENT, ROOT_ONLY };
 
-  it('puts every runtime export of api.ts in exactly one list', () => {
+  it('puts every runtime export of both tiers in exactly one list', () => {
     const seen = new Map<string, string>();
     for (const [listName, names] of Object.entries(lists)) {
       for (const n of names) {
@@ -22,7 +22,7 @@ describe('export classification (src/exportKinds.ts)', function () {
     assert.deepStrictEqual([...seen.keys()].sort(), all);
   });
 
-  const reach = analyseRuntimeReach(coreRoot, 'src/api.ts');
+  const reach = analyseRuntimeReach(coreRoot, 'src/surface.ts');
 
   it('static analysis: nothing classified as pure can reach the runtime', () => {
     const bad = PORTABLE_PURE.filter((n) => reach.reaching.has(n));

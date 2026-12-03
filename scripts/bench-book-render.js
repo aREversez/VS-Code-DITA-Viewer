@@ -149,7 +149,7 @@ function main() {
     // one as the three bundles used to be from each other.
     const parserMod = require('@dita-viewer/core');
     const renderMod = require(renderUtilsCjs);
-    const mapMod = require('@dita-viewer/core');
+    const mapMod = require('@dita-viewer/core/internal');
 
     const docDir = tmpDir;
     // Stands in for webview.asWebviewUri, which maps an absolute path onto a

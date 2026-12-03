@@ -1,12 +1,16 @@
 import * as assert from 'assert';
-import * as portable from '../../src/portable';
-import { createEngine } from '../../src/engine';
+import * as stableEntry from '../../src/portable';
+import * as internalEntry from '../../src/portableInternal';
+import { asInternal, createEngine } from '../../src/engine';
 import { PORTABLE_PURE } from '../../src/exportKinds';
 import type { Platform } from '../../src/platform';
 import { getDefaultRuntime, setDefaultRuntime } from '../../src/runtime';
 import { createMemoryFileSystem } from '../../src/memoryFileSystem';
 import { posixPath } from '../../src/posixPath';
 import type { Issue } from '../../src/analysis/checks/checkTypes';
+
+// Both tiers of the portable entry: a pure name is pure in either.
+const portable = { ...stableEntry, ...internalEntry };
 
 // DESIGN.md 3.7 item 4. With no runtime installed, and with an engine over a
 // platform whose every method throws sitting next to them, every name classified
@@ -223,7 +227,7 @@ describe('tripwire: every pure export works with no platform', () => {
   }
 
   it('a runtime-dependent function on the throwing engine fails loudly, not silently', () => {
-    assert.throws(() => createEngine(throwingPlatform).sourceStamp('/x'), /platform was touched/);
+    assert.throws(() => asInternal(createEngine(throwingPlatform)).sourceStamp('/x'), /platform was touched/);
   });
 
   it('a runtime-dependent function with no engine and no default runtime says there is no platform', () => {

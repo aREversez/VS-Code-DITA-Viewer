@@ -1,7 +1,12 @@
 import { strict as assert } from 'assert';
-import * as core from '../src/index';
+import * as stableEntry from '../src/index';
+import * as internalEntry from '../src/internal';
 // Type-only: fails the build, not just the run, if a type the extension needs stops being exported.
-import type { AnalysisWarning, DitaDocument, DitaNode, DocSymbolSpec, FileReader, RefErrorTexts, RenderContext, SourceRange, WarningSink } from '../src/index';
+import type { DitaDocument, DitaNode, DocSymbolSpec, RefErrorTexts, SourceRange, AnalysisWarning, WarningSink } from '../src/index';
+import type { FileReader, RenderContext } from '../src/internal';
+
+// The extension imports from the root (stable) and from /internal, so the needed names may be in either.
+const core = { ...stableEntry, ...internalEntry };
 
 describe('public API', () => {
   // What the VS Code viewer imports from the modules it copied. If one of these

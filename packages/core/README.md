@@ -215,7 +215,7 @@ Two engines never share source overlays, caches, read roots or counters. The in-
 
 The package has two tiers. **Stable** names are the entry points a host calls, their input and result types, and
 the engine factory; they are listed in `src/apiTiers.ts`, and everything the API report (`api/*.api.txt`) lists
-under the root, `/portable` and `/node` entries that is not tagged `@deprecated` is stable. **Internal** names are
+under the root, `/portable` and `/node` entries is stable. **Internal** names are
 exported from `@dita-viewer/core/internal` and `@dita-viewer/core/portable/internal`.
 
 - Covered by the policy: the stable names of every entry, the entry paths in `exports`, the stylesheet paths, the token list of `TOKENS.md`, and the rendered HTML as far as the stylesheet selects it (class names and structure).
@@ -226,7 +226,7 @@ exported from `@dita-viewer/core/internal` and `@dita-viewer/core/portable/inter
 - After 1.0 "minor" in these lines becomes "major", and a deprecation lasts at least one minor release.
 - Import from `/internal` only with an exact version pin (`"@dita-viewer/core": "0.6.1"`), or accept that a minor release can break you.
 
-Until 0.7.0 the internal names are still exported from the root and `/portable`, tagged `@deprecated`; the fix is to move the import to the internal entry.
+Since 0.7.0 the internal names are exported by the internal entries only; CHANGELOG.md lists each one under "Breaking".
 
 ## Styling
 

@@ -1,8 +1,8 @@
 // Fails when the extension uses a name that @dita-viewer/core has deprecated (packages/core/DESIGN.md 5.5, step 5).
 //
-// Since 0.6.0 every name of the root entry and of /portable that is not stable carries `@deprecated` and leaves
-// the entry in 0.7.0; the extension imports them from the /internal entries. This script is what keeps it so: a
-// new `import { somethingInternal } from '@dita-viewer/core'` is a deprecated use and fails here, not at 0.7.0.
+// A stable name is deprecated for at least a release before it is removed (DESIGN.md 5.4). This script keeps the
+// extension and the examples off such names, so the removal does not break them. (It also moved them off the
+// internal names that 0.6.0 deprecated on the root, which 0.7.0 removed.)
 //
 // The guard is the TypeScript compiler's own deprecation diagnostic (code 6385, a suggestion diagnostic that
 // `tsc` does not print, so it is read through the language service) on every file of tsconfig.json (src/, tests
@@ -114,7 +114,7 @@ function main(argv) {
     for (const u of uses.slice(0, 30)) console.error(`  ${relative(root, u.file)}:${u.line}:${u.column}  ${u.text}`);
     if (uses.length > 30) console.error(`  ... and ${uses.length - 30} more`);
     console.error(`Names: ${[...byName.keys()].map((t) => t.replace(/ is deprecated\.$/, '')).join(' ')}`);
-    console.error("Import them from '@dita-viewer/core/internal' (or '@dita-viewer/core/portable/internal'), or promote the name to the stable tier (packages/core/src/apiTiers.ts).");
+    console.error("The @deprecated tag of each says what to use instead; an internal name is imported from '@dita-viewer/core/internal'.");
     return 1;
   }
   console.log(`check-no-deprecated: no use of a deprecated @dita-viewer/core name in ${read} (${others} other deprecation(s) ignored).`);

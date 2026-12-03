@@ -8,6 +8,83 @@ Releases before 0.6.0 are recorded in the git history and the tags `core-0.2.1` 
 
 ## Unreleased
 
+### Breaking
+
+The deprecated aliases that 0.6.0 announced are gone. Nothing was renamed and no behaviour changed: change the import
+specifier. A consumer of stable names only has nothing to do. The internal tier is not covered by the semver policy,
+so pin the exact version when you import from it.
+
+On a Node-compatible host, import these 137 run-time names and 10 types from `@dita-viewer/core/internal` instead of
+`@dita-viewer/core`.
+
+Run-time names:
+
+`BASE_TYPE_RENDERERS`, `DEFAULT_ENABLED_CHECKS`, `DEFAULT_NOTE_LABELS`, `DEFAULT_REF_ERROR_TEXTS`,
+`DEFAULT_UNREFERENCED_FILTERS`, `HOST_TOKENS`, `IMAGE_DIMENSIONS_CACHE_MAX`, `MAP_STANDARD_TAG_TO_BASETYPE`,
+`MAX_INDEXED_FILES`, `MAX_SCANNED_FILES`, `PROFILE_ATTRS`, `PROFILING_ATTRS`, `STANDARD_TAG_TO_BASETYPE`,
+`TOPICREF_TAGS`, `TOPIC_RENDER_CACHE_MAX_BYTES`, `URL_RE`, `URL_SCHEME_RE`, `ZH_NOTE_LABELS`, `buildKeySpace`,
+`buildRenderContext`, `buildTitleMap`, `chainHas`, `classChain`, `classElementTag`, `classOf`, `classPairTag`,
+`classSyntaxProblem`, `clearAllSourceOverlays`, `clearImageDimensionsCache`, `clearSourceOverlay`,
+`clearTopicRenderCache`, `collectDitamapFilesUpward`, `collectDitamapRefs`, `collectIndextermChips`,
+`collectMapEntries`, `collectMapKeys`, `collectText`, `collectUnknownElements`, `comparablePath`,
+`computeKeyrefSpacing`, `computeUnreferencedFiles`, `createBookRoleLabeler`, `declaresGrammar`, `dedupeIssues`,
+`defaultClassOf`, `dependsOn`, `detectDraftCommentLabel`, `detectDraftCommentMetaLabels`, `detectIndexLabel`,
+`detectNoteLabels`, `ditavalProfileAttrs`, `effectiveClassOf`, `expandDitamapRefs`, `fill`, `fillRefErrorTemplate`,
+`findConrefTargetOffset`, `findEnclosingKeydefKeys`, `findIdAttrAt`, `findKeyDefinitionOffset`, `findKeysAttrAt`,
+`findRefAttrAt`, `findTopLevelIndextermsInSubtree`, `findUnclosedTag`, `getAttributesForTag`, `getAutoCloseTag`,
+`getCloseTagCompletion`, `getCompletionContext`, `getKeyScopes`, `getMapRefName`, `getTopicScopeChains`,
+`hasNavTitle`, `hrefMatchesTarget`, `isDitaDoctype`, `isDitaHref`, `isDitamapRef`, `isExternalRef`, `isInsideAny`,
+`isKeyContextAvailable`, `isMapTag`, `isReadAllowed`, `isValueExcluded`, `keySourceMaps`, `keyrefSyntax`,
+`listFilteredFiles`, `lookupNamedEntity`, `makeConrefRangeResolver`, `makeConrefResolver`, `makeFileCache`,
+`makeFileTitleResolver`, `makeIsInCurrentBook`, `makeRefErrorResolver`, `mayReferenceRenamed`, `mergeProfilingAttrs`,
+`msg`, `needsSpace`, `normalizeEnabled`, `normalizeFilters`, `noteSourceDependencies`, `parseDitavalRules`,
+`profileKey`, `profileValueOf`, `profileValuesOf`, `profilingChipsHtml`, `profilingKeysAttr`, `pruneExcludedXNodes`,
+`qualifiedNames`, `qualifiedNamesMulti`, `readDoctype`, `readImageDimensions`, `readSourceText`, `refTargetOf`,
+`referencedPaths`, `renderDocument`, `renderElement`, `renderMapDocument`, `renderTopicCached`, `renderTopicToHtml`,
+`resolveConkeyref`, `resolveKeyInScope`, `resolveLocalHrefPath`, `resolveStoredPath`, `scanXml`, `scopeKeyIndexKey`,
+`setSourceOverlay`, `setTopicRenderCacheBudgetForTesting`, `sideOfRoot`, `sourceOverlaySize`, `sourceStamp`,
+`stampFiles`, `stripBom`, `stripSameDocumentFragmentPrefix`, `toRenames`, `toStoredPath`, `topicRenderCacheBytesHeld`,
+`topicRenderCacheSize`, `trackSourceReads`, `walk`.
+
+Types:
+
+`CheckId`, `ChosenFix`, `DitavalRuleAtLine`, `Doctype`, `FileReader`, `MapEntry`, `RenderContext`, `TopicRenderInput`,
+`TopicRenderResult`, `XNode`.
+
+`@dita-viewer/core/portable` no longer exports the 97 run-time names below; import them from
+`@dita-viewer/core/portable/internal`. The 10 types above are there too.
+
+`DEFAULT_ENABLED_CHECKS`, `DEFAULT_NOTE_LABELS`, `DEFAULT_REF_ERROR_TEXTS`, `DEFAULT_UNREFERENCED_FILTERS`,
+`HOST_TOKENS`, `IMAGE_DIMENSIONS_CACHE_MAX`, `MAP_STANDARD_TAG_TO_BASETYPE`, `MAX_INDEXED_FILES`, `MAX_SCANNED_FILES`,
+`PROFILE_ATTRS`, `PROFILING_ATTRS`, `STANDARD_TAG_TO_BASETYPE`, `TOPICREF_TAGS`, `TOPIC_RENDER_CACHE_MAX_BYTES`,
+`URL_RE`, `URL_SCHEME_RE`, `ZH_NOTE_LABELS`, `buildTitleMap`, `chainHas`, `classChain`, `classElementTag`, `classOf`,
+`classPairTag`, `classSyntaxProblem`, `collectIndextermChips`, `collectText`, `collectUnknownElements`,
+`comparablePath`, `computeKeyrefSpacing`, `computeUnreferencedFiles`, `createBookRoleLabeler`, `declaresGrammar`,
+`dedupeIssues`, `defaultClassOf`, `detectDraftCommentLabel`, `detectDraftCommentMetaLabels`, `detectIndexLabel`,
+`detectNoteLabels`, `ditavalProfileAttrs`, `effectiveClassOf`, `fill`, `fillRefErrorTemplate`,
+`findConrefTargetOffset`, `findEnclosingKeydefKeys`, `findIdAttrAt`, `findKeyDefinitionOffset`, `findKeysAttrAt`,
+`findRefAttrAt`, `findTopLevelIndextermsInSubtree`, `findUnclosedTag`, `getAttributesForTag`, `getAutoCloseTag`,
+`getCloseTagCompletion`, `getCompletionContext`, `getKeyScopes`, `getMapRefName`, `hasNavTitle`, `hrefMatchesTarget`,
+`isDitaDoctype`, `isDitaHref`, `isExternalRef`, `isMapTag`, `isValueExcluded`, `keyrefSyntax`, `listFilteredFiles`,
+`lookupNamedEntity`, `mayReferenceRenamed`, `mergeProfilingAttrs`, `msg`, `needsSpace`, `normalizeEnabled`,
+`normalizeFilters`, `parseDitavalRules`, `profileKey`, `profileValueOf`, `profileValuesOf`, `profilingChipsHtml`,
+`profilingKeysAttr`, `pruneExcludedXNodes`, `qualifiedNames`, `qualifiedNamesMulti`, `readDoctype`, `refTargetOf`,
+`referencedPaths`, `renderMapDocument`, `resolveConkeyref`, `resolveKeyInScope`, `resolveLocalHrefPath`,
+`resolveStoredPath`, `scanXml`, `scopeKeyIndexKey`, `sideOfRoot`, `stripBom`, `stripSameDocumentFragmentPrefix`,
+`toRenames`, `toStoredPath`, `walk`.
+
+The `Engine` and `EngineFunctions` types no longer have the 39 methods below. An engine still has them at run
+time: `asInternal(engine)`, from `@dita-viewer/core/portable/internal`, returns the same object typed with all 50.
+
+`buildKeySpace`, `buildRenderContext`, `clearAllSourceOverlays`, `clearImageDimensionsCache`, `clearSourceOverlay`,
+`clearTopicRenderCache`, `collectDitamapFilesUpward`, `collectDitamapRefs`, `collectMapEntries`, `collectMapKeys`,
+`dependsOn`, `expandDitamapRefs`, `getTopicScopeChains`, `isDitamapRef`, `isInsideAny`, `isKeyContextAvailable`,
+`isReadAllowed`, `keySourceMaps`, `makeConrefRangeResolver`, `makeConrefResolver`, `makeFileCache`,
+`makeFileTitleResolver`, `makeIsInCurrentBook`, `makeRefErrorResolver`, `noteSourceDependencies`,
+`readImageDimensions`, `readSourceText`, `renderDocument`, `renderElement`, `renderTopicCached`, `renderTopicToHtml`,
+`setSourceOverlay`, `setTopicRenderCacheBudgetForTesting`, `sourceOverlaySize`, `sourceStamp`, `stampFiles`,
+`topicRenderCacheBytesHeld`, `topicRenderCacheSize`, `trackSourceReads`.
+
 ### Added
 
 - Ten types join the stable tier because stable signatures already mention them, so a consumer's code no longer
@@ -23,7 +100,7 @@ Releases before 0.6.0 are recorded in the git history and the tags `core-0.2.1` 
   one from a DITAVAL file, so the stable crawl could not be filtered without importing from `/internal`. As with
   `buildFileIndex`, the root and portable entries export it as before, and `/internal` and `/portable/internal` no
   longer list it.
-- The members of `Engine` that are not deprecated have JSDoc of their own, so an editor shows it on hover.
+- The stable members of `Engine` have JSDoc of their own, so an editor shows it on hover.
 
 ## 0.6.1 - 2026-12-02
 
