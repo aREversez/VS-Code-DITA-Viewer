@@ -63,4 +63,16 @@ describe('scripts/run-examples.cjs', () => {
     assert.strictEqual(r.code, 1);
     assert.ok(r.out.includes('bare: package.json has no "verify" script'), r.out);
   });
+
+  it('names the directory, and still runs the others, when a package.json is missing or not JSON', () => {
+    example('good', { build: ok, verify: ok });
+    write('corrupt/package.json', '{ not json');
+    mkdirSync(join(root, 'empty'));
+    const r = run();
+    assert.strictEqual(r.code, 1, r.out);
+    assert.ok(r.out.includes('corrupt: package.json is not valid JSON'), r.out);
+    assert.ok(r.out.includes('empty: no package.json'), r.out);
+    assert.ok(!r.out.includes('SyntaxError') && !r.out.includes('ENOENT'), r.out);
+    assert.ok(r.out.includes('== examples/good'), r.out);
+  });
 });

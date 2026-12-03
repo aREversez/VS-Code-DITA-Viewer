@@ -35,7 +35,14 @@ function main() {
   const failed = [];
   for (const name of names) {
     const dir = path.join(ROOT, name);
-    const pkg = JSON.parse(fs.readFileSync(path.join(dir, 'package.json'), 'utf8'));
+    // The same two conditions typecheck-examples.cjs reports: name the directory, and go on to the next.
+    let pkg;
+    try {
+      pkg = JSON.parse(fs.readFileSync(path.join(dir, 'package.json'), 'utf8'));
+    } catch (e) {
+      failed.push(e.code === 'ENOENT' ? `${name}: no package.json (only "sample" may be a directory without one)` : `${name}: package.json is not valid JSON (${e.message})`);
+      continue;
+    }
     if (!pkg.scripts || !pkg.scripts.verify) {
       failed.push(`${name}: package.json has no "verify" script`);
       continue;
