@@ -56,6 +56,7 @@ export const STABLE_RUNTIME = [
   'parseDita',
   'parseDitamap',
   'parseDitaval',
+  'parseDitavalFilter',
   'preprocessEntities',
   'profileGroups',
   'profileValuesOfKeys',

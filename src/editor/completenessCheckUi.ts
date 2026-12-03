@@ -12,9 +12,8 @@
 import * as vscode from 'vscode';
 import { promises as fsp } from 'fs';
 import { basename, dirname } from 'path';
-import { crawlMaps } from '@dita-viewer/core';
+import { crawlMaps, parseDitavalFilter } from '@dita-viewer/core';
 import { DitavalFilter } from '@dita-viewer/core';
-import { parseDitavalFilter } from '@dita-viewer/core/internal';
 import {
   CompletenessOptions,
   Issue,

@@ -19,6 +19,7 @@ export { runChecks } from './analysis/checks/mapChecks';
 export { issueToDiagnostic } from './analysis/checks/issueToDiagnostic';
 export { CHECK_IDS, DEFAULT_COMPLETENESS_OPTIONS, ISSUE_CATEGORIES, optionsFromSettings } from './analysis/checks/checkTypes';
 export { buildFileIndex, findBrokenRefs, proposeFixes } from './analysis/brokenRefs';
+export { parseDitavalFilter } from './analysis/ditaval';
 export { computeRefEdits } from './analysis/refRenameEdits';
 export { findUnreferencedResources } from './analysis/unreferencedResources';
 export { complete } from './completion';
@@ -185,8 +186,6 @@ export const needsSpace = internal.needsSpace;
 export const normalizeEnabled = internal.normalizeEnabled;
 /** @deprecated Import from '@dita-viewer/core/portable/internal'. It leaves this entry in 0.7.0. */
 export const normalizeFilters = internal.normalizeFilters;
-/** @deprecated Import from '@dita-viewer/core/portable/internal'. It leaves this entry in 0.7.0. */
-export const parseDitavalFilter = internal.parseDitavalFilter;
 /** @deprecated Import from '@dita-viewer/core/portable/internal'. It leaves this entry in 0.7.0. */
 export const parseDitavalRules = internal.parseDitavalRules;
 /** @deprecated Import from '@dita-viewer/core/portable/internal'. It leaves this entry in 0.7.0. */

@@ -46,7 +46,7 @@ export {
   readDoctype,
   sideOfRoot,
 } from './analysis/ditaClass';
-export { parseDitavalFilter, parseDitavalRules } from './analysis/ditaval';
+export { parseDitavalRules } from './analysis/ditaval';
 export { resolveConkeyref } from './editor/conkeyref';
 export { getKeyScopes, qualifiedNames, qualifiedNamesMulti, resolveKeyInScope, scopeKeyIndexKey } from './editor/keySpace';
 export {

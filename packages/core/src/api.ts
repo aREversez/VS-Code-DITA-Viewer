@@ -61,6 +61,7 @@ export type { AnalysisWarning, WarningSink } from './warnings';
 export { MESSAGE_TEMPLATES, formatMessage } from './analysis/mapCheckMessages';
 export type { Msg, MsgCode } from './analysis/mapCheckMessages';
 export type { ClassSide, ClassSyntaxProblem } from './analysis/ditaClass';
+export { parseDitavalFilter } from './analysis/ditaval';
 export type { DitavalFilter } from './analysis/ditaval';
 
 // The reference crawler and the host it reads through (DESIGN.md 4.4, step 4).
@@ -300,8 +301,6 @@ export const normalizeEnabled = internal.normalizeEnabled;
 export const normalizeFilters = internal.normalizeFilters;
 /** @deprecated Import from '@dita-viewer/core/internal'. It leaves this entry in 0.7.0. */
 export const noteSourceDependencies = internal.noteSourceDependencies;
-/** @deprecated Import from '@dita-viewer/core/internal'. It leaves this entry in 0.7.0. */
-export const parseDitavalFilter = internal.parseDitavalFilter;
 /** @deprecated Import from '@dita-viewer/core/internal'. It leaves this entry in 0.7.0. */
 export const parseDitavalRules = internal.parseDitavalRules;
 /** @deprecated Import from '@dita-viewer/core/internal'. It leaves this entry in 0.7.0. */

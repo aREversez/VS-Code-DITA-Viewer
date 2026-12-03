@@ -1,0 +1,32 @@
+[
+  {
+    "file": "topic.dita",
+    "line": 5,
+    "severity": "error",
+    "category": "missing-reference",
+    "message": "Referenced topic not found: missing-for-all.dita",
+    "diagnostic": {
+      "severity": "error",
+      "message": "Referenced topic not found: missing-for-all.dita",
+      "startLine": 4,
+      "startCol": 0,
+      "endLine": 5,
+      "endCol": 0
+    }
+  },
+  {
+    "file": "topic.dita",
+    "line": 5,
+    "severity": "warning",
+    "category": "unreferenced-link",
+    "message": "Link target is not referenced in any map: missing-for-all.dita",
+    "diagnostic": {
+      "severity": "warning",
+      "message": "Link target is not referenced in any map: missing-for-all.dita",
+      "startLine": 4,
+      "startCol": 0,
+      "endLine": 5,
+      "endCol": 0
+    }
+  }
+]

@@ -22,7 +22,7 @@ import {
   type UnreferencedFilters,
 } from '@dita-viewer/core';
 import { nodePlatform } from '@dita-viewer/core/node';
-import { readProfileFilter, toCrawlFilter } from './ditaval';
+import { readCrawlFilter, readProfileFilter } from './ditaval';
 import { reportPath } from './paths';
 
 const host = analysisHostFromFileSystem(nodePlatform);
@@ -106,9 +106,10 @@ export interface CheckFinding {
 export async function check(mapPath: string, ditavalPath: string | undefined): Promise<CheckFinding[]> {
   const map = resolve(mapPath);
   const base = dirname(map);
-  const filter = readProfileFilter(ditavalPath);
+  // Throws on a DITAVAL that is not well-formed, which the crawl filter alone would not.
+  readProfileFilter(ditavalPath);
 
-  const crawl = await crawlMaps([map], host, { filter: toCrawlFilter(filter) });
+  const crawl = await crawlMaps([map], host, { filter: readCrawlFilter(ditavalPath) });
   const options = { ...DEFAULT_COMPLETENESS_OPTIONS, ditavalFiles: ditavalPath ? [resolve(ditavalPath)] : [] };
   const issues = await runChecks(crawl, options, { host });
 

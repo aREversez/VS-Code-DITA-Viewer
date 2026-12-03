@@ -114,7 +114,7 @@ async function checkPortableInternal(entry, resolveDir, label) {
       `(() => {
         if (typeof require !== 'undefined' || typeof process !== 'undefined' || typeof Buffer !== 'undefined') throw new Error('sandbox is not clean');
         const I = DitaInternal;
-        return JSON.stringify({ chain: I.classChain('- topic/topic ').join(','), engineOnly: typeof I.renderTopicToHtml, pure: typeof I.parseDitavalFilter });
+        return JSON.stringify({ chain: I.classChain('- topic/topic ').join(','), engineOnly: typeof I.renderTopicToHtml, pure: typeof I.parseDitavalRules });
       })()`,
       sandbox,
     );

@@ -20,7 +20,8 @@ node dist/cli.js graph ../sample/guide.ditamap [--json]
 | --- | --- | --- |
 | all | `nodePlatform` (`/node`), `analysisHostFromFileSystem` | `commands.ts` |
 | `render` | `renderBookXml`, `buildKeyMapForDocument`, `parseDita`, `pruneExcluded`, `isEmptyFilter` | `commands.ts` |
-| `render`, `check` | `parseDitaval`, `isExcluded`, `isEmptyFilter` | `ditaval.ts` |
+| `render`, `check` | `parseDitaval`, `isEmptyFilter` | `ditaval.ts` |
+| `check` | `parseDitavalFilter` | `ditaval.ts` |
 | `check` | `crawlMaps`, `runChecks`, `DEFAULT_COMPLETENESS_OPTIONS`, `issueToDiagnostic` | `commands.ts` |
 | `unreferenced` | `findUnreferencedResources` | `commands.ts` |
 | `graph` | `crawlMaps`, `buildReferenceGraph` | `commands.ts` |
@@ -48,11 +49,9 @@ what the engine reports about them. The job `examples` in `.github/workflows/tes
 - A DITAVAL does not delete profiled content from the rendered page. The renderer marks it with
   `data-profile-keys` and leaves hiding it to the viewer; only a topicref the filter excludes disappears.
   `render --ditaval` therefore also reports what `pruneExcluded` would remove from each topic.
-- `crawlMaps` takes its DITAVAL as a `DitavalFilter` (a function from attributes to "left out?"). The package
-  does not export a function that makes one from a file under a stable name (`parseDitavalFilter` is
-  deprecated), so `src/ditaval.ts` builds it from `parseDitaval` and `isExcluded`. It treats every attribute
-  of an element as a profiling attribute, which is right for `audience`, `platform`, `product`, `otherprops`,
-  `props` and `deliveryTarget`.
+- `crawlMaps` takes its DITAVAL as a `DitavalFilter` (a function from attributes to "left out?"), which
+  `parseDitavalFilter` makes from the file. `parseDitaval` is what reports a file that is not well-formed.
 - On the sample the `check` result with and without `--ditaval` is the same, because the one paragraph the
   DITAVAL excludes holds no reference. `expected/check-ditaval.json` pins that the option runs and changes
-  nothing it should not.
+  nothing it should not. `fixtures/default-exclude/` is where the filter shows: its DITAVAL excludes by
+  default, and `check` must still report the broken link in plain content and not the one in an admin paragraph.

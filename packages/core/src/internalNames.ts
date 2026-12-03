@@ -120,7 +120,7 @@ export {
   readDoctype,
   sideOfRoot,
 } from './analysis/ditaClass';
-export { parseDitavalFilter, parseDitavalRules } from './analysis/ditaval';
+export { parseDitavalRules } from './analysis/ditaval';
 export { comparablePath } from './analysis/pathKey';
 export { dedupeIssues } from './analysis/checks/mapChecks';
 export { resolveStoredPath, toStoredPath } from './analysis/checks/storedPaths';

@@ -38,11 +38,20 @@ function run(args) {
 
 const map = '../sample/guide.ditamap';
 const ditaval = '../sample/sample.ditaval';
+// A DITAVAL that excludes by default. The fixture has one broken link in plain content, which must still be
+// reported (href and format are not profiling values), and one in an audience="admin" paragraph, which must not.
+const defaultExclude = 'fixtures/default-exclude';
 
 // expect: the exit code the command must end with; file: where its stdout, or the page it writes, is compared.
 const cases = [
   { name: 'check', args: ['check', map, '--json'], expect: 1, stdout: 'check.json' },
   { name: 'check --ditaval', args: ['check', map, '--ditaval', ditaval, '--json'], expect: 1, stdout: 'check-ditaval.json' },
+  {
+    name: 'check --ditaval that excludes by default',
+    args: ['check', `${defaultExclude}/guide.ditamap`, '--ditaval', `${defaultExclude}/user.ditaval`, '--json'],
+    expect: 1,
+    stdout: 'check-default-exclude.json',
+  },
   { name: 'unreferenced', args: ['unreferenced', '../sample', '--json'], expect: 0, stdout: 'unreferenced.json' },
   { name: 'graph', args: ['graph', map, '--json'], expect: 0, stdout: 'graph.json' },
   { name: 'render', args: ['render', map, '--out', 'out'], expect: 0, page: 'guide.html' },
@@ -83,7 +92,7 @@ for (const c of cases) {
 }
 
 // A path in a report must never be absolute: that is what makes the files above portable.
-for (const file of ['check.json', 'graph.json', 'unreferenced.json']) {
+for (const file of ['check.json', 'check-default-exclude.json', 'graph.json', 'unreferenced.json']) {
   const p = join(expectedDir, file);
   if (existsSync(p) && /"(?:\/|[A-Za-z]:\\)/.test(readFileSync(p, 'utf8'))) failures.push(`expected/${file} holds an absolute path`);
 }
