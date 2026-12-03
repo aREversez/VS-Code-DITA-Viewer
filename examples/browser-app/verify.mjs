@@ -62,7 +62,10 @@ try {
   expect(JSON.stringify(titles) === JSON.stringify(['Introduction', 'Installation', 'Usage']), `topic titles were ${JSON.stringify(titles)}`);
   // The keyref in intro.dita resolved, so the key map was built from the memory file system.
   expect((await page.locator('#out a.xref[data-dita-book-xref$="/usage.dita"]').count()) === 1, 'the keyref to usage.dita did not resolve');
-  // The image came from bytes in memory, as a blob URL, and the browser decoded it.
+  // The image came from bytes in memory, as a blob URL, and the browser decoded it. showMap returns before the
+  // image has loaded (the status text is already final), so wait for the decode: reading naturalWidth right after
+  // `settled()` fails now and then (width 0).
+  await page.waitForFunction(() => [...document.images].every((i) => i.complete && i.naturalWidth > 0));
   const images = await page.evaluate(() => [...document.images].map((i) => ({ src: i.src.slice(0, 5), width: i.naturalWidth })));
   expect(images.length === 1 && images[0].src === 'blob:' && images[0].width > 0, `images were ${JSON.stringify(images)}`);
   // The stylesheet applies: core's CSS gives the book title its own size, not the browser's default h1.
@@ -73,6 +76,13 @@ try {
   await page.setInputFiles('#picker', empty);
   await page.waitForFunction(() => document.getElementById('status')?.dataset.error === 'true');
   expect(/no \.ditamap/.test((await status.textContent()) ?? ''), `status for an empty folder was "${await status.textContent()}"`);
+
+  // 3b. Picking the sample again recovers: the error colour goes with the error. (`settled()` would return at once
+  // here, since the error text is already on the page, so wait for the success text itself.)
+  await page.setInputFiles('#picker', sample);
+  await page.waitForFunction(() => document.getElementById('status')?.textContent === 'Sample Guide: 3 topic(s)');
+  expect(await page.evaluate(() => document.getElementById('status')?.dataset.error === undefined), 'the error mark stayed on the status after a good pick');
+  expect((await page.locator('#out h1.dita-book-title').count()) === 1, 'the book is not back on the page after the empty folder');
 
   // 4. Nothing but this server and the page's own blobs was asked for: no Node module, no CDN.
   const foreign = requests.filter((u) => !u.startsWith(origin + '/') && !u.startsWith('blob:' + origin));

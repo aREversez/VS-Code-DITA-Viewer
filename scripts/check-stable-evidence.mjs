@@ -28,6 +28,10 @@ const { collect, parseCoreImports, stripComments } = require('./list-core-import
 const args = process.argv.slice(2);
 const list = args.includes('--list');
 const rootArg = args.indexOf('--root');
+if (rootArg >= 0 && (args[rootArg + 1] === undefined || args[rootArg + 1].startsWith('--'))) {
+  console.error('check-stable-evidence: --root needs a directory');
+  process.exit(1);
+}
 const root = resolve(rootArg >= 0 ? args[rootArg + 1] : join(dirname(fileURLToPath(import.meta.url)), '..'));
 const rel = (p) => relative(root, p).split('\\').join('/');
 
@@ -83,7 +87,14 @@ if (existsSync(readme)) {
 // 3. What obsidian-dita imports, measured and committed.
 const fixture = join(root, 'packages', 'core', 'test', 'fixtures', 'obsidian-dita-imports.json');
 if (existsSync(fixture)) {
-  for (const name of JSON.parse(readFileSync(fixture, 'utf8')).runtime ?? []) add(name, 'obsidian-dita');
+  let imports;
+  try {
+    imports = JSON.parse(readFileSync(fixture, 'utf8'));
+  } catch (e) {
+    console.error(`check-stable-evidence: ${rel(fixture)} is not valid JSON (${e.message})`);
+    process.exit(1);
+  }
+  for (const name of imports.runtime ?? []) add(name, 'obsidian-dita');
 }
 
 const missing = stable.filter((n) => evidence.get(n).size === 0);

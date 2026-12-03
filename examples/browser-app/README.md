@@ -36,5 +36,9 @@ is the code under test. It checks that
 - there is no console error, page error or failed request, and no request to anything but the page's own server;
 - a folder with no `.ditamap` is reported on the page.
 
+Not tested, on purpose: the real folder picker (Playwright sets the files, the operating system's dialog is not
+driven) and any browser other than Chromium. `/portable` has no Node built-in whatever the engine, so a second
+browser would add download time and little evidence.
+
 Things to know: a folder pick can be large, and `loadFolder` reads all of it before showing anything; a real
 application would read only the files the map reaches. `pickMap` shows the first ditamap that no other one names.

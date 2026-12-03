@@ -89,4 +89,19 @@ describe('scripts/check-stable-evidence.mjs', function () {
     assert.strictEqual(r.code, 1);
     assert.ok(r.out.includes('npm run build:core'), r.out);
   });
+
+  it('names a corrupt obsidian-dita fixture instead of throwing', () => {
+    tiers(['alpha'], {});
+    write('packages/core/test/fixtures/obsidian-dita-imports.json', '{ not json');
+    const r = run();
+    assert.strictEqual(r.code, 1);
+    assert.ok(r.out.includes('obsidian-dita-imports.json is not valid JSON'), r.out);
+    assert.ok(!r.out.includes('TypeError') && !r.out.includes('SyntaxError'), r.out);
+  });
+
+  it('says --root needs a directory when it has none', () => {
+    const r = spawnSync(process.execPath, [SCRIPT, '--root'], { encoding: 'utf8' });
+    assert.strictEqual(r.status, 1);
+    assert.ok((r.stdout + r.stderr).includes('--root needs a directory'), r.stdout + r.stderr);
+  });
 });

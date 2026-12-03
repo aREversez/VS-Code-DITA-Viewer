@@ -11,7 +11,14 @@ const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; ch
 export function createStaticServer() {
   return createServer(async (req, res) => {
     const url = new URL(req.url ?? '/', 'http://localhost');
-    const file = normalize(join(dist, url.pathname === '/' ? 'index.html' : decodeURIComponent(url.pathname)));
+    let requested;
+    try {
+      requested = url.pathname === '/' ? 'index.html' : decodeURIComponent(url.pathname); // throws on `%zz`
+    } catch {
+      res.writeHead(400).end('bad request');
+      return;
+    }
+    const file = normalize(join(dist, requested));
     const type = TYPES[file.slice(file.lastIndexOf('.'))];
     if (!file.startsWith(dist + sep) || !type) {
       res.writeHead(404).end('not found');

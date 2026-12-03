@@ -39,7 +39,9 @@ export async function loadFolder(input: HTMLInputElement): Promise<LoadedFolder>
 
 /**
  * The map to show: of the ditamaps directly in the folder, the first that no other one names. A folder with a
- * root map and a keys map holds both, and the keys map is the one the root map refers to.
+ * root map and a keys map holds both, and the keys map is the one the root map refers to. "Names" is a plain
+ * substring test on the file name (`a.ditamap` is found inside `ba.ditamap`), good enough for an example; a real
+ * application would parse the `mapref`/`href` values.
  */
 export function pickMap(folder: LoadedFolder): string | undefined {
   const maps = Object.keys(folder.files)
@@ -80,6 +82,7 @@ const status = document.getElementById('status');
 if (input instanceof HTMLInputElement && out && status) {
   input.addEventListener('change', () => {
     status.textContent = 'Loading…';
+    delete status.dataset.error; // the error colour belongs to the last failure, not to the next pick
     loadFolder(input)
       .then((folder) => {
         const shown = showMap(folder, out);
