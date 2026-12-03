@@ -10,12 +10,13 @@
 // library is a different question, reported as a number and not failed on.
 //
 // Three projects hold code that imports core: tsconfig.json (src/, without src/test-visual), tsconfig.visual.json
-// (src/test-visual and the template files it bundles) and tsconfig.e2e.json (src/test-e2e). All three are read by
-// default; a file that is in more than one is reported once.
+// (src/test-visual and the template files it bundles) and tsconfig.e2e.json (src/test-e2e), and so does the
+// tsconfig.json of every example under examples/. All of them are read by default; a file that is in more than one is reported once.
 //
 //   npm run check:no-deprecated          builds core first, then checks
 //   node scripts/check-no-deprecated.mjs [--tsconfig <file>]... [--core <fragment>]   (the tests use both; --tsconfig repeats)
 
+import { existsSync, readdirSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { dirname, relative, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
@@ -26,6 +27,18 @@ const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 
 /** The projects of this repository that import @dita-viewer/core, relative to the repository root. */
 export const DEFAULT_TSCONFIGS = ['tsconfig.json', 'tsconfig.visual.json', 'tsconfig.e2e.json'];
+
+/**
+ * The tsconfig.json of every example under examples/ (DESIGN.md 5.7): they exist to show that the stable API is
+ * enough, so a deprecated name in one of them is a failure like one in the extension.
+ */
+export function exampleTsconfigs(examplesRoot = resolve(root, 'examples')) {
+  if (!existsSync(examplesRoot)) return [];
+  return readdirSync(examplesRoot, { withFileTypes: true })
+    .filter((d) => d.isDirectory() && existsSync(resolve(examplesRoot, d.name, 'tsconfig.json')))
+    .map((d) => resolve(examplesRoot, d.name, 'tsconfig.json'))
+    .sort();
+}
 
 /** Is this declaration file part of @dita-viewer/core, whether reached by the workspace link or by its real path? */
 const isCoreFile = (file, fragment) => file.replace(/\\/g, '/').includes(fragment);
@@ -78,7 +91,7 @@ function main(argv) {
   const all = (flag) => argv.flatMap((a, i) => (a === flag && argv[i + 1] !== undefined ? [argv[i + 1]] : []));
   const core = all('--core')[0] ?? '/packages/core/';
   const given = all('--tsconfig');
-  const projects = (given.length ? given : DEFAULT_TSCONFIGS).map((f) => resolve(given.length ? f : resolve(root, f)));
+  const projects = given.length ? given.map((f) => resolve(f)) : [...DEFAULT_TSCONFIGS.map((f) => resolve(root, f)), ...exampleTsconfigs()];
   const seen = new Set();
   const uses = [];
   let others = 0;

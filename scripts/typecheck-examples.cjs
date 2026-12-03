@@ -5,6 +5,7 @@
 // DITA project the examples read, not a package. For each example this script asserts
 //   - package.json is "private": true (the examples are not published) and depends on
 //     "@dita-viewer/core": "*", the same range the extension uses, so the workspace link is what runs;
+//   - no file imports @dita-viewer/core/internal or /portable/internal (the stable names are the point);
 //   - a tsconfig.json exists, and `tsc --noEmit -p` on it is clean.
 // Zero examples is a valid state (the directory is created before the first example); a directory that
 // is neither `sample` nor a package fails, so an example cannot sit outside the gate by a missing file.
@@ -19,6 +20,24 @@ const { spawnSync } = require('child_process');
 const ROOT = process.env.EXAMPLES_ROOT ? path.resolve(process.env.EXAMPLES_ROOT) : path.resolve(__dirname, '..', 'examples');
 const NOT_PACKAGES = new Set(['sample', 'node_modules']);
 
+// The examples show that the stable API is enough, so none of them may import the internal entries. The
+// deprecation gate (check:no-deprecated) cannot see this: a name imported from /internal is not deprecated there.
+const INTERNAL_IMPORT = /(?:from\s*|import\s*\(\s*|require\s*\(\s*)['"]@dita-viewer\/core\/(?:portable\/)?internal['"]/;
+const SKIP_DIRS = new Set(['node_modules', 'dist', 'out', 'expected']);
+
+function internalImports(dir, name, base = dir) {
+  const found = [];
+  for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+    const full = path.join(dir, entry.name);
+    if (entry.isDirectory()) {
+      if (!SKIP_DIRS.has(entry.name)) found.push(...internalImports(full, name, base));
+    } else if (/\.(?:ts|mts|cts|js|mjs|cjs)$/.test(entry.name) && INTERNAL_IMPORT.test(fs.readFileSync(full, 'utf8'))) {
+      found.push(`${name}: ${path.relative(base, full).split(path.sep).join('/')} imports an internal entry of @dita-viewer/core (an example uses the stable names only)`);
+    }
+  }
+  return found;
+}
+
 function problemsOf(dir, name) {
   const found = [];
   const pkgPath = path.join(dir, 'package.json');
@@ -32,6 +51,7 @@ function problemsOf(dir, name) {
   if (pkg.private !== true) found.push(`${name}: package.json must have "private": true`);
   if ((pkg.dependencies || {})['@dita-viewer/core'] !== '*') found.push(`${name}: dependencies must have "@dita-viewer/core": "*"`);
   if (!fs.existsSync(path.join(dir, 'tsconfig.json'))) found.push(`${name}: no tsconfig.json`);
+  found.push(...internalImports(dir, name));
   return found;
 }
 

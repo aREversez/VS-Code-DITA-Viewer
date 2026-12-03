@@ -66,4 +66,29 @@ describe('scripts/typecheck-examples.cjs', () => {
     assert.ok(r.out.includes('b: dependencies must have'), r.out);
     assert.ok(r.out.includes('c: no tsconfig.json'), r.out);
   });
+
+  it('fails on an import of an internal entry of core, whatever the form, and names the file', () => {
+    for (const [i, line] of [
+      "import { x } from '@dita-viewer/core/internal';",
+      "import type { T } from \"@dita-viewer/core/portable/internal\";",
+      "const m = require('@dita-viewer/core/internal');",
+      "const m = await import('@dita-viewer/core/portable/internal');",
+    ].entries()) {
+      rmSync(join(root, 'cli'), { recursive: true, force: true });
+      goodPackage('cli');
+      write('cli/src/deep/b.mjs', line + '\n');
+      const r = run();
+      assert.strictEqual(r.code, 1, `form ${i}: ${r.out}`);
+      assert.ok(r.out.includes('cli: src/deep/b.mjs imports an internal entry'), `form ${i}: ${r.out}`);
+    }
+  });
+
+  it('allows the stable entries, and ignores dist/ and expected/', () => {
+    goodPackage('cli');
+    write('cli/b.ts', "export { a } from '@dita-viewer/core';\nexport { n } from '@dita-viewer/core/node';\n");
+    write('cli/dist/c.js', "require('@dita-viewer/core/internal');\n");
+    write('cli/expected/d.js', "require('@dita-viewer/core/internal');\n");
+    const r = run();
+    assert.ok(!r.out.includes('internal entry'), r.out);
+  });
 });

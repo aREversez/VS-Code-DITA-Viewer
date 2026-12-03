@@ -105,4 +105,11 @@ export type NewType = { a: string };
       assert.match(r.stderr, /2 use\(s\) of a deprecated/);
     });
   });
+
+  it('reads the tsconfig of every example under examples/ by default', function () {
+    this.timeout(180000);
+    const r = spawnSync(process.execPath, [SCRIPT], { encoding: 'utf8' });
+    assert.strictEqual(r.status, 0, r.stdout + r.stderr);
+    assert.ok(/examples[\\/]node-cli[\\/]tsconfig\.json/.test(r.stdout) && /examples[\\/]http-server[\\/]tsconfig\.json/.test(r.stdout), r.stdout);
+  });
 });
