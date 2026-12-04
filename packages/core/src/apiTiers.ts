@@ -5,7 +5,7 @@
 // tests and the scripts read one list.
 //
 // What stable means is the semver policy in DESIGN.md 5.4 (the README repeats it): a stable name changes its
-// signature only in a minor release while 0.x, and only after a release that deprecates it. An internal name
+// signature only in a major release, and only after a release that deprecates it. An internal name
 // may change in any release.
 //
 // Criteria for a stable name (5.4): a host calls or constructs it; something outside its own tests uses it
