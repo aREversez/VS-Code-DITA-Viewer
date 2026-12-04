@@ -105,6 +105,76 @@
     "message": "@platform is single-value but has 2 values (\"linux windows\")"
   },
   {
+    "category": "profiling-preference",
+    "severity": "warning",
+    "file": "topics/j-sbj-mult-edge.dita",
+    "line": 7,
+    "message": "@product value \"mobile\" is not defined in the profiling preferences"
+  },
+  {
+    "category": "subject-scheme-violation",
+    "severity": "error",
+    "file": "topics/j-sbj-mult-edge.dita",
+    "line": 7,
+    "message": "@product value \"mobile\" is not one the subject scheme allows (allowed: desktop)"
+  },
+  {
+    "category": "profiling-preference",
+    "severity": "warning",
+    "file": "topics/j-sbj-rej-all-edge.dita",
+    "line": 7,
+    "message": "Profiling attribute @deliveryTarget on <p> is not defined in the profiling preferences"
+  },
+  {
+    "category": "subject-scheme-violation",
+    "severity": "error",
+    "file": "topics/j-sbj-rej-all-edge.dita",
+    "line": 7,
+    "message": "The subject scheme allows no value for @deliveryTarget"
+  },
+  {
+    "category": "profiling-preference",
+    "severity": "warning",
+    "file": "topics/j-sbj-rej-all-pos.dita",
+    "line": 7,
+    "message": "Profiling attribute @deliveryTarget on <p> is not defined in the profiling preferences"
+  },
+  {
+    "category": "subject-scheme-violation",
+    "severity": "error",
+    "file": "topics/j-sbj-rej-all-pos.dita",
+    "line": 7,
+    "message": "The subject scheme allows no value for @deliveryTarget"
+  },
+  {
+    "category": "profiling-preference",
+    "severity": "warning",
+    "file": "topics/j-sbj-rej-edge.dita",
+    "line": 7,
+    "message": "@otherprops value \"gamma\" is not defined in the profiling preferences"
+  },
+  {
+    "category": "subject-scheme-violation",
+    "severity": "error",
+    "file": "topics/j-sbj-rej-edge.dita",
+    "line": 7,
+    "message": "@otherprops value \"gamma\" is not one the subject scheme allows (allowed: alpha, beta)"
+  },
+  {
+    "category": "profiling-preference",
+    "severity": "warning",
+    "file": "topics/j-sbj-rej-pos.dita",
+    "line": 7,
+    "message": "@otherprops value \"gamma\" is not defined in the profiling preferences"
+  },
+  {
+    "category": "subject-scheme-violation",
+    "severity": "error",
+    "file": "topics/j-sbj-rej-pos.dita",
+    "line": 7,
+    "message": "@otherprops value \"gamma\" is not one the subject scheme allows (allowed: alpha, beta)"
+  },
+  {
     "category": "filtered-reference",
     "severity": "error",
     "file": "topics/k-conref-filtered-edge.dita",

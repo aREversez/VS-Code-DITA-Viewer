@@ -74,7 +74,7 @@ export type {
   ClassIssue, ConkeyrefTarget, ConrefShape, ConrefTargetValue, ConrefUse, CrawlOptions, CrawlResult, DomainsIssue,
   EmptyProfilingValue, ExcludedElement, FileIssue, FileRoot, IdUse, IgnoredMaprefContent, KeyDef, KeyElementPath,
   KeyLinkWithoutTarget, KeyUse, LinkWithoutTarget, Location, MapEntry as CrawlMapEntry, ProfilingConflict, ProfilingValueUse,
-  RecursiveRef, RefKind, Reference, ReusableCandidate, SectionIssue, TableInfo, TopicId, UndefinedKey,
+  RecursiveRef, RefKind, Reference, ReusableCandidate, SectionIssue, SubjectEnumeration, TableInfo, TopicId, UndefinedKey,
 } from './analysis/mapCrawlTypes';
 
 // The completeness checks over a crawl, and the adapter to the host-facing diagnostic

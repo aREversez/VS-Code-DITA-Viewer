@@ -187,6 +187,7 @@ export const STABLE_TYPES = [
   'SiteXmlRenderResult',
   'SourceFile',
   'SourceRange',
+  'SubjectEnumeration',
   'Suggestion',
   'SuggestionKind',
   'TableInfo',
