@@ -126,6 +126,7 @@ matched / extension only / Oxygen only.
 | 4 | same report, `--prefs` given | 8 / 7 / 7 / 1 / 0: only the extension-only row remains |
 | 5 | `@rev` fix in core (first version: skipped only while the preferences held no `rev` row), `--prefs` given again; the numbers are the maintainer's report | 7 / 7, no disagreement |
 | 6 | the `rev` row (values 1.0 and 2.0, single-value) added to `--prefs`, as the Oxygen page has it | 8 / 7 / 7 / 1 / 0: the extension judged `rev="…"` against the row and Oxygen did not; the fix now skips `rev` whatever the preferences hold |
+| 7 | run 6's `--prefs` (with the `rev` row), core with `@rev` skipped whatever the preferences hold; the numbers are the maintainer's report | 7 / 7, no disagreement |
 
 The two causes, and what each was:
 
