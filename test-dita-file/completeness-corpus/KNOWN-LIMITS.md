@@ -22,12 +22,18 @@ Nothing here is a known wrong answer; a wrong answer would be a row in `OXYGEN-P
 These are not known gaps. They are rules whose parity rests on synthetic probes only, because no
 real map in the runs triggered them.
 
-- **`profiling-preference`** was left out of both real-map comparisons (no `--prefs`). It is locked
-  on the corpora, and the invented sample was compared with its preferences given.
-- **A DITAVAL-filtered run against a real map** has not been compared with an Oxygen run that had
-  the same DITAVAL chosen in its dialog; corpus 4 is the only evidence. A filtered extension run
-  against an unfiltered Oxygen report makes every filtered-out key, id and reference one-sided
-  (`REAL-MAP.md`).
+- **`profiling-preference`** has been compared on one private real map (2026-12-04, `--prefs` given) and
+  matched once the preferences were the same on both sides (`REAL-MAP.md`, "Recorded run"). One map
+  exercises the attributes and values it happens to write; the rest of the rule rests on the corpora.
+- **`@rev` in the preferences.** The extension does not report `@rev` as an undefined attribute while the
+  preferences hold no row for it (R015), from that run: Oxygen stayed silent with no `rev` row. No corpus
+  probe covers it, and the map's DITAVAL did not use `rev`. What Oxygen does with the values of a `rev` row it
+  does hold is not observed; the extension judges them, and a unit test pins that.
+- **A DITAVAL-filtered run against a real map** was compared once with an Oxygen run that had the same
+  DITAVAL chosen in its dialog (2026-12-04, `REAL-MAP.md`) and agreed on every signature. Corpus 4 and the
+  invented sample (`real-map-sample/README.md`, the filtered `profiling-conflict` row) remain the evidence for
+  what a filter changes. A filtered extension run against an unfiltered Oxygen report makes every
+  filtered-out key, id and reference one-sided.
 - **Categories the real maps did not trigger.** The two real maps drew duplicate keys, unreferenced
   keys and reusables, multiple and invalid id references, profiling conflicts and id syntax. Format,
   scope, class, table, resource, outside-folder and navigation rules were exercised by the corpora

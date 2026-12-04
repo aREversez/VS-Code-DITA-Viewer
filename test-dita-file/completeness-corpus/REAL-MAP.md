@@ -111,3 +111,34 @@ readings held), and `@deliveryTarget` is not one of the profiling attributes thi
 owner adds it by hand, as corpus 4's run did), so the sample stopped writing it rather than make
 every run depend on that setting. `summarizeRealMapDiff` also now folds `missing-resource` into `missing-reference` the
 way the corpus parity already did.
+
+## Recorded run: a private map, 2026-12-04
+
+One private real map, with one DITAVAL and `--prefs` given. The texts are the anonymous summaries the
+script prints (no paths, file names, lines or messages). Counts are signatures: extension / Oxygen /
+matched / extension only / Oxygen only.
+
+| Run | What was different | Result |
+| --- | --- | --- |
+| 1 | no `--prefs` (`profiling-preference` left out of both sides) | 7 / 7 / 7 / 0 / 0, no disagreement |
+| 2 | `--prefs` given; the Oxygen page's `deliveryTarget` row had the document type `DITA` | 8 / 13 / 7 / 1 / 6: one extension-only row, six Oxygen-only `dmv.prof.attr.prefs.undef` (five `.ditamap`, one `.dita`) |
+| 3 | document type of that row changed to `*DITA*` in Oxygen, report re-recorded; no `--prefs` | 7 / 7 / 7 / 0 / 0, no disagreement |
+| 4 | same report, `--prefs` given | 8 / 7 / 7 / 1 / 0: only the extension-only row remains |
+| 5 | `@rev` fix in core (R015), `--prefs` given again; the numbers are the maintainer's report | 7 / 7, no disagreement |
+
+The two causes, and what each was:
+
+| Row | Cause | Handled |
+| --- | --- | --- |
+| six Oxygen-only `profiling-preference` rows (run 2) | The row the owner added for `@deliveryTarget` had the document type `DITA`, while Oxygen's own rows say `*DITA*`. Oxygen reported the attribute as undefined on five maps and one topic although the row existed; changing the type to `*DITA*` removed all six and no code changed. That the document type column is matched literally is the likely reading, not a recorded one | a setting, not a rule |
+| one extension-only `profiling-preference` row, in all of runs 2 to 4 | A topic whose only profiling attribute was `rev="…"`. The extension counts `rev` among the profiling attributes and reported it as undefined, the preferences having no row for it; Oxygen, with no `rev` row, reported nothing, although it does report an attribute with no row (`@deliveryTarget`) | fixed: R015, the CHANGELOG "Output" entry, a unit test. Why Oxygen stays silent is not recorded; that `rev` is flagged through the DITAVAL `<revprop>` rather than the preferences page is a guess |
+
+**A pitfall for the next run.** When you write down the preferences for `--prefs`, copy the page as it is and
+do not change it. A row you added by hand (an attribute the page does not start with) must say `*DITA*` in
+its document type column like the others (run 2 above). If a run shows Oxygen-only
+`dmv.prof.attr.prefs.undef` rows for an attribute the page does hold, look at that column first.
+
+This closes the real-map half of criterion 5 for the 1.0 readiness table (`packages/core/DESIGN.md` 5.14).
+What it covers: `multiple-reference`, `profiling-conflict`, `profiling-preference` and
+`unreferenced-reusable`, with a DITAVAL and with preferences. What it does not: the other categories, which
+this map did not trigger.
