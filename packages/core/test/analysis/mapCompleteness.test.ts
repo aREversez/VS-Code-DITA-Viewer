@@ -1703,6 +1703,14 @@ describe('completeness: subject schemes (corpus 4, J group)', () => {
     assert.deepStrictEqual(violations(issues, 'a'), [rejected('otherprops', 'gamma", "delta', 'alpha, beta')]);
   });
 
+  it('says nothing about @rev while the preferences hold no row for it, and judges its values once they do', async () => {
+    const body = '<p rev="2509">x</p>\n<p deliveryTarget="pdf">y</p>';
+    const without = await run({ a: body }, undefined, { attributes: { audience: ['novice'] }, singleValue: [] }, '<subjectScheme/>');
+    assert.deepStrictEqual(of(without, 'a'), [undefinedAttr('deliveryTarget')]);
+    const withRow = await run({ a: body }, undefined, { attributes: { rev: ['1.0'], deliveryTarget: ['pdf'] }, singleValue: [] }, '<subjectScheme/>');
+    assert.deepStrictEqual(of(withRow, 'a'), [undefinedValue('rev', '2509')]);
+  });
+
   it('matches an elementdef against the literal element name, not the class chain', async () => {
     const xml = `<subjectScheme>${sub('keys="app"', sub('keys="alpha"'))}${enumeration('otherprops', 'app', 'p')}</subjectScheme>`;
     const body = '<p otherprops="gamma">x</p>\n<myp class="- topic/p my/myp " otherprops="gamma">y</myp>';

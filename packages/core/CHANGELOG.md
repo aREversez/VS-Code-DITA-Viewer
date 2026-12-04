@@ -23,6 +23,12 @@ Releases before 0.6.0 are recorded in the git history and the tags `core-0.2.1` 
 
 - A key a `<subjectdef>` defines is no longer reported as `unreferenced-key`.
 
+### Output
+
+- `profiling-preference` no longer reports `@rev` as an undefined attribute when the preferences have no row for it.
+  A value is still judged against a `rev` row the preferences hold. Observed in a real Oxygen run: with no `rev` row,
+  Oxygen reported nothing for it.
+
 ## 0.7.1 - 2026-12-03
 
 ### Documentation
