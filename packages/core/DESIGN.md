@@ -1,7 +1,7 @@
 # @dita-viewer/core — Design: toward a host-agnostic DITA engine
 
 Status: draft 1 · 2026-11-26 · Phase 1 implemented 2026-11-27 · measured at `e739149` (core 0.3.0)
-Phase 1 is designed in full (section 3). Phase 2 is designed in section 4; step 1, step 2 (2a to 2c), step 3 (3a, 3b), step 4, step 5 and step 6 (6a, 6b) are implemented; the 4.9 decisions were taken as recommended. Phase 3 is designed in section 5 (draft 2, accepted 2026-12-01); sessions 1 (tiering, `core-0.6.0`), 2 (documentation, `core-0.6.1`) and 3 (examples and CI, steps 1 to 5, see 5.13) are implemented, session 4 is not started.
+Phase 1 is designed in full (section 3). Phase 2 is designed in section 4; step 1, step 2 (2a to 2c), step 3 (3a, 3b), step 4, step 5 and step 6 (6a, 6b) are implemented; the 4.9 decisions were taken as recommended. Phase 3 is designed in section 5 (draft 2, accepted 2026-12-01); sessions 1 (tiering, `core-0.6.0`), 2 (documentation, `core-0.6.1`) and 3 (examples and CI, steps 1 to 5, see 5.13) are implemented; session 4 has started (see 5.14).
 
 ## 0. How to use this document
 
@@ -1026,3 +1026,69 @@ Session 3 is implemented: steps 1 (workspaces and the sample project), 2 (`node-
 - **Step 5.** `scripts/check-stable-evidence.mjs` (`npm run check:stable-evidence`, in `verify` after `check:core-jsdoc`) reads `STABLE_RUNTIME` and `STABLE_SUBPATH` from the built `dist/apiTiers.js` and fails on a stable name that none of three sources uses: an example under `examples/` (an import from the package in a source file, comments removed by the parser of `list-core-imports.cjs`, or `engine.<name>`), a compiled snippet of `packages/core/README.md` (`run` or `check`; `skip` does not count), or the committed obsidian-dita list. The extension is not evidence, as 5.7 says. `list-core-imports.cjs` now also exports `stripComments`. `checkStableEvidence.test.ts` has 9 cases (what counts, what does not, a subpath-only name, an unbuilt package, a corrupt fixture, `--root` without a value). Shown on the real tree by mutation: a new name added to `STABLE_RUNTIME` and used nowhere fails naming it, and removing `pruneExcluded` from `node-cli` fails naming it.
 - **Finding: eleven names, not nine.** The count of nine in 5.4 took the extension as a consumer. With the three sources of 5.7 the gate found eleven stable names with none: `CHECK_IDS`, `ISSUE_CATEGORIES`, `MESSAGE_TEMPLATES`, `buildFileIndex`, `computeRefEdits`, `createNodeEngine`, `ditavalFlagFor`, `findBrokenRefs`, `formatMessage`, `optionsFromSettings`, `proposeFixes`. The nine of 5.7 are all covered by the examples as assigned. The eleven are covered by three new `run` snippets under a "Recipes" heading of the core README (choose checks and read messages; fix broken references and follow a rename; ask a DITAVAL and `createNodeEngine`), which `check:docs` compiles and runs (7 snippets, 5 run). The alternative, a `fix` and a `rename` command in `node-cli`, would have needed expectation files for features whose API is two functions each; say if you want them there instead.
 - **README links.** The "More" list of the core README links the three examples by absolute GitHub URL (a relative link breaks on the npm page). Criterion 2 of 5.4 now holds for all 57 stable run-time names (52 on the root, including `ISSUE_CATEGORIES` and `buildFileIndex`, and 5 on the subpaths).
+
+### 5.14 Session 4 as built
+
+- **Before step 1: `parseDitavalFilter` is stable.** It closes the 5.13 finding without a new name or an overload: the function already existed and was only in the internal tier. It had to precede 0.7.0, which removes the deprecated root alias.
+- **The documented recipe was wrong.** `node-cli` built the crawl filter by handing every attribute of an element to `isExcluded`. Under a DITAVAL that excludes by default, `href` and `format` counted as profiling values, the crawl dropped the references, and `check` reported 0 issues. `parseDitavalFilter` reads only profiling attributes. `fixtures/default-exclude/` pins this in the example's `verify`; the old code fails it (exit code 0 instead of 1). The renderer and the extension were not affected.
+- **Step 1, the removal.** The 137 run-time and 10 type aliases left the root, the 97 portable ones left `/portable`, and `Engine` and `EngineFunctions` now have the 11 stable methods. At run time an engine still has all 50 (`asInternal`). `src/surface.ts` (not an entry) joins `api.ts` and `internalNames.ts` for the engine and the static analysis, which read both tiers from `api.ts` before. The reference build has no `intentionallyNotExported` list any more.
+- **Found in step 1: the tier check would have gone blind.** `check-core-tiers` recognised an internal name only if the root exported it, so after the removal a stable signature could mention an internal type and pass. It now reads the internal entry's names too; the new case in `checkCoreTiers.test.ts` fails on the old script.
+- **A script the deprecation check cannot see.** `scripts/bench-book-render.js` required `collectMapEntries` from the root; plain JavaScript is outside `check:no-deprecated`. It now requires `/internal`.
+- **Release.** Version 0.7.0. The gates of 5.5: 0.6.0 is released; the packed tarball passes `verify` in a fresh obsidian-dita `main` (`aa5907a`) with only its dependency line (and the lockfile) changed; the extension's `verify` is green; the CHANGELOG lists every removed name. Tagging `core-0.7.0` is the maintainer's.
+
+**Step 2, the readiness table.** Measured 2026-12-03 on `bf97ee9` (tag `core-0.7.0`, published; npm's integrity equals a local pack of that commit).
+
+| # | Criterion (5.3, D3) | State | Measured |
+| --- | --- | --- | --- |
+| 1 | A 0.6.x release with no stable name or signature changed except by addition | **Met** | The five API reports are identical at `core-0.6.0` and `core-0.6.1`. From 0.6.1 to 0.7.0 no stable name was removed. The report lines that differ are `buildFileIndex` and `parseDitavalFilter` (deprecated aliases in 0.6.x, stable now) and `EngineFunctions` (the announced removal of its deprecated members). |
+| 2 | Aliases removed in 0.7.0 with the paired obsidian-dita patch verified | **Met** | obsidian-dita `dev` (`7ba7055`) pins 0.7.0 from the registry and passes `verify` (510 tests, 11 release checks); it imports 30 run-time and 12 type names, all stable. Its `main` still pins 0.5.0. |
+| 3 | Quickstarts and examples run in CI; every stable name has an example, snippet or obsidian-dita use | **Met, one gate missing in CI** | CI run 603 on `bf97ee9` succeeded; `test.yml` runs `check:docs` and `test:examples`. `check:stable-evidence` passes (58 stable run-time names; types are not counted) but `test.yml` does not run it: only `npm run verify` does. |
+| 4 | Semver policy and core `CHANGELOG.md` published in the tarball | **Met** | The 0.7.0 tarball on npm holds `README.md` (the policy) and `CHANGELOG.md`. |
+| 5 | `check:completeness:run` and `:real` run by the maintainer against this release, diffs explained | **Not met** | No such run is on record. The committed Oxygen reports for the six corpora are older (last changed 2026-11-02); `oxygenParity.test.ts` holds the current code to them on every run (196 findings matched, 15 extension only, 27 Oxygen only). That is not a new Oxygen run and does not cover a real map. |
+| 6 | The synchronous I/O contract written as part of the 1.0 promise | **Not met** | The README says "Core reads files synchronously", not as a promise and not that an async host would need a new entry. The sentence is also too broad: `Platform.fs` is synchronous, but `AnalysisHost` (`crawlMaps` and the other project analysis) is Promise-based. The promise has to say which is which. |
+| 7 | D1 final, D5 written, 1.6 triggers re-measured | **Not met** (D5 partly) | D1 is final (1.6). The triggers are below. Of D5 the README has the class-name and structure contract; neither the README nor the CHANGELOG has the other half, that any other output change comes only in a minor release, with a CHANGELOG entry "Output". 5.9, item 6 asks for it in both. |
+
+**The 1.6 triggers, re-measured 2026-12-03** (two or more are needed to split the repository):
+
+| Trigger | Measured | Met |
+| --- | --- | --- |
+| A third-party consumer or contributor exists | None identified. The npm registry search reports 0 dependents (960 downloads in the last week, 1466 in the last month; who downloads is not known). The repository page shows 0 stars, 1 fork and no listed contributors. The history has several author names and addresses, which the maintainer would have to confirm as their own or their agents'. | No (maintainer to confirm) |
+| The API is tiered and near 1.0 | Tiered since 0.6.0, internal names gone from the stable entries since 0.7.0. Three criteria above are open. Three gaps in the stable tier were found after the first cut (ten types, `buildFileIndex`, `parseDitavalFilter`). | A judgement: tiered yes, "near" is the maintainer's call |
+| Core changes no longer need paired extension changes | Same method as 5.3, which this reproduces at `933175b` (43 paired, 43 core-only, 114 neither). Last 200 commits now: 64, 50, 86. Since `933175b`, 29 of 40 core-touching commits also touch something else, and 20 of those 40 touch `src/`. | No |
+| The docs and examples need their own site | The Pages site and the examples build and deploy from this repository's CI. | No |
+
+At most one of four, so core stays in this repository.
+
+**Step 3, the go or no-go: no go for now.** Four of the seven criteria are met (1, 2, 4 and, apart from one CI line, 3). Three are open: 5 needs the maintainer, 6 needs a written promise, and 7 needs the other half of D5 in two files. None is a code change to a stable name, so the missing work is small, but a `1.0.0` that carries a promise the README does not yet make would be a promise made by the version number alone. Recommended and taken: do not release `1.0.0` now.
+
+| What is missing | Who | Closed by |
+| --- | --- | --- |
+| `check:stable-evidence` is not in `test.yml` (criterion 3) | Code | `0.7.1`, commit "ci: run check:stable-evidence" |
+| The synchronous I/O contract, written as a promise and scoped correctly: `Platform.fs` and the render pipeline are synchronous, `AnalysisHost` is Promise-based (criterion 6) | Code | `0.7.1`, README "I/O contract" |
+| D5, second half: any other output change comes in a minor release with an "Output" entry in the CHANGELOG, never in a patch (criterion 7) | Code | `0.7.1`, README "Stability and versions" and the CHANGELOG header |
+| `check:completeness:run` on the test corpus and `check:completeness:real` on a private map, both against the maintainer's Oxygen, with the output sent back so each difference can be explained (criterion 5) | Maintainer | Session 4 again, after `0.7.1`; the explained diffs go into this section |
+
+The go or no-go is taken again once criterion 5 has a record. `0.7.1` carries the three code-side items so the npm page shows them; it changes no stable signature and no rendered output.
+- **Release 0.7.1.** Closes criteria 3, 6 and 7 of the table above (the CI line, the I/O contract, the second half of D5); criterion 5 stays open and needs the maintainer's Oxygen runs. Version 0.7.1 in `packages/core/package.json` and the lockfile; CHANGELOG, README pinning example, `COVERAGE.md` "Measured at" and the tag in ARCHITECTURE updated. No stable signature and no rendered output changed. Tagging `core-0.7.1` is the maintainer's.
+
+**Criterion 5, the corpus half.** The maintainer re-ran the corpora in Oxygen on 2026-12-04 (`a437a19`); the reports for corpora 2, 4 and 5 changed.
+
+| Corpus | Difference from the earlier report | Explanation and handling |
+| --- | --- | --- |
+| 2 | One description names the key (`"a b"`) where it showed `{0}` | Oxygen's message text. Parity does not compare wording. No change. |
+| 5 | One description gives a denied connection where it gave a 404 | The unreachable remote target of the run. Parity does not compare wording. No change. |
+| 4 | 19 incidents to 25: `.val.rej` ×3 and `.val.rej.all` ×2, each with a preference warning; the four `dmv.key.undef` on the subject scheme are gone; four incidents moved line | Oxygen now evaluates the scheme (build 2026110607). The line moves follow earlier edits of the probe comments. Implemented as R067 and R068; parity 13 / 1 / 2 to 23 / 0 / 1. The one row left is the documented range-end reuse difference. |
+
+The corpus-4 work adds a category, a type and a field to the stable surface, so it is a minor release (CHANGELOG "Unreleased"). `check:completeness:real`, the private-map half of criterion 5, has no record yet, so the criterion stays open.
+
+**Criterion 5, the real-map half.** The maintainer ran `check:completeness:real` on a private map, with one DITAVAL and the preferences of the maintainer's Oxygen (2026-12-04). The anonymous results of the five runs are in `test-dita-file/completeness-corpus/REAL-MAP.md` ("Recorded run"). Two causes, one of them a rule.
+
+| Difference | Explanation and handling |
+| --- | --- |
+| Six Oxygen-only `profiling-preference` rows (`dmv.prof.attr.prefs.undef` on five maps and one topic) | The owner's hand-added `@deliveryTarget` row had the document type `DITA`, where Oxygen's own rows say `*DITA*`. Changing it removed all six. A setting, not a rule; no code change. The pitfall is in REAL-MAP.md. |
+| One extension-only `profiling-preference` row | `@rev` on a topic: the extension judged it against the preferences, Oxygen stayed silent. The first fix skipped it only while the `--prefs` file had no `rev` row, on the wrong premise that Oxygen's page has none; it has one (1.0 and 2.0, single-value), and with the row added the difference came back. Fixed in R015: `@rev` is not judged at all, with a test and a CHANGELOG "Output" entry. A `rev` with several values is not observed and no corpus probe covers it (KNOWN-LIMITS). |
+
+**The readiness table, state of 2026-12-04.** Criterion 5 is met: the corpora were re-run (above) and the private map ran with a DITAVAL and with preferences, each difference explained. Criteria 3, 6 and 7 were closed by `0.7.1`; 1, 2 and 4 were met before. All seven are met. What the real-map run does not cover is named in KNOWN-LIMITS: the categories the map did not trigger, and `@rev` with a row.
+
+**The go or no-go, taken again: go is recommended and not yet taken.** The maintainer decides. Two things come first. The corpus-4 work and the `@rev` fix change the stable surface (a category, a type, a field) and one output, so they are a minor release by D5: `0.8.0`, prepared in the next commit, tagged by the maintainer. And the 1.6 triggers have not moved since 5.14's measurement (at most one of four), so core stays in this repository at 1.0. If go: the `1.0.0` release commit follows `0.8.0`, so that one release carries the final surface before the number changes. I have not written it.
+- **Release 0.8.0.** The corpus-4 work (the `subject-scheme-violation` category, `SubjectEnumeration`, `CrawlResult.subjectEnumerations`, the optional `KeyDef.subject` and `ProfilingValueUse.grouped`, the two message codes), subject keys no longer reported as unreferenced, and `@rev` not judged against the profiling preferences; the last two are listed under "Output". Version 0.8.0 in `packages/core/package.json` and the lockfile; CHANGELOG dated 2026-12-04, `COVERAGE.md` "Measured at", the README pinning example and the tag in ARCHITECTURE updated. The API report is unchanged (it was updated by the corpus-4 commits). Tagging `core-0.8.0` is the maintainer's.

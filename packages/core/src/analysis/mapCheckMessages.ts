@@ -87,6 +87,9 @@ export const MESSAGE_TEMPLATES = {
   'prof.valueUndefined': '@{0} value "{1}" is not defined in the profiling preferences',
   'prof.singleValue': '@{0} is single-value but has {1} values ("{2}")',
   'prof.emptyValue': 'Profiling attribute @{0} on <{1}> has an empty value',
+  // subject schemes
+  'prof.schemeRejected': '@{0} value "{1}" is not one the subject scheme allows (allowed: {2})',
+  'prof.schemeRejectedAll': 'The subject scheme allows no value for @{0}',
   // filter (DITAVAL) file
   'ditaval.duplicateCondition': 'Duplicate condition in the filter file for "{0}"; only the first encountered condition is used',
   // @class, @domains and section structure (batch 4)

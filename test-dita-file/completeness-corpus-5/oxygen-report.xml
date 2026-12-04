@@ -344,7 +344,7 @@ Cause: Content is not allowed in prolog.</description>
 <severity>error</severity>
 <problemID>dmv.invalid.parse.dita.content</problemID>
 <description>Problem parsing &quot;https://example.com/corpus5/not-fetched-edge.dita&quot; as DITA content.
-Cause: 404 Not Found for: https://example.com/corpus5/not-fetched-edge.dita</description>
+Cause: Connection to https://example.com/corpus5/not-fetched-edge.dita was denied.</description>
 <systemID>maps/m-uri-target-edge.ditamap</systemID>
 <type>Reference</type>
 <location>

@@ -11,7 +11,7 @@ Nothing here is a known wrong answer; a wrong answer would be a row in `OXYGEN-P
 | Boundary | What the extension does | Where it is recorded |
 | --- | --- | --- |
 | **No DTD / schema validation** | The three schema ids (`MSG_ELEMENT_NOT_DECLARED`, `MSG_ATTRIBUTE_NOT_DECLARED`, `MSG_CONTENT_INVALID_UNEXPECTED_ELEMENT`) and the "no schema or DTD associated" text are listed as accepted differences; `oxygen-diff` prints them and keeps them out of the exit code. A file that is well-formed but invalid against its grammar is clean here. | `ACCEPTED_PROBLEM_IDS` / `ACCEPTED_DESCRIPTIONS` in `src/test/editor/oxygenReport.ts`; `BATCH-4.md` option 3; `OXYGEN-PROBLEMS.md` |
-| **No subject schemes** | Five corpus-4 runs never made Oxygen evaluate a scheme, so the three `dmv.prof.sbj.*` ids have no observed shape and no category exists for them. A scheme's `subjectdef` keys read as undefined keys, as they do in Oxygen. | `OXYGEN-PROBLEMS.md` (batch 3 notes); `completeness-corpus-4/README.md` |
+| **Subject schemes are read for attribute values only** | An enumeration is checked under the profiling-preference option, for the attributes the check collects (the built-in profiling ones and those listed in the preferences). Not covered: a value written as a condition group, `defaultSubject`, key scopes on a scheme, and an attribute whose enumeration names a subject no scheme defines (left unjudged). Descendant subjects follow the specification; no probe reaches them. An `elementdef` is matched against the literal element name (`name="topic"` does not reach a `<concept>`; there is no `class` generalization), which reports less rather than more; no probe decides it. The preview does not use schemes. | `RULES.md` R067; `completeness-corpus-4/README.md` |
 | **Remote resources are probed on request only** | `remote-resource` runs only with the dialog option *Also check remote (http/https) resources*, by a HEAD request. Every comparison run left it off, so its parity with Oxygen is unmeasured. | `completenessCheckUi.ts`; `OXYGEN.md` |
 | **Keyref redirect chains and peer maps are not followed** | A key that redirects to another key is not followed, so `dmv.circular.keyref` is silent (Oxygen filed nothing for the loop probes either). A key inside a peer map is undefined, which is how Oxygen files it (`dmv.key.undef`). | `OXYGEN-PROBLEMS.md`: `dmv.circular.keyref`, `dmv.conkeyref.peer.map` |
 | **One root map per run** | The check crawls the map you pick; it does not merge several roots, and a key space defined by another root is not visible. | `completenessCheckUi.ts` (`crawlMaps([map], …)`) |
@@ -22,12 +22,18 @@ Nothing here is a known wrong answer; a wrong answer would be a row in `OXYGEN-P
 These are not known gaps. They are rules whose parity rests on synthetic probes only, because no
 real map in the runs triggered them.
 
-- **`profiling-preference`** was left out of both real-map comparisons (no `--prefs`). It is locked
-  on the corpora, and the invented sample was compared with its preferences given.
-- **A DITAVAL-filtered run against a real map** has not been compared with an Oxygen run that had
-  the same DITAVAL chosen in its dialog; corpus 4 is the only evidence. A filtered extension run
-  against an unfiltered Oxygen report makes every filtered-out key, id and reference one-sided
-  (`REAL-MAP.md`).
+- **`profiling-preference`** has been compared on one private real map (2026-12-04, `--prefs` given) and
+  matched once the preferences were the same on both sides (`REAL-MAP.md`, "Recorded run"). One map
+  exercises the attributes and values it happens to write; the rest of the rule rests on the corpora.
+- **`@rev` in the preferences.** The extension never judges `@rev` against the preferences (R015). The one
+  observation: Oxygen's page holds a `rev` row (1.0 and 2.0, single-value) and `rev="2509"` drew nothing. A
+  `rev` with several values, and whether Oxygen judges `rev` in some other configuration, are not observed, and
+  no corpus probe covers it. A map that uses `rev` heavily may show a difference in either direction.
+- **A DITAVAL-filtered run against a real map** was compared once with an Oxygen run that had the same
+  DITAVAL chosen in its dialog (2026-12-04, `REAL-MAP.md`) and agreed on every signature. Corpus 4 and the
+  invented sample (`real-map-sample/README.md`, the filtered `profiling-conflict` row) remain the evidence for
+  what a filter changes. A filtered extension run against an unfiltered Oxygen report makes every
+  filtered-out key, id and reference one-sided.
 - **Categories the real maps did not trigger.** The two real maps drew duplicate keys, unreferenced
   keys and reusables, multiple and invalid id references, profiling conflicts and id syntax. Format,
   scope, class, table, resource, outside-folder and navigation rules were exercised by the corpora

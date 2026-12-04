@@ -47,11 +47,11 @@ const stable = [...tiers.STABLE_RUNTIME, ...Object.values(tiers.STABLE_SUBPATH).
 const evidence = new Map(stable.map((n) => [n, new Set()]));
 const add = (name, place) => evidence.get(name)?.add(place);
 
-// 1. Examples. Not their tests or expected output: collect() already marks test paths, and a name an example only
-// writes in a comment is removed by the comment stripper.
+// 1. Examples. Not their tests or expected output: collect() already marks test paths, verify.mjs is the example's
+// own test and is excluded by name, and a name an example only writes in a comment is removed by the comment stripper.
 const examples = join(root, 'examples');
 if (existsSync(examples)) {
-  const { uses } = collect([examples]);
+  const { uses } = collect([examples], ['verify.mjs']);
   for (const u of uses) {
     if (u.test || u.name === null || u.name === '*') continue;
     add(u.name, 'example ' + rel(u.file).split('/').slice(0, 2).join('/'));
@@ -69,7 +69,7 @@ function sourceFiles(dir) {
   for (const e of readdirSync(dir, { withFileTypes: true })) {
     if (e.isDirectory()) {
       if (!['node_modules', 'dist', 'out', 'expected'].includes(e.name)) out.push(...sourceFiles(join(dir, e.name)));
-    } else if (/\.(ts|mjs|cjs|js)$/.test(e.name)) out.push(join(dir, e.name));
+    } else if (/\.(ts|mjs|cjs|js)$/.test(e.name) && e.name !== 'verify.mjs') out.push(join(dir, e.name));
   }
   return out;
 }

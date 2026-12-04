@@ -1,6 +1,7 @@
 import * as assert from 'assert';
 import * as portable from '../src/portable';
-import { createEngine } from '../src/engine';
+import { asInternal, createEngine } from '../src/engine';
+import { STABLE_RUNTIME } from '../src/apiTiers';
 import { PORTABLE_PURE, RUNTIME_DEPENDENT } from '../src/exportKinds';
 import { createMemoryFileSystem } from '../src/memoryFileSystem';
 import { posixPath } from '../src/posixPath';
@@ -15,8 +16,8 @@ describe('portable entry', () => {
   });
   afterEach(() => setDefaultRuntime(saved));
 
-  it('exports the pure names, the engine and the in-memory platform pieces, and nothing else', () => {
-    assert.deepStrictEqual(Object.keys(portable).sort(), [...PORTABLE_PURE, 'createEngine', 'createMemoryFileSystem', 'posixPath'].sort());
+  it('exports the stable pure names, the engine and the in-memory platform pieces, and nothing else', () => {
+    assert.deepStrictEqual(Object.keys(portable).sort(), [...PORTABLE_PURE.filter((n) => (STABLE_RUNTIME as readonly string[]).includes(n)), 'createEngine', 'createMemoryFileSystem', 'posixPath'].sort());
   });
 
   it('does not export a runtime-dependent name at top level', () => {
@@ -27,7 +28,7 @@ describe('portable entry', () => {
     const platform: Platform = { fs: createMemoryFileSystem(), path: posixPath };
     const engine = createEngine(platform);
     assert.strictEqual(engine.platform, platform);
-    for (const n of RUNTIME_DEPENDENT) assert.strictEqual(typeof engine[n], 'function', n);
+    for (const n of RUNTIME_DEPENDENT) assert.strictEqual(typeof asInternal(engine)[n], 'function', n);
   });
 
   it('renders through an engine with no default runtime installed', () => {

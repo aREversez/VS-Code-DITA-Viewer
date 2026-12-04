@@ -331,6 +331,9 @@ export const PROBLEM_ID_CATEGORY: Record<string, string> = {
   // a multi-valued attribute the preferences page defines with a single value
   'dmv.prof.attr.val.prefs.confl': 'profiling-preference',
   'dmv.prof.attr.empty.value': 'empty-profiling-value',
+  // values a subject scheme rejects (.all: its enumeration for the attribute is empty)
+  'dmv.prof.sbj.attr.val.rej': 'subject-scheme-violation',
+  'dmv.prof.sbj.attr.val.rej.all': 'subject-scheme-violation',
 };
 
 /**

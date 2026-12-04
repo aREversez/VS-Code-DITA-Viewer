@@ -1505,3 +1505,217 @@ describe('completeness: batch 3 profiling values, filtered content and filter fi
     assert.deepStrictEqual(issues.filter((i) => i.category === 'duplicate-filter-condition'), []);
   });
 });
+
+describe('completeness: subject schemes (corpus 4, J group)', () => {
+  // The committed corpus-4 report: a scheme-bound attribute is judged by the scheme's
+  // values, which replace the preference list; a value outside them draws the scheme's
+  // error (dmv.prof.sbj.attr.val.rej) and the preference warning.
+  const prefs: ProfilingPreferences = {
+    attributes: {
+      audience: ['expert', 'novice'], platform: ['linux', 'windows'], product: ['desktop', 'mobile'],
+      otherprops: ['alpha', 'beta', 'gamma'], deliveryTarget: ['pdf', 'html'],
+    },
+    singleValue: ['platform'],
+  };
+  const sub = (attrs: string, children = '') => `<subjectdef ${attrs}>${children}</subjectdef>`;
+  const enumeration = (attribute: string, key: string, element = '') =>
+    `<enumerationdef>${element ? `<elementdef name="${element}"/>` : ''}<attributedef name="${attribute}"/>${sub(`keyref="${key}"`)}</enumerationdef>`;
+  const scheme =
+    '<subjectScheme>' +
+    sub('keys="os"', sub('keys="linux"') + sub('keys="windows"')) +
+    sub('keys="app"', sub('keys="alpha"') + sub('keys="beta"')) +
+    sub('keys="prod"', sub('keys="desktop"')) +
+    sub('keys="target"') +
+    enumeration('platform', 'os') + enumeration('otherprops', 'app') +
+    enumeration('product', 'prod') + enumeration('deliveryTarget', 'target') +
+    '</subjectScheme>';
+
+  /** One topic per paragraph, so a finding's file names the probe. */
+  const run = (
+    paragraphs: Record<string, string>,
+    opts: Partial<CompletenessOptions> = { reportProfilingPreferences: true },
+    preferences: ProfilingPreferences | undefined = prefs,
+    schemeXml: string = scheme,
+    mapExtra = '',
+  ): Promise<Issue[]> => {
+    const files: Record<string, string> = {};
+    const refs: string[] = [];
+    for (const [name, body] of Object.entries(paragraphs)) {
+      files[`${name}.dita`] = topic(name, body);
+      refs.push(`<topicref href="${name}.dita"/>`);
+    }
+    files['scheme.ditamap'] = schemeXml;
+    files['root.ditamap'] = `<map><topicref href="scheme.ditamap" format="ditamap"/>${refs.join('')}${mapExtra}</map>`;
+    return checkWith(files, opts, { preferences });
+  };
+  const of = (issues: Issue[], name: string): string[] =>
+    issues.filter((i) => i.file === P(`${name}.dita`)).map((i) => `${i.category}|${i.severity}|${i.message}`).sort();
+
+  const rejected = (attr: string, values: string, allowed: string) =>
+    `subject-scheme-violation|error|@${attr} value "${values}" is not one the subject scheme allows (allowed: ${allowed})`;
+  const rejectedAll = (attr: string) => `subject-scheme-violation|error|The subject scheme allows no value for @${attr}`;
+  const undefinedValue = (attr: string, value: string) =>
+    `profiling-preference|warning|@${attr} value "${value}" is not defined in the profiling preferences`;
+  const undefinedAttr = (attr: string) =>
+    `profiling-preference|warning|Profiling attribute @${attr} on <p> is not defined in the profiling preferences`;
+
+  it('reports a value outside the scheme, even one the preferences list', async () => {
+    const issues = await run({
+      pos: '<p otherprops="gamma">x</p>',
+      edge: '<p otherprops="alpha gamma">x</p>',
+      second: '<p product="desktop mobile">x</p>',
+    });
+    const gamma = [undefinedValue('otherprops', 'gamma'), rejected('otherprops', 'gamma', 'alpha, beta')];
+    assert.deepStrictEqual(of(issues, 'pos'), gamma);
+    assert.deepStrictEqual(of(issues, 'edge'), gamma);
+    assert.deepStrictEqual(of(issues, 'second'), [undefinedValue('product', 'mobile'), rejected('product', 'mobile', 'desktop')]);
+  });
+
+  it('treats an attribute whose enumeration is empty as rejecting everything and having no preference', async () => {
+    const issues = await run({ pos: '<p deliveryTarget="pdf">x</p>', edge: '<p deliveryTarget="pdf html">x</p>' });
+    const expected = [undefinedAttr('deliveryTarget'), rejectedAll('deliveryTarget')];
+    assert.deepStrictEqual(of(issues, 'pos'), expected);
+    assert.deepStrictEqual(of(issues, 'edge'), expected);
+  });
+
+  it('stays silent on allowed values, including one repeated under a one-subject enumeration', async () => {
+    const issues = await run({
+      a: '<p otherprops="alpha">x</p>',
+      b: '<p platform="linux">x</p>',
+      c: '<p product="desktop">x</p>',
+      d: '<p product="desktop desktop">x</p>',
+      e: '<p audience="novice">x</p>',
+    });
+    assert.deepStrictEqual(issues.filter((i) => i.file !== P('root.ditamap')).map((i) => i.message), []);
+  });
+
+  it('keeps the single-value preference for a scheme-bound attribute', async () => {
+    const issues = await run({ a: '<p platform="linux windows">x</p>' });
+    assert.deepStrictEqual(of(issues, 'a'), ['profiling-preference|warning|@platform is single-value but has 2 values ("linux windows")']);
+  });
+
+  it('lets the scheme define an attribute the preferences do not list', async () => {
+    const only: ProfilingPreferences = { attributes: { audience: ['novice'] }, singleValue: [] };
+    const issues = await run({ ok: '<p otherprops="beta">x</p>', bad: '<p otherprops="gamma">x</p>' }, undefined, only);
+    assert.deepStrictEqual(of(issues, 'ok'), []);
+    assert.deepStrictEqual(of(issues, 'bad'), [undefinedValue('otherprops', 'gamma'), rejected('otherprops', 'gamma', 'alpha, beta')]);
+  });
+
+  it('checks the scheme without configured preferences, and not at all with the option off', async () => {
+    const unconfigured = await run({ bad: '<p otherprops="gamma">x</p>' }, undefined, { attributes: {}, singleValue: [] });
+    assert.deepStrictEqual(of(unconfigured, 'bad'), [rejected('otherprops', 'gamma', 'alpha, beta')]);
+    assert.ok(unconfigured.some((i) => i.category === 'profiling-preference' && i.severity === 'info'));
+    const off = await run({ bad: '<p otherprops="gamma">x</p>' }, {});
+    assert.deepStrictEqual(off, []);
+  });
+
+  it('allows every subject below the referenced one, across schemes, but not the referenced one itself', async () => {
+    const base = '<subjectScheme><schemeref href="more.ditamap"/>' +
+      sub('keys="os"', sub('keys="unix"', sub('keys="linux"'))) + enumeration('platform', 'os') + '</subjectScheme>';
+    const files = {
+      'root.ditamap': '<map><topicref href="base.ditamap" format="ditamap"/><topicref href="a.dita"/></map>',
+      'base.ditamap': base,
+      // A second scheme adds a subject under "os" and a second level through a hasKind group.
+      'more.ditamap': `<subjectScheme>${sub('keyref="os"', `<hasKind>${sub('keys="windows"')}</hasKind>`)}</subjectScheme>`,
+      'a.dita': topic('a', '<p platform="unix linux windows">x</p>\n<p platform="os">y</p>'),
+    };
+    const issues = await checkWith(files, { reportProfilingPreferences: true }, { preferences: { attributes: {}, singleValue: [] } });
+    const found = issues.filter((i) => i.category === 'subject-scheme-violation');
+    assert.deepStrictEqual(found.map((i) => i.message), ['@platform value "os" is not one the subject scheme allows (allowed: unix, linux, windows)']);
+  });
+
+  it('looks through a subjectHead that groups the subjects below one', async () => {
+    const xml = `<subjectScheme>${sub('keys="app"', `<subjectHead>${sub('keys="alpha"')}</subjectHead>`)}${enumeration('otherprops', 'app')}</subjectScheme>`;
+    const issues = await run({ a: '<p otherprops="alpha">x</p>' }, undefined, prefs, xml);
+    assert.deepStrictEqual(of(issues, 'a'), []);
+  });
+
+  it('applies an enumeration with an elementdef to that element only', async () => {
+    const xml = `<subjectScheme>${sub('keys="app"', sub('keys="alpha"'))}${enumeration('otherprops', 'app', 'p')}</subjectScheme>`;
+    const issues = await run({ a: '<p otherprops="gamma">x</p>\n<note otherprops="gamma">y</note>' }, undefined, prefs, xml);
+    assert.deepStrictEqual(issues.filter((i) => i.category === 'subject-scheme-violation').map((i) => i.line), [1]);
+  });
+
+  it('does not judge an attribute whose enumeration names a subject nothing defines', async () => {
+    const xml = `<subjectScheme>${sub('keys="app"', sub('keys="alpha"'))}${enumeration('otherprops', 'app')}${enumeration('otherprops', 'nowhere')}</subjectScheme>`;
+    const issues = await run({ a: '<p otherprops="gamma">x</p>' }, undefined, prefs, xml);
+    assert.deepStrictEqual(of(issues, 'a'), []);
+  });
+
+  it('does not judge a value written as a condition group', async () => {
+    const issues = await run({ a: '<p otherprops="grp(alpha gamma)">x</p>' });
+    assert.deepStrictEqual(issues.filter((i) => i.category === 'subject-scheme-violation'), []);
+  });
+
+  it('does not report subject keys as unreferenced, but still reports an ordinary key', async () => {
+    const issues = await run({ a: '' }, { reportUnreferencedKeys: true }, prefs, scheme, '<keydef keys="plain"/>');
+    assert.deepStrictEqual(issues.filter((i) => i.category === 'unreferenced-key').map((i) => i.message), ['Key "plain" is defined but never referenced']);
+  });
+
+  // Guards that no Oxygen probe reaches: own decisions, pinned so a refactor cannot move them unseen.
+  const violations = (issues: Issue[], name: string): string[] =>
+    of(issues, name).filter((m) => m.startsWith('subject-scheme-violation'));
+  const filtered = (schemeXml: string, paragraphs: string) => checkWith(
+    {
+      'root.ditamap': '<map><topicref href="scheme.ditamap" format="ditamap"/><topicref href="a.dita"/></map>',
+      'scheme.ditamap': schemeXml,
+      'a.dita': topic('a', paragraphs),
+    },
+    { reportProfilingPreferences: true },
+    { preferences: prefs, filterXml: '<val><prop att="audience" val="expert" action="exclude"/></val>' },
+  );
+
+  it('ignores a scheme element the DITAVAL filter excludes', async () => {
+    const body = '<p otherprops="gamma">x</p>';
+    const kept = `<subjectScheme>${sub('keys="app"', sub('keys="alpha"'))}${enumeration('otherprops', 'app')}</subjectScheme>`;
+    const gone = kept.replace('<enumerationdef>', '<enumerationdef audience="expert">');
+    assert.strictEqual(violations(await filtered(kept, body), 'a').length, 1);
+    assert.deepStrictEqual(violations(await filtered(gone, body), 'a'), []);
+    // An excluded subject is no value: "beta" is rejected once its subjectdef is filtered out.
+    const subjects = `<subjectScheme>${sub('keys="app"', sub('keys="alpha"') + sub('keys="beta" audience="expert"'))}${enumeration('otherprops', 'app')}</subjectScheme>`;
+    assert.deepStrictEqual(violations(await filtered(subjects, '<p otherprops="beta">x</p>'), 'a'), [rejected('otherprops', 'beta', 'alpha')]);
+  });
+
+  it('terminates on a cyclic subject hierarchy and allows every subject on the cycle', async () => {
+    const xml = `<subjectScheme>${sub('keys="a"', sub('keyref="b"'))}${sub('keys="b"', sub('keyref="a"'))}${enumeration('otherprops', 'a')}</subjectScheme>`;
+    const issues = await run({ ok: '<p otherprops="a b">x</p>', bad: '<p otherprops="gamma">x</p>' }, undefined, prefs, xml);
+    assert.deepStrictEqual(violations(issues, 'ok'), []);
+    assert.deepStrictEqual(violations(issues, 'bad'), [rejected('otherprops', 'gamma', 'b, a')]);
+  });
+
+  it('does not read subjects inside relatedSubjects into the hierarchy', async () => {
+    const xml = `<subjectScheme>${sub('keys="app"', sub('keys="alpha"'))}` +
+      `<relatedSubjects>${sub('keyref="app"', sub('keys="gamma"'))}</relatedSubjects>${enumeration('otherprops', 'app')}</subjectScheme>`;
+    const issues = await run({ a: '<p otherprops="gamma">x</p>' }, undefined, prefs, xml);
+    assert.deepStrictEqual(violations(issues, 'a'), [rejected('otherprops', 'gamma', 'alpha')]);
+  });
+
+  it('takes the union of several enumerations for one attribute', async () => {
+    const xml = `<subjectScheme>${sub('keys="app"', sub('keys="alpha"') + sub('keys="beta"'))}${sub('keys="more"', sub('keys="gamma"'))}` +
+      `${enumeration('otherprops', 'app')}${enumeration('otherprops', 'more')}</subjectScheme>`;
+    const issues = await run({ ok: '<p otherprops="alpha gamma">x</p>', bad: '<p otherprops="delta">x</p>' }, undefined, prefs, xml);
+    assert.deepStrictEqual(violations(issues, 'ok'), []);
+    assert.deepStrictEqual(violations(issues, 'bad'), [rejected('otherprops', 'delta', 'alpha, beta, gamma')]);
+  });
+
+  it('writes every rejected value into one message', async () => {
+    const issues = await run({ a: '<p otherprops="alpha gamma delta">x</p>' });
+    assert.deepStrictEqual(violations(issues, 'a'), [rejected('otherprops', 'gamma", "delta', 'alpha, beta')]);
+  });
+
+  it('does not judge @rev against the preferences, with or without a row for it', async () => {
+    const body = '<p rev="2509">x</p>\n<p deliveryTarget="pdf">y</p>';
+    const without = await run({ a: body }, undefined, { attributes: { audience: ['novice'] }, singleValue: [] }, '<subjectScheme/>');
+    assert.deepStrictEqual(of(without, 'a'), [undefinedAttr('deliveryTarget')]);
+    // The real run: a `rev` row of 1.0 and 2.0, single-value, and a value outside it drew nothing.
+    const withRow = await run({ a: body }, undefined, { attributes: { rev: ['1.0', '2.0'], deliveryTarget: ['pdf'] }, singleValue: ['rev'] }, '<subjectScheme/>');
+    assert.deepStrictEqual(of(withRow, 'a'), []);
+  });
+
+  it('matches an elementdef against the literal element name, not the class chain', async () => {
+    const xml = `<subjectScheme>${sub('keys="app"', sub('keys="alpha"'))}${enumeration('otherprops', 'app', 'p')}</subjectScheme>`;
+    const body = '<p otherprops="gamma">x</p>\n<myp class="- topic/p my/myp " otherprops="gamma">y</myp>';
+    const issues = await run({ a: body }, undefined, prefs, xml);
+    assert.deepStrictEqual(issues.filter((i) => i.category === 'subject-scheme-violation').map((i) => i.line), [1]);
+  });
+});

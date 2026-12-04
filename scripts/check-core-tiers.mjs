@@ -6,7 +6,7 @@
 //   2. a name in the stable lists is exported nowhere, or `./node` exports something that is not stable;
 //   3. a stable signature mentions a name that is internal: the root entry's stable run-time names are followed
 //      through the declarations they reference (interfaces, aliases, `typeof` queries, heritage), and every
-//      declaration on the way that the root exports must be stable. A type reached this way that is not in
+//      declaration on the way that the root or the internal entry exports must be stable. A type reached this way that is not in
 //      STABLE_TYPES is the usual failure: list it, or change the signature;
 //   3b. a name that obsidian-dita imports (test/fixtures/obsidian-dita-imports.json, measured with
 //      scripts/list-core-imports.cjs) is not stable;
@@ -15,8 +15,8 @@
 // The run-time half (every run-time export classified, the internal entry the same function as the root alias)
 // is packages/core/test/apiTiers.test.ts. The types do not exist at run time, so they are read here.
 //
-// Not followed: the members of `Engine` and `EngineFunctions`. Both are on the subpaths only, and an engine has all
-// 50 methods, 39 of them not stable; DESIGN.md 5.5 gives those a @deprecated tag in the type and asInternal(engine).
+// Not followed: the members of `Engine` and `EngineFunctions`. Both are on the subpaths only; test/deprecations.test.ts
+// holds them to the stable methods (DESIGN.md 5.5).
 //
 //   node scripts/check-core-tiers.mjs                 (after npm run build:core; `npm run check:core-tiers` builds first)
 //   node scripts/check-core-tiers.mjs --package <dir> another package directory with the same layout (the tests use this)
@@ -144,7 +144,14 @@ export function checkTiers(pkgDir) {
   // 3 and 4. the closure over the root entry's stable run-time names
   const rootExports = exp.get('.');
   const nameOfDecl = new Map();
-  for (const [name, decls] of rootExports) for (const d of decls) (nameOfDecl.get(d) ?? nameOfDecl.set(d, []).get(d)).push(name);
+  // The names of both tiers: the root exports only the stable ones, so a stable signature that mentions an
+  // internal type is recognised by the internal entry's name for it.
+  for (const m of [rootExports, exp.get('./internal') ?? new Map()]) {
+    for (const [name, decls] of m) for (const d of decls) {
+      const names = nameOfDecl.get(d) ?? nameOfDecl.set(d, []).get(d);
+      if (!names.includes(name)) names.push(name);
+    }
+  }
   const reached = new Map(); // root export name -> first path that reached it
   const seen = new Set();
   const queue = [];
@@ -177,7 +184,7 @@ export function checkTiers(pkgDir) {
   return {
     problems: [...new Set(problems)],
     types: computed,
-    summary: `${runtime.size} stable run-time names, ${types.size} stable types, ${internalCount} internal names at the root`,
+    summary: `${runtime.size} stable run-time names, ${types.size} stable types, ${internalCount} internal names`,
   };
 }
 

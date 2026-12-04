@@ -12,7 +12,7 @@
 // and re-exports every name it has always exported, so importers of this path are unaffected.
 // The paths it takes come from the host (env.host.path), so nothing here imports Node's path.
 
-import type { CrawlResult, Reference } from '../mapCrawlTypes';
+import type { CrawlResult, Reference, SubjectEnumeration } from '../mapCrawlTypes';
 import { comparablePath } from '../pathKey';
 import { formatMessage, msg } from '../mapCheckMessages';
 import { CheckEnv, CompletenessOptions, Issue } from './checkTypes';
@@ -320,6 +320,8 @@ export async function runChecks(
     for (const def of firstOf.values()) {
       if (filed.has(def)) continue;
       filed.add(def);
+      // A subject is a classification value an enumeration offers, not a key content has to use.
+      if (def.subject) continue;
       issues.push({
         category: 'unreferenced-key', severity: 'warning', file: def.file, line: def.line,
         msg: msg('key.unreferenced', def.key),
@@ -358,39 +360,60 @@ export async function runChecks(
     }
   }
 
-  // 12. Profiling values that the configured preferences don't define.
+  // 12. Profiling values a subject scheme rejects, or that the configured preferences don't define. An
+  // attribute a scheme enumerates takes its values from the scheme in place of the preference list, and an
+  // enumeration with no value leaves it without a definition (corpus 4's report).
   if (opts.reportProfilingPreferences) {
     const prefs = env.preferences;
-    if (!prefs || Object.keys(prefs.attributes).length === 0) {
+    const configured = !!prefs && Object.keys(prefs.attributes).length > 0;
+    if (!configured) {
       issues.push({
         category: 'profiling-preference', severity: 'info', file: crawl.rootMaps[0] ?? '', line: 1,
         msg: msg('prof.notConfigured'),
       });
-    } else {
-      for (const u of crawl.profilingValues) {
-        const allowed = prefs.attributes[u.attribute];
-        if (!allowed) {
+    }
+    for (const u of crawl.profilingValues) {
+      // A group's members belong to the group name, which this model does not keep: left to the preferences.
+      const scheme = u.grouped ? undefined : schemeValues(crawl.subjectEnumerations, u.attribute, u.tag);
+      if (scheme) {
+        const rejected = u.values.filter((v) => !scheme.includes(v));
+        if (rejected.length > 0) {
           issues.push({
-            category: 'profiling-preference', severity: 'warning', file: u.file, line: u.line,
-            msg: msg('prof.attrUndefined', u.attribute, u.tag),
-          });
-          continue;
-        }
-        if (allowed.length > 0) {
-          const bad = u.values.filter((v) => !allowed.includes(v));
-          if (bad.length > 0) {
-            issues.push({
-              category: 'profiling-preference', severity: 'warning', file: u.file, line: u.line,
-              msg: msg('prof.valueUndefined', u.attribute, bad.join('", "')),
-            });
-          }
-        }
-        if (prefs.singleValue.includes(u.attribute) && u.values.length > 1) {
-          issues.push({
-            category: 'profiling-preference', severity: 'warning', file: u.file, line: u.line,
-            msg: msg('prof.singleValue', u.attribute, u.values.length, u.values.join(' ')),
+            category: 'subject-scheme-violation', severity: 'error', file: u.file, line: u.line,
+            msg: scheme.length > 0
+              ? msg('prof.schemeRejected', u.attribute, rejected.join('", "'), scheme.join(', '))
+              : msg('prof.schemeRejectedAll', u.attribute),
           });
         }
+      }
+      if (!prefs || !configured) continue;
+      const allowed = scheme ? (scheme.length > 0 ? scheme : undefined) : prefs.attributes[u.attribute];
+      // `@rev` is not judged against the preferences. A real Oxygen run (a private map, 2026-12-04) stayed silent on
+      // `rev="2509"` although its Profiling page has a `rev` row listing two other values and marked single-value,
+      // while it does report an attribute with no row (`@deliveryTarget`) and values outside the row of the others.
+      // A DITA flagging attribute (DITAVAL `<revprop>`) rather than a filtering one is the likely reason, not recorded.
+      if (u.attribute === 'rev') continue;
+      if (!allowed) {
+        issues.push({
+          category: 'profiling-preference', severity: 'warning', file: u.file, line: u.line,
+          msg: msg('prof.attrUndefined', u.attribute, u.tag),
+        });
+        continue;
+      }
+      if (allowed.length > 0) {
+        const bad = u.values.filter((v) => !allowed.includes(v));
+        if (bad.length > 0) {
+          issues.push({
+            category: 'profiling-preference', severity: 'warning', file: u.file, line: u.line,
+            msg: msg('prof.valueUndefined', u.attribute, bad.join('", "')),
+          });
+        }
+      }
+      if (prefs.singleValue.includes(u.attribute) && u.values.length > 1) {
+        issues.push({
+          category: 'profiling-preference', severity: 'warning', file: u.file, line: u.line,
+          msg: msg('prof.singleValue', u.attribute, u.values.length, u.values.join(' ')),
+        });
       }
     }
   }
@@ -399,6 +422,12 @@ export async function runChecks(
 }
 
 // ── Reference spelling and structure (batch 1) ──────────────────────────
+
+/** What the enumerations that apply to an element allow for an attribute; undefined when none applies. */
+function schemeValues(enumerations: readonly SubjectEnumeration[], attribute: string, tag: string): string[] | undefined {
+  const applying = enumerations.filter((e) => e.attribute === attribute && (!e.element || e.element === tag));
+  return applying.length > 0 ? [...new Set(applying.flatMap((e) => e.values))] : undefined;
+}
 
 /** Same finding reached twice (a topic reached by two paths, several DITAVAL runs) is reported once. */
 export function dedupeIssues(issues: Issue[]): Issue[] {

@@ -12,9 +12,8 @@
 import * as vscode from 'vscode';
 import { promises as fsp } from 'fs';
 import { basename, dirname } from 'path';
-import { crawlMaps } from '@dita-viewer/core';
+import { crawlMaps, parseDitavalFilter } from '@dita-viewer/core';
 import { DitavalFilter } from '@dita-viewer/core';
-import { parseDitavalFilter } from '@dita-viewer/core/internal';
 import {
   CompletenessOptions,
   Issue,
@@ -115,6 +114,8 @@ export function localizeMsg(m: Msg): string {
     case 'prof.attrUndefined': return vscode.l10n.t('Profiling attribute @{0} on <{1}> is not defined in the profiling preferences', ...a);
     case 'prof.valueUndefined': return vscode.l10n.t('@{0} value "{1}" is not defined in the profiling preferences', ...a);
     case 'prof.singleValue': return vscode.l10n.t('@{0} is single-value but has {1} values ("{2}")', ...a);
+    case 'prof.schemeRejected': return vscode.l10n.t('@{0} value "{1}" is not one the subject scheme allows (allowed: {2})', ...a);
+    case 'prof.schemeRejectedAll': return vscode.l10n.t('The subject scheme allows no value for @{0}', ...a);
     case 'prof.emptyValue': return vscode.l10n.t('Profiling attribute @{0} on <{1}> has an empty value', ...a);
     case 'ditaval.duplicateCondition': return vscode.l10n.t('Duplicate condition in the filter file for "{0}"; only the first encountered condition is used', ...a);
     case 'class.notSpecified': return vscode.l10n.t('Class attribute not specified on <{0}>; no DTD gives it a class', ...a);
@@ -211,6 +212,7 @@ function categoryLabel(c: IssueCategory): string {
     case 'empty-profiling-value': return vscode.l10n.t('Empty profiling attribute values');
     case 'filtered-reference': return vscode.l10n.t('References into filtered content');
     case 'duplicate-filter-condition': return vscode.l10n.t('Duplicate conditions in filter files');
+    case 'subject-scheme-violation': return vscode.l10n.t('Values the subject scheme rejects');
     case 'class-format': return vscode.l10n.t('Invalid @class values');
     case 'domains-format': return vscode.l10n.t('Invalid @domains values');
     case 'conref-class': return vscode.l10n.t('Content references between incompatible classes');

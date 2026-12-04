@@ -9,16 +9,23 @@
     "topics/i-prof-group-pos.dita  profiling-preference",
     "topics/i-prof-single-edge.dita  empty-profiling-value",
     "topics/i-prof-single-pos.dita  profiling-preference",
+    "topics/j-sbj-mult-edge.dita  profiling-preference",
+    "topics/j-sbj-mult-edge.dita  subject-scheme-violation",
+    "topics/j-sbj-rej-all-edge.dita  profiling-preference",
+    "topics/j-sbj-rej-all-edge.dita  subject-scheme-violation",
+    "topics/j-sbj-rej-all-pos.dita  profiling-preference",
+    "topics/j-sbj-rej-all-pos.dita  subject-scheme-violation",
+    "topics/j-sbj-rej-edge.dita  profiling-preference",
+    "topics/j-sbj-rej-edge.dita  subject-scheme-violation",
+    "topics/j-sbj-rej-pos.dita  profiling-preference",
+    "topics/j-sbj-rej-pos.dita  subject-scheme-violation",
     "topics/k-conref-filtered-edge.dita  filtered-reference",
     "topics/k-conref-filtered-pos.dita  filtered-reference",
     "topics/k-conref-ignored-pos.dita  filtered-reference",
     "topics/k-ref-filtered-pos.dita  unreferenced-link"
   ],
-  "extensionOnly": [
-    "maps/j-scheme.ditamap  unreferenced-key"
-  ],
+  "extensionOnly": [],
   "oxygenOnly": [
-    "maps/j-scheme.ditamap  undefined-key",
     "topics/k-conref-target-edge.dita  unreferenced-reusable"
   ]
 }

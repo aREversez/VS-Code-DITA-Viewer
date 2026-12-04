@@ -113,6 +113,12 @@ export declare function f(k: Kind): void;
     fails(/reaches internal 'Inner': f -> Inner/);
   });
 
+  it('reports a stable signature that mentions an internal type the root does not export', () => {
+    write('dist/hidden.d.ts', 'export interface Inner { n: number; }\n');
+    pack("export declare function f(o: import('./hidden').Inner): void;\n", "export type { Inner } from './hidden';\n", { runtime: ['f'] });
+    fails(/reaches internal 'Inner': f -> Inner/);
+  });
+
   it('follows a heritage clause', () => {
     pack(
       `export declare function f(o: Child): void;

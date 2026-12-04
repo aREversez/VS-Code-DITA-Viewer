@@ -83,6 +83,8 @@ export interface KeyDef extends Location {
   keyref?: string;
   /** The `@format` attribute on the defining element, if any. */
   format?: string;
+  /** True for a key a subject scheme's `<subjectdef>` defines: it names a classification value. */
+  subject?: boolean;
 }
 
 /** A `keyref` or `conkeyref` found by the crawl: the key, the attribute as written and where. */
@@ -280,6 +282,20 @@ export interface ProfilingValueUse extends Location {
   attribute: string;
   values: string[];
   tag: string;
+  /** True when the value is written with condition groups, `name(a b)`. */
+  grouped?: boolean;
+}
+
+/**
+ * The values a subject scheme allows for one attribute: one `<enumerationdef>`, with its subjects resolved
+ * across every crawled scheme.
+ */
+export interface SubjectEnumeration extends Location {
+  attribute: string;
+  /** The element an `<elementdef>` restricts the enumeration to; undefined for every element. */
+  element?: string;
+  /** The keys of the subjects below the ones the enumeration names; empty when it allows no value. */
+  values: string[];
 }
 
 /** A profiling attribute present with no value at all (Oxygen's dmv.prof.attr.empty.value). */
@@ -378,6 +394,11 @@ export interface CrawlResult {
   tables: TableInfo[];
   profilingConflicts: ProfilingConflict[];
   profilingValues: ProfilingValueUse[];
+  /**
+   * What the subject schemes allow, per enumeration. An attribute with an enumeration that names a subject
+   * no scheme defines is left out entirely, since its set of values is not known.
+   */
+  subjectEnumerations: SubjectEnumeration[];
   /** Profiling attributes whose value is empty or whitespace only. */
   emptyProfilingValues: EmptyProfilingValue[];
   /** Elements dropped from the crawled tree by the DITAVAL filter. */

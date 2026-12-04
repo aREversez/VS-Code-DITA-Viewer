@@ -50,6 +50,11 @@ export function parseDitavalRules(xml: string): DitavalRule[] {
   return rules;
 }
 
+/**
+ * Read a DITAVAL file into the filter `crawlMaps` takes. Only profiling attributes count: `href`, `format`
+ * and the like are never filtered on, even under a file that excludes by default. Never throws: a file that is not
+ * well-formed filters by the rules before the break, and `parseDitaval` reports the error.
+ */
 export function parseDitavalFilter(xml: string): DitavalFilter {
   const ditaval = parseDitaval(xml);
   if (ditaval.defaultAction !== 'exclude' && !ditaval.rules.some((r) => r.action === 'exclude')) return NO_FILTER;

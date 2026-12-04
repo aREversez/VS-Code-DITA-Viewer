@@ -2,8 +2,8 @@ import * as assert from 'assert';
 import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
-import * as api from '../src/api';
-import { createEngine, type Engine } from '../src/engine';
+import * as api from '../src/surface';
+import { asInternal, createEngine, type InternalEngine } from '../src/engine';
 import { RUNTIME_DEPENDENT } from '../src/exportKinds';
 import { createMemoryFileSystem } from '../src/memoryFileSystem';
 import { posixPath } from '../src/posixPath';
@@ -26,11 +26,11 @@ const files = {
 };
 
 const ownRoot = parseDita(files['/p/a.dita']).root;
-const engineOnMemory = (): Engine => createEngine({ fs: createMemoryFileSystem(files), path: posixPath });
+const engineOnMemory = (): InternalEngine => asInternal(createEngine({ fs: createMemoryFileSystem(files), path: posixPath }));
 const text = (n: { children?: { type: string; text?: string }[] } | undefined): string => (n?.children ?? []).map((c) => c.text ?? '').join('');
 
 /** Everything the engine's functions give back, used after the engine call has returned. */
-function useWhatTheEngineHandsOut(engine: Engine): void {
+function useWhatTheEngineHandsOut(engine: InternalEngine): void {
   const cache = engine.makeFileCache('/p');
   assert.strictEqual(cache.loadAbsPath('/p/a.dita')?.attributes?.id, 'a', 'makeFileCache: loadAbsPath');
   assert.strictEqual(cache.loadFile('a.dita')?.attributes?.id, 'a', 'makeFileCache: loadFile');
@@ -70,7 +70,7 @@ describe('functions an engine hands out keep the engine\'s runtime', () => {
 
   it('while another engine is running a call', () => {
     const a = engineOnMemory();
-    const other = createEngine({ fs: createMemoryFileSystem({ '/p/a.dita': '<topic id="b"><title>Other</title></topic>' }), path: posixPath });
+    const other = asInternal(createEngine({ fs: createMemoryFileSystem({ '/p/a.dita': '<topic id="b"><title>Other</title></topic>' }), path: posixPath }));
     const cache = a.makeFileCache('/p');
     const seen = other.trackSourceReads(() => cache.loadAbsPath('/p/a.dita')?.attributes?.id);
     assert.strictEqual(seen.result, 'a', 'read from the engine that made the cache, not the one running');
@@ -106,7 +106,7 @@ describe('functions an engine hands out keep the engine\'s runtime', () => {
 
   it('is the list of exports that hand out functions complete? (static analysis of the return types)', function () {
     this.timeout(60000);
-    const found = [...analyseCallableReturns(coreRoot, 'src/api.ts')].filter((n) => (RUNTIME_DEPENDENT as readonly string[]).includes(n)).sort();
+    const found = [...analyseCallableReturns(coreRoot, 'src/surface.ts')].filter((n) => (RUNTIME_DEPENDENT as readonly string[]).includes(n)).sort();
     assert.deepStrictEqual(found, [...HANDS_OUT_FUNCTIONS].sort(), 'a new export returns a function: bind it with bindRuntime, test it above, and add its name to HANDS_OUT_FUNCTIONS');
   });
 

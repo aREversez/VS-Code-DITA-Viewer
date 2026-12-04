@@ -42,7 +42,9 @@ const esc = (s: string): string => s.replace(/&/g, '&amp;').replace(/</g, '&lt;'
 export function createDitaServer(folder: string): Server {
   const root = resolve(folder);
   // The engine's own reads (conref, conkeyref, titles) stay inside the folder. Without this line a topic
-  // inside the folder can pull in the text of a file outside it.
+  // inside the folder can pull in the text of a file outside it. The boundary is state of the whole process
+  // (pathContainment.ts): one process serves one folder. A second createDitaServer here would silently
+  // retarget the reads of the first.
   setReadRoots([root]);
 
   /** The file a request names, or undefined when it is not inside the folder. Never a path from outside. */
@@ -92,6 +94,7 @@ export function createDitaServer(folder: string): Server {
       case '/file': {
         const file = inside(url.searchParams.get('path'));
         if (!file || !IMAGE_EXT.test(file)) return send(res, 403, 'text/plain', 'refused');
+        if (!statSync(file, { throwIfNoEntry: false })?.isFile()) return send(res, 404, 'text/plain', 'no such file');
         return send(res, 200, IMAGE_TYPES[extname(file).toLowerCase()] ?? 'application/octet-stream', readFileSync(file));
       }
       case '/dita-content.css':

@@ -4,9 +4,124 @@ All notable changes to `@dita-viewer/core`. The policy that decides what counts 
 "Stability and versions" section of the [README](README.md); in short, while the version is 0.x a stable name
 changes its signature only in a minor release, and is deprecated in a release before it is removed.
 
+Rendered output: the class names and structure the stylesheet selects on change only as a breaking change. Any other
+change to the output is made in a minor release and listed here under "Output", never in a patch release.
+
 Releases before 0.6.0 are recorded in the git history and the tags `core-0.2.1` to `core-0.5.0`.
 
-## Unreleased
+## 0.8.0 - 2026-12-04
+
+### Added
+
+- The completeness check reads subject schemes. A profiling value outside a `<enumerationdef>` is the new category
+  `subject-scheme-violation` (error), reported when `reportProfilingPreferences` is on; the scheme's values replace the
+  preference list for that attribute. New type `SubjectEnumeration`, new field `CrawlResult.subjectEnumerations`, new
+  optional fields `KeyDef.subject` and `ProfilingValueUse.grouped`, new message codes `prof.schemeRejected` and
+  `prof.schemeRejectedAll`. A host that switches over every `IssueCategory` needs a case for the new one.
+
+### Changed
+
+- A key a `<subjectdef>` defines is no longer reported as `unreferenced-key`.
+
+### Output
+
+- `profiling-preference` no longer judges `@rev` at all: not as an undefined attribute, not as a value outside the
+  preferences' `rev` list, not against single-value. Observed in a real Oxygen run: its Profiling page has a `rev` row
+  (values 1.0 and 2.0, single-value) and `rev="2509"` drew nothing, while an attribute with no row and a value outside
+  another attribute's row are reported. A `rev` written with several values was not observed.
+
+## 0.7.1 - 2026-12-03
+
+### Documentation
+
+- The README has an "I/O contract" section. It says which part is synchronous (`Platform.fs` and the rendering,
+  key-space, diagnostic and reference functions built on it) and which is Promise-based (`AnalysisHost` and the
+  project analysis), and promises that the synchronous methods stay synchronous through 1.x; an async-only host would
+  get a new entry, not a change to the current ones. The earlier sentence, "core reads files synchronously", was
+  too broad.
+- The README's "Stability and versions" states what is promised about rendered HTML: class names and structure the
+  stylesheet selects on are covered; any other output change comes in a minor release under "Output", never in a patch.
+
+No stable name, signature or rendered output changed.
+
+## 0.7.0 - 2026-12-03
+
+### Breaking
+
+The deprecated aliases that 0.6.0 announced are gone. Nothing was renamed and no behaviour changed: change the import
+specifier. A consumer of stable names only has nothing to do. The internal tier is not covered by the semver policy,
+so pin the exact version when you import from it.
+
+On a Node-compatible host, import these 137 run-time names and 10 types from `@dita-viewer/core/internal` instead of
+`@dita-viewer/core`.
+
+Run-time names:
+
+`BASE_TYPE_RENDERERS`, `DEFAULT_ENABLED_CHECKS`, `DEFAULT_NOTE_LABELS`, `DEFAULT_REF_ERROR_TEXTS`,
+`DEFAULT_UNREFERENCED_FILTERS`, `HOST_TOKENS`, `IMAGE_DIMENSIONS_CACHE_MAX`, `MAP_STANDARD_TAG_TO_BASETYPE`,
+`MAX_INDEXED_FILES`, `MAX_SCANNED_FILES`, `PROFILE_ATTRS`, `PROFILING_ATTRS`, `STANDARD_TAG_TO_BASETYPE`,
+`TOPICREF_TAGS`, `TOPIC_RENDER_CACHE_MAX_BYTES`, `URL_RE`, `URL_SCHEME_RE`, `ZH_NOTE_LABELS`, `buildKeySpace`,
+`buildRenderContext`, `buildTitleMap`, `chainHas`, `classChain`, `classElementTag`, `classOf`, `classPairTag`,
+`classSyntaxProblem`, `clearAllSourceOverlays`, `clearImageDimensionsCache`, `clearSourceOverlay`,
+`clearTopicRenderCache`, `collectDitamapFilesUpward`, `collectDitamapRefs`, `collectIndextermChips`,
+`collectMapEntries`, `collectMapKeys`, `collectText`, `collectUnknownElements`, `comparablePath`,
+`computeKeyrefSpacing`, `computeUnreferencedFiles`, `createBookRoleLabeler`, `declaresGrammar`, `dedupeIssues`,
+`defaultClassOf`, `dependsOn`, `detectDraftCommentLabel`, `detectDraftCommentMetaLabels`, `detectIndexLabel`,
+`detectNoteLabels`, `ditavalProfileAttrs`, `effectiveClassOf`, `expandDitamapRefs`, `fill`, `fillRefErrorTemplate`,
+`findConrefTargetOffset`, `findEnclosingKeydefKeys`, `findIdAttrAt`, `findKeyDefinitionOffset`, `findKeysAttrAt`,
+`findRefAttrAt`, `findTopLevelIndextermsInSubtree`, `findUnclosedTag`, `getAttributesForTag`, `getAutoCloseTag`,
+`getCloseTagCompletion`, `getCompletionContext`, `getKeyScopes`, `getMapRefName`, `getTopicScopeChains`,
+`hasNavTitle`, `hrefMatchesTarget`, `isDitaDoctype`, `isDitaHref`, `isDitamapRef`, `isExternalRef`, `isInsideAny`,
+`isKeyContextAvailable`, `isMapTag`, `isReadAllowed`, `isValueExcluded`, `keySourceMaps`, `keyrefSyntax`,
+`listFilteredFiles`, `lookupNamedEntity`, `makeConrefRangeResolver`, `makeConrefResolver`, `makeFileCache`,
+`makeFileTitleResolver`, `makeIsInCurrentBook`, `makeRefErrorResolver`, `mayReferenceRenamed`, `mergeProfilingAttrs`,
+`msg`, `needsSpace`, `normalizeEnabled`, `normalizeFilters`, `noteSourceDependencies`, `parseDitavalRules`,
+`profileKey`, `profileValueOf`, `profileValuesOf`, `profilingChipsHtml`, `profilingKeysAttr`, `pruneExcludedXNodes`,
+`qualifiedNames`, `qualifiedNamesMulti`, `readDoctype`, `readImageDimensions`, `readSourceText`, `refTargetOf`,
+`referencedPaths`, `renderDocument`, `renderElement`, `renderMapDocument`, `renderTopicCached`, `renderTopicToHtml`,
+`resolveConkeyref`, `resolveKeyInScope`, `resolveLocalHrefPath`, `resolveStoredPath`, `scanXml`, `scopeKeyIndexKey`,
+`setSourceOverlay`, `setTopicRenderCacheBudgetForTesting`, `sideOfRoot`, `sourceOverlaySize`, `sourceStamp`,
+`stampFiles`, `stripBom`, `stripSameDocumentFragmentPrefix`, `toRenames`, `toStoredPath`, `topicRenderCacheBytesHeld`,
+`topicRenderCacheSize`, `trackSourceReads`, `walk`.
+
+Types:
+
+`CheckId`, `ChosenFix`, `DitavalRuleAtLine`, `Doctype`, `FileReader`, `MapEntry`, `RenderContext`, `TopicRenderInput`,
+`TopicRenderResult`, `XNode`.
+
+`@dita-viewer/core/portable` no longer exports the 97 run-time names below; import them from
+`@dita-viewer/core/portable/internal`. The 10 types above are there too.
+
+`DEFAULT_ENABLED_CHECKS`, `DEFAULT_NOTE_LABELS`, `DEFAULT_REF_ERROR_TEXTS`, `DEFAULT_UNREFERENCED_FILTERS`,
+`HOST_TOKENS`, `IMAGE_DIMENSIONS_CACHE_MAX`, `MAP_STANDARD_TAG_TO_BASETYPE`, `MAX_INDEXED_FILES`, `MAX_SCANNED_FILES`,
+`PROFILE_ATTRS`, `PROFILING_ATTRS`, `STANDARD_TAG_TO_BASETYPE`, `TOPICREF_TAGS`, `TOPIC_RENDER_CACHE_MAX_BYTES`,
+`URL_RE`, `URL_SCHEME_RE`, `ZH_NOTE_LABELS`, `buildTitleMap`, `chainHas`, `classChain`, `classElementTag`, `classOf`,
+`classPairTag`, `classSyntaxProblem`, `collectIndextermChips`, `collectText`, `collectUnknownElements`,
+`comparablePath`, `computeKeyrefSpacing`, `computeUnreferencedFiles`, `createBookRoleLabeler`, `declaresGrammar`,
+`dedupeIssues`, `defaultClassOf`, `detectDraftCommentLabel`, `detectDraftCommentMetaLabels`, `detectIndexLabel`,
+`detectNoteLabels`, `ditavalProfileAttrs`, `effectiveClassOf`, `fill`, `fillRefErrorTemplate`,
+`findConrefTargetOffset`, `findEnclosingKeydefKeys`, `findIdAttrAt`, `findKeyDefinitionOffset`, `findKeysAttrAt`,
+`findRefAttrAt`, `findTopLevelIndextermsInSubtree`, `findUnclosedTag`, `getAttributesForTag`, `getAutoCloseTag`,
+`getCloseTagCompletion`, `getCompletionContext`, `getKeyScopes`, `getMapRefName`, `hasNavTitle`, `hrefMatchesTarget`,
+`isDitaDoctype`, `isDitaHref`, `isExternalRef`, `isMapTag`, `isValueExcluded`, `keyrefSyntax`, `listFilteredFiles`,
+`lookupNamedEntity`, `mayReferenceRenamed`, `mergeProfilingAttrs`, `msg`, `needsSpace`, `normalizeEnabled`,
+`normalizeFilters`, `parseDitavalRules`, `profileKey`, `profileValueOf`, `profileValuesOf`, `profilingChipsHtml`,
+`profilingKeysAttr`, `pruneExcludedXNodes`, `qualifiedNames`, `qualifiedNamesMulti`, `readDoctype`, `refTargetOf`,
+`referencedPaths`, `renderMapDocument`, `resolveConkeyref`, `resolveKeyInScope`, `resolveLocalHrefPath`,
+`resolveStoredPath`, `scanXml`, `scopeKeyIndexKey`, `sideOfRoot`, `stripBom`, `stripSameDocumentFragmentPrefix`,
+`toRenames`, `toStoredPath`, `walk`.
+
+The `Engine` and `EngineFunctions` types no longer have the 39 methods below. An engine still has them at run
+time: `asInternal(engine)`, from `@dita-viewer/core/portable/internal`, returns the same object typed with all 50.
+
+`buildKeySpace`, `buildRenderContext`, `clearAllSourceOverlays`, `clearImageDimensionsCache`, `clearSourceOverlay`,
+`clearTopicRenderCache`, `collectDitamapFilesUpward`, `collectDitamapRefs`, `collectMapEntries`, `collectMapKeys`,
+`dependsOn`, `expandDitamapRefs`, `getTopicScopeChains`, `isDitamapRef`, `isInsideAny`, `isKeyContextAvailable`,
+`isReadAllowed`, `keySourceMaps`, `makeConrefRangeResolver`, `makeConrefResolver`, `makeFileCache`,
+`makeFileTitleResolver`, `makeIsInCurrentBook`, `makeRefErrorResolver`, `noteSourceDependencies`,
+`readImageDimensions`, `readSourceText`, `renderDocument`, `renderElement`, `renderTopicCached`, `renderTopicToHtml`,
+`setSourceOverlay`, `setTopicRenderCacheBudgetForTesting`, `sourceOverlaySize`, `sourceStamp`, `stampFiles`,
+`topicRenderCacheBytesHeld`, `topicRenderCacheSize`, `trackSourceReads`.
 
 ### Added
 
@@ -19,7 +134,11 @@ Releases before 0.6.0 are recorded in the git history and the tags `core-0.2.1` 
   one, so the stable pair could not be used without importing from `/internal`. The root and portable entries export it
   as before (it was a deprecated alias there); `/internal` and `/portable/internal` no longer list it. `FileIndex` keeps
   its shape, now documented as "build it with `buildFileIndex`"; `SourceFile` is unchanged.
-- The members of `Engine` that are not deprecated have JSDoc of their own, so an editor shows it on hover.
+- `parseDitavalFilter` joins the stable tier. `crawlMaps` takes a `DitavalFilter` and this is the function that makes
+  one from a DITAVAL file, so the stable crawl could not be filtered without importing from `/internal`. As with
+  `buildFileIndex`, the root and portable entries export it as before, and `/internal` and `/portable/internal` no
+  longer list it.
+- The stable members of `Engine` have JSDoc of their own, so an editor shows it on hover.
 
 ## 0.6.1 - 2026-12-02
 
@@ -67,9 +186,9 @@ to leave the root and `/portable` in 0.7.0, which will list each of them under "
 The 39 methods of an engine that are not stable are among these names; the engine type tags them too, and
 `asInternal(engine)` returns the engine typed with them untagged.
 
-Run-time names (138; a 139th, buildFileIndex, became stable afterwards, see "Unreleased"):
+Run-time names (137; two more, buildFileIndex and parseDitavalFilter, became stable afterwards, see "Unreleased"):
 
-`BASE_TYPE_RENDERERS`, `DEFAULT_ENABLED_CHECKS`, `DEFAULT_NOTE_LABELS`, `DEFAULT_REF_ERROR_TEXTS`, `DEFAULT_UNREFERENCED_FILTERS`, `HOST_TOKENS`, `IMAGE_DIMENSIONS_CACHE_MAX`, `MAP_STANDARD_TAG_TO_BASETYPE`, `MAX_INDEXED_FILES`, `MAX_SCANNED_FILES`, `PROFILE_ATTRS`, `PROFILING_ATTRS`, `STANDARD_TAG_TO_BASETYPE`, `TOPICREF_TAGS`, `TOPIC_RENDER_CACHE_MAX_BYTES`, `URL_RE`, `URL_SCHEME_RE`, `ZH_NOTE_LABELS`, `buildKeySpace`, `buildRenderContext`, `buildTitleMap`, `chainHas`, `classChain`, `classElementTag`, `classOf`, `classPairTag`, `classSyntaxProblem`, `clearAllSourceOverlays`, `clearImageDimensionsCache`, `clearSourceOverlay`, `clearTopicRenderCache`, `collectDitamapFilesUpward`, `collectDitamapRefs`, `collectIndextermChips`, `collectMapEntries`, `collectMapKeys`, `collectText`, `collectUnknownElements`, `comparablePath`, `computeKeyrefSpacing`, `computeUnreferencedFiles`, `createBookRoleLabeler`, `declaresGrammar`, `dedupeIssues`, `defaultClassOf`, `dependsOn`, `detectDraftCommentLabel`, `detectDraftCommentMetaLabels`, `detectIndexLabel`, `detectNoteLabels`, `ditavalProfileAttrs`, `effectiveClassOf`, `expandDitamapRefs`, `fill`, `fillRefErrorTemplate`, `findConrefTargetOffset`, `findEnclosingKeydefKeys`, `findIdAttrAt`, `findKeyDefinitionOffset`, `findKeysAttrAt`, `findRefAttrAt`, `findTopLevelIndextermsInSubtree`, `findUnclosedTag`, `getAttributesForTag`, `getAutoCloseTag`, `getCloseTagCompletion`, `getCompletionContext`, `getKeyScopes`, `getMapRefName`, `getTopicScopeChains`, `hasNavTitle`, `hrefMatchesTarget`, `isDitaDoctype`, `isDitaHref`, `isDitamapRef`, `isExternalRef`, `isInsideAny`, `isKeyContextAvailable`, `isMapTag`, `isReadAllowed`, `isValueExcluded`, `keySourceMaps`, `keyrefSyntax`, `listFilteredFiles`, `lookupNamedEntity`, `makeConrefRangeResolver`, `makeConrefResolver`, `makeFileCache`, `makeFileTitleResolver`, `makeIsInCurrentBook`, `makeRefErrorResolver`, `mayReferenceRenamed`, `mergeProfilingAttrs`, `msg`, `needsSpace`, `normalizeEnabled`, `normalizeFilters`, `noteSourceDependencies`, `parseDitavalFilter`, `parseDitavalRules`, `profileKey`, `profileValueOf`, `profileValuesOf`, `profilingChipsHtml`, `profilingKeysAttr`, `pruneExcludedXNodes`, `qualifiedNames`, `qualifiedNamesMulti`, `readDoctype`, `readImageDimensions`, `readSourceText`, `refTargetOf`, `referencedPaths`, `renderDocument`, `renderElement`, `renderMapDocument`, `renderTopicCached`, `renderTopicToHtml`, `resolveConkeyref`, `resolveKeyInScope`, `resolveLocalHrefPath`, `resolveStoredPath`, `scanXml`, `scopeKeyIndexKey`, `setSourceOverlay`, `setTopicRenderCacheBudgetForTesting`, `sideOfRoot`, `sourceOverlaySize`, `sourceStamp`, `stampFiles`, `stripBom`, `stripSameDocumentFragmentPrefix`, `toRenames`, `toStoredPath`, `topicRenderCacheBytesHeld`, `topicRenderCacheSize`, `trackSourceReads`, `walk`
+`BASE_TYPE_RENDERERS`, `DEFAULT_ENABLED_CHECKS`, `DEFAULT_NOTE_LABELS`, `DEFAULT_REF_ERROR_TEXTS`, `DEFAULT_UNREFERENCED_FILTERS`, `HOST_TOKENS`, `IMAGE_DIMENSIONS_CACHE_MAX`, `MAP_STANDARD_TAG_TO_BASETYPE`, `MAX_INDEXED_FILES`, `MAX_SCANNED_FILES`, `PROFILE_ATTRS`, `PROFILING_ATTRS`, `STANDARD_TAG_TO_BASETYPE`, `TOPICREF_TAGS`, `TOPIC_RENDER_CACHE_MAX_BYTES`, `URL_RE`, `URL_SCHEME_RE`, `ZH_NOTE_LABELS`, `buildKeySpace`, `buildRenderContext`, `buildTitleMap`, `chainHas`, `classChain`, `classElementTag`, `classOf`, `classPairTag`, `classSyntaxProblem`, `clearAllSourceOverlays`, `clearImageDimensionsCache`, `clearSourceOverlay`, `clearTopicRenderCache`, `collectDitamapFilesUpward`, `collectDitamapRefs`, `collectIndextermChips`, `collectMapEntries`, `collectMapKeys`, `collectText`, `collectUnknownElements`, `comparablePath`, `computeKeyrefSpacing`, `computeUnreferencedFiles`, `createBookRoleLabeler`, `declaresGrammar`, `dedupeIssues`, `defaultClassOf`, `dependsOn`, `detectDraftCommentLabel`, `detectDraftCommentMetaLabels`, `detectIndexLabel`, `detectNoteLabels`, `ditavalProfileAttrs`, `effectiveClassOf`, `expandDitamapRefs`, `fill`, `fillRefErrorTemplate`, `findConrefTargetOffset`, `findEnclosingKeydefKeys`, `findIdAttrAt`, `findKeyDefinitionOffset`, `findKeysAttrAt`, `findRefAttrAt`, `findTopLevelIndextermsInSubtree`, `findUnclosedTag`, `getAttributesForTag`, `getAutoCloseTag`, `getCloseTagCompletion`, `getCompletionContext`, `getKeyScopes`, `getMapRefName`, `getTopicScopeChains`, `hasNavTitle`, `hrefMatchesTarget`, `isDitaDoctype`, `isDitaHref`, `isDitamapRef`, `isExternalRef`, `isInsideAny`, `isKeyContextAvailable`, `isMapTag`, `isReadAllowed`, `isValueExcluded`, `keySourceMaps`, `keyrefSyntax`, `listFilteredFiles`, `lookupNamedEntity`, `makeConrefRangeResolver`, `makeConrefResolver`, `makeFileCache`, `makeFileTitleResolver`, `makeIsInCurrentBook`, `makeRefErrorResolver`, `mayReferenceRenamed`, `mergeProfilingAttrs`, `msg`, `needsSpace`, `normalizeEnabled`, `normalizeFilters`, `noteSourceDependencies`, `parseDitavalRules`, `profileKey`, `profileValueOf`, `profileValuesOf`, `profilingChipsHtml`, `profilingKeysAttr`, `pruneExcludedXNodes`, `qualifiedNames`, `qualifiedNamesMulti`, `readDoctype`, `readImageDimensions`, `readSourceText`, `refTargetOf`, `referencedPaths`, `renderDocument`, `renderElement`, `renderMapDocument`, `renderTopicCached`, `renderTopicToHtml`, `resolveConkeyref`, `resolveKeyInScope`, `resolveLocalHrefPath`, `resolveStoredPath`, `scanXml`, `scopeKeyIndexKey`, `setSourceOverlay`, `setTopicRenderCacheBudgetForTesting`, `sideOfRoot`, `sourceOverlaySize`, `sourceStamp`, `stampFiles`, `stripBom`, `stripSameDocumentFragmentPrefix`, `toRenames`, `toStoredPath`, `topicRenderCacheBytesHeld`, `topicRenderCacheSize`, `trackSourceReads`, `walk`
 
 Types (10):
 

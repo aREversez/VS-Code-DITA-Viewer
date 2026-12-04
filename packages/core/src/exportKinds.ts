@@ -1,4 +1,4 @@
-// How each runtime export of api.ts relates to the ambient runtime (DESIGN.md
+// How each runtime name of surface.ts (both tiers) relates to the ambient runtime (DESIGN.md
 // 3.4, 3.7). Plain data, so the engine, the portable entry, the tests and the
 // scripts all read one list.
 //

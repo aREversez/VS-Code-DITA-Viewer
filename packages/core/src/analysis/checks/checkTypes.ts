@@ -128,6 +128,7 @@ export const ISSUE_CATEGORIES = [
   'empty-profiling-value',
   'filtered-reference',
   'duplicate-filter-condition',
+  'subject-scheme-violation',
   // batch 4: the class-dependent, @domains and section rules
   'class-format',
   'domains-format',

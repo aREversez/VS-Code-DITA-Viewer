@@ -18,12 +18,13 @@ import { qualifiedNamesMulti, resolveKeyInScope, scopeKeyIndexKey } from '../edi
 import { decodeHrefPart } from '../editor/refResolvers';
 import { comparablePath } from './pathKey';
 import { Msg, msg } from './mapCheckMessages';
+import { createSubjectSchemeCollector, isSubjectDef } from './subjectScheme';
 import { chainHas, classElementTag, ClassSide, classSyntaxProblem, declaresGrammar, Doctype, effectiveClassOf, readDoctype, sideOfRoot } from './ditaClass';
 import type { AnalysisHost } from './host';
 import { CrawlOptions, CrawlResult, KeyDef, KeyUse, Location, RefKind, Reference } from './mapCrawlTypes';
 import { PROFILING_ATTRS, TOPICREF_TAGS, URL_RE, XNode, classOf, hasNavTitle, isDitaHref, isMapTag, keyrefSyntax, profileValueOf, pruneExcludedXNodes, scanXml, walk } from './mapXmlScan';
 
-export type { ClassIssue, ConkeyrefTarget, ConrefShape, ConrefTargetValue, ConrefUse, CrawlOptions, CrawlResult, DomainsIssue, EmptyProfilingValue, ExcludedElement, FileIssue, FileRoot, IdUse, IgnoredMaprefContent, KeyDef, KeyElementPath, KeyLinkWithoutTarget, KeyUse, LinkWithoutTarget, Location, MapEntry, ProfilingConflict, ProfilingValueUse, RecursiveRef, RefKind, Reference, ReusableCandidate, SectionIssue, TableInfo, TopicId, UndefinedKey } from './mapCrawlTypes';
+export type { ClassIssue, ConkeyrefTarget, ConrefShape, ConrefTargetValue, ConrefUse, CrawlOptions, CrawlResult, DomainsIssue, EmptyProfilingValue, ExcludedElement, FileIssue, FileRoot, IdUse, IgnoredMaprefContent, KeyDef, KeyElementPath, KeyLinkWithoutTarget, KeyUse, LinkWithoutTarget, Location, MapEntry, ProfilingConflict, ProfilingValueUse, RecursiveRef, RefKind, Reference, ReusableCandidate, SectionIssue, SubjectEnumeration, TableInfo, TopicId, UndefinedKey } from './mapCrawlTypes';
 
 /**
  * Follows every reference from the root maps (topicrefs, submaps, key definitions, and inside topics images,
@@ -57,6 +58,7 @@ export async function crawlMaps(rootMaps: string[], host: AnalysisHost, opts: Cr
     tables: [],
     profilingConflicts: [],
     profilingValues: [],
+    subjectEnumerations: [],
     emptyProfilingValues: [],
     excludedElements: [],
     fileIssues: [],
@@ -73,6 +75,7 @@ export async function crawlMaps(rootMaps: string[], host: AnalysisHost, opts: Cr
    * extends it instead of cloning it. */
   const keyDefIndex = new Map<string, KeyDef>();
   const seenTopics = new Set<string>();
+  const subjects = createSubjectSchemeCollector((n) => !!opts.filter?.excludes(n.attrs));
   const profilingAttrs = [...PROFILING_ATTRS, ...(opts.extraProfilingAttributes ?? [])];
   const topicQueue: Array<{ path: string; inherited: Map<string, string[]> }> = [];
   /**
@@ -198,6 +201,7 @@ export async function crawlMaps(rootMaps: string[], host: AnalysisHost, opts: Cr
       });
       scanClasses(root, mapPath, loaded.doctype, loaded.grammar);
       scanDomains(root, mapPath);
+      subjects.visit(root, mapPath);
       const rootId = root.attrs['id'];
       if (rootId) {
         // A topic read as a map keeps the topic's declared type.
@@ -298,7 +302,7 @@ export async function crawlMaps(rootMaps: string[], host: AnalysisHost, opts: Cr
           result.emptyProfilingValues.push({ file: ctx.file, line: n.line, attribute: a, tag });
           continue;
         }
-        result.profilingValues.push({ file: ctx.file, line: n.line, attribute: a, values: value.values, tag });
+        result.profilingValues.push({ file: ctx.file, line: n.line, attribute: a, values: value.values, tag, grouped: v.includes('(') || undefined });
         // An empty group carries no value: it reaches the preferences as its own text
         // (Oxygen's dmv.prof.group.val.prefs.undef) but cascades nothing.
         if (value.groupOnly) continue;
@@ -336,6 +340,7 @@ export async function crawlMaps(rootMaps: string[], host: AnalysisHost, opts: Cr
           file: ctx.file, line: n.line, key: name, qualified, scopeId: scopeIds[0], scopeIds, href,
           keyref: keyref?.trim(),
           format: n.attrs['format'],
+          subject: isSubjectDef(n) || undefined,
         };
         if (href && !URL_RE.test(href) && n.attrs['scope'] !== 'external') {
           const p = href.split('#')[0];
@@ -738,7 +743,7 @@ export async function crawlMaps(rootMaps: string[], host: AnalysisHost, opts: Cr
           continue;
         }
         const values = value.values;
-        result.profilingValues.push({ file: path, line: n.line, attribute: a, values, tag: n.tag });
+        result.profilingValues.push({ file: path, line: n.line, attribute: a, values, tag: n.tag, grouped: v.includes('(') || undefined });
         if (value.groupOnly) continue; // an empty group compares, but cascades nothing
         const prev = against.get(a);
         if (prev) {
@@ -833,6 +838,8 @@ export async function crawlMaps(rootMaps: string[], host: AnalysisHost, opts: Cr
     const t = topicQueue.shift()!;
     await crawlTopic(t.path, t.inherited);
   }
+
+  result.subjectEnumerations = subjects.resolve();
 
   // ── Key resolution ──
   // Every @keyref use is resolved against the keys the maps define. This runs

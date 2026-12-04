@@ -1,6 +1,6 @@
 // The internal tier of @dita-viewer/core for hosts with no Node (packages/core/DESIGN.md 5.4, 5.5).
 //
-// The names the portable entry would export that src/apiTiers.ts does not list as stable, plus the types of
+// The names that need no platform and that src/apiTiers.ts does not list as stable, plus the types of
 // the internal tier. No Node built-in is imported anywhere below this file, and it installs no default
 // runtime. NOTHING HERE IS COVERED BY THE SEMVER POLICY.
 //
@@ -46,7 +46,7 @@ export {
   readDoctype,
   sideOfRoot,
 } from './analysis/ditaClass';
-export { parseDitavalFilter, parseDitavalRules } from './analysis/ditaval';
+export { parseDitavalRules } from './analysis/ditaval';
 export { resolveConkeyref } from './editor/conkeyref';
 export { getKeyScopes, qualifiedNames, qualifiedNamesMulti, resolveKeyInScope, scopeKeyIndexKey } from './editor/keySpace';
 export {
