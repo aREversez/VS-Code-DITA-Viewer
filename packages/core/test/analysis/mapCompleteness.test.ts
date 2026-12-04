@@ -1651,4 +1651,62 @@ describe('completeness: subject schemes (corpus 4, J group)', () => {
     const issues = await run({ a: '' }, { reportUnreferencedKeys: true }, prefs, scheme, '<keydef keys="plain"/>');
     assert.deepStrictEqual(issues.filter((i) => i.category === 'unreferenced-key').map((i) => i.message), ['Key "plain" is defined but never referenced']);
   });
+
+  // Guards that no Oxygen probe reaches: own decisions, pinned so a refactor cannot move them unseen.
+  const violations = (issues: Issue[], name: string): string[] =>
+    of(issues, name).filter((m) => m.startsWith('subject-scheme-violation'));
+  const filtered = (schemeXml: string, paragraphs: string) => checkWith(
+    {
+      'root.ditamap': '<map><topicref href="scheme.ditamap" format="ditamap"/><topicref href="a.dita"/></map>',
+      'scheme.ditamap': schemeXml,
+      'a.dita': topic('a', paragraphs),
+    },
+    { reportProfilingPreferences: true },
+    { preferences: prefs, filterXml: '<val><prop att="audience" val="expert" action="exclude"/></val>' },
+  );
+
+  it('ignores a scheme element the DITAVAL filter excludes', async () => {
+    const body = '<p otherprops="gamma">x</p>';
+    const kept = `<subjectScheme>${sub('keys="app"', sub('keys="alpha"'))}${enumeration('otherprops', 'app')}</subjectScheme>`;
+    const gone = kept.replace('<enumerationdef>', '<enumerationdef audience="expert">');
+    assert.strictEqual(violations(await filtered(kept, body), 'a').length, 1);
+    assert.deepStrictEqual(violations(await filtered(gone, body), 'a'), []);
+    // An excluded subject is no value: "beta" is rejected once its subjectdef is filtered out.
+    const subjects = `<subjectScheme>${sub('keys="app"', sub('keys="alpha"') + sub('keys="beta" audience="expert"'))}${enumeration('otherprops', 'app')}</subjectScheme>`;
+    assert.deepStrictEqual(violations(await filtered(subjects, '<p otherprops="beta">x</p>'), 'a'), [rejected('otherprops', 'beta', 'alpha')]);
+  });
+
+  it('terminates on a cyclic subject hierarchy and allows every subject on the cycle', async () => {
+    const xml = `<subjectScheme>${sub('keys="a"', sub('keyref="b"'))}${sub('keys="b"', sub('keyref="a"'))}${enumeration('otherprops', 'a')}</subjectScheme>`;
+    const issues = await run({ ok: '<p otherprops="a b">x</p>', bad: '<p otherprops="gamma">x</p>' }, undefined, prefs, xml);
+    assert.deepStrictEqual(violations(issues, 'ok'), []);
+    assert.deepStrictEqual(violations(issues, 'bad'), [rejected('otherprops', 'gamma', 'b, a')]);
+  });
+
+  it('does not read subjects inside relatedSubjects into the hierarchy', async () => {
+    const xml = `<subjectScheme>${sub('keys="app"', sub('keys="alpha"'))}` +
+      `<relatedSubjects>${sub('keyref="app"', sub('keys="gamma"'))}</relatedSubjects>${enumeration('otherprops', 'app')}</subjectScheme>`;
+    const issues = await run({ a: '<p otherprops="gamma">x</p>' }, undefined, prefs, xml);
+    assert.deepStrictEqual(violations(issues, 'a'), [rejected('otherprops', 'gamma', 'alpha')]);
+  });
+
+  it('takes the union of several enumerations for one attribute', async () => {
+    const xml = `<subjectScheme>${sub('keys="app"', sub('keys="alpha"') + sub('keys="beta"'))}${sub('keys="more"', sub('keys="gamma"'))}` +
+      `${enumeration('otherprops', 'app')}${enumeration('otherprops', 'more')}</subjectScheme>`;
+    const issues = await run({ ok: '<p otherprops="alpha gamma">x</p>', bad: '<p otherprops="delta">x</p>' }, undefined, prefs, xml);
+    assert.deepStrictEqual(violations(issues, 'ok'), []);
+    assert.deepStrictEqual(violations(issues, 'bad'), [rejected('otherprops', 'delta', 'alpha, beta, gamma')]);
+  });
+
+  it('writes every rejected value into one message', async () => {
+    const issues = await run({ a: '<p otherprops="alpha gamma delta">x</p>' });
+    assert.deepStrictEqual(violations(issues, 'a'), [rejected('otherprops', 'gamma", "delta', 'alpha, beta')]);
+  });
+
+  it('matches an elementdef against the literal element name, not the class chain', async () => {
+    const xml = `<subjectScheme>${sub('keys="app"', sub('keys="alpha"'))}${enumeration('otherprops', 'app', 'p')}</subjectScheme>`;
+    const body = '<p otherprops="gamma">x</p>\n<myp class="- topic/p my/myp " otherprops="gamma">y</myp>';
+    const issues = await run({ a: body }, undefined, prefs, xml);
+    assert.deepStrictEqual(issues.filter((i) => i.category === 'subject-scheme-violation').map((i) => i.line), [1]);
+  });
 });
