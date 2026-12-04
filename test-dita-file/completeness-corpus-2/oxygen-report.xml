@@ -658,7 +658,7 @@ Suggestion: replace file name &quot;Ok.dita&quot; with &quot;ok.dita&quot;.</des
 <engine>oXygen</engine>
 <severity>error</severity>
 <problemID>dmv.invalid.keyref.syntax</problemID>
-<description>Key name &quot;{0}&quot; contains whitespaces.</description>
+<description>Key name &quot;a b&quot; contains whitespaces.</description>
 <systemID>topics/b-keyref3-pos.dita</systemID>
 <type>Key reference</type>
 <location>

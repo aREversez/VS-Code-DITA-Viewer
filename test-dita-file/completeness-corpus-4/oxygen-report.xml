@@ -22,11 +22,11 @@
 <type>Reference</type>
 <location>
 <start>
-<line>12</line>
+<line>16</line>
 <column>18</column>
 </start>
 <end>
-<line>12</line>
+<line>16</line>
 <column>47</column>
 </end>
 <length>29</length>
@@ -168,81 +168,191 @@
 <incident>
 <engine>oXygen</engine>
 <severity>error</severity>
-<problemID>dmv.key.undef</problemID>
-<description>Cannot find definition for key &quot;j-os&quot;. Keys are gathered from: corpus.ditamap.</description>
-<systemID>maps/j-scheme.ditamap</systemID>
+<problemID>dmv.prof.sbj.attr.val.rej</problemID>
+<description>Value &quot;mobile&quot; for attribute &quot;product&quot; is not in the set of allowed values defined in the subject scheme: desktop</description>
+<systemID>topics/j-sbj-mult-edge.dita</systemID>
 <profile>probe</profile>
-<type>Key reference</type>
+<type>DITA specification</type>
 <location>
 <start>
-<line>24</line>
-<column>24</column>
+<line>7</line>
+<column>5</column>
 </start>
 <end>
-<line>24</line>
-<column>30</column>
+<line>7</line>
+<column>33</column>
 </end>
-<length>6</length>
+</location>
+</incident>
+<incident>
+<engine>oXygen</engine>
+<severity>warning</severity>
+<problemID>dmv.prof.attr.val.prefs.undef</problemID>
+<description>Value &quot;mobile&quot; defined for attribute &quot;product&quot; is not defined in the Profiling/Conditional Text preferences page.</description>
+<systemID>topics/j-sbj-mult-edge.dita</systemID>
+<profile>probe</profile>
+<type>Profile</type>
+<location>
+<start>
+<line>7</line>
+<column>5</column>
+</start>
+<end>
+<line>7</line>
+<column>33</column>
+</end>
 </location>
 </incident>
 <incident>
 <engine>oXygen</engine>
 <severity>error</severity>
-<problemID>dmv.key.undef</problemID>
-<description>Cannot find definition for key &quot;j-app&quot;. Keys are gathered from: corpus.ditamap.</description>
-<systemID>maps/j-scheme.ditamap</systemID>
+<problemID>dmv.prof.sbj.attr.val.rej</problemID>
+<description>Value &quot;gamma&quot; for attribute &quot;otherprops&quot; is not in the set of allowed values defined in the subject scheme: alpha, beta</description>
+<systemID>topics/j-sbj-rej-pos.dita</systemID>
 <profile>probe</profile>
-<type>Key reference</type>
+<type>DITA specification</type>
 <location>
 <start>
-<line>28</line>
-<column>24</column>
+<line>7</line>
+<column>5</column>
 </start>
 <end>
-<line>28</line>
-<column>31</column>
+<line>7</line>
+<column>27</column>
 </end>
-<length>7</length>
+</location>
+</incident>
+<incident>
+<engine>oXygen</engine>
+<severity>warning</severity>
+<problemID>dmv.prof.attr.val.prefs.undef</problemID>
+<description>Value &quot;gamma&quot; defined for attribute &quot;otherprops&quot; is not defined in the Profiling/Conditional Text preferences page.</description>
+<systemID>topics/j-sbj-rej-pos.dita</systemID>
+<profile>probe</profile>
+<type>Profile</type>
+<location>
+<start>
+<line>7</line>
+<column>5</column>
+</start>
+<end>
+<line>7</line>
+<column>27</column>
+</end>
 </location>
 </incident>
 <incident>
 <engine>oXygen</engine>
 <severity>error</severity>
-<problemID>dmv.key.undef</problemID>
-<description>Cannot find definition for key &quot;j-product&quot;. Keys are gathered from: corpus.ditamap.</description>
-<systemID>maps/j-scheme.ditamap</systemID>
+<problemID>dmv.prof.sbj.attr.val.rej</problemID>
+<description>Value &quot;gamma&quot; for attribute &quot;otherprops&quot; is not in the set of allowed values defined in the subject scheme: alpha, beta</description>
+<systemID>topics/j-sbj-rej-edge.dita</systemID>
 <profile>probe</profile>
-<type>Key reference</type>
+<type>DITA specification</type>
 <location>
 <start>
-<line>32</line>
-<column>24</column>
+<line>7</line>
+<column>5</column>
 </start>
 <end>
-<line>32</line>
-<column>35</column>
+<line>7</line>
+<column>33</column>
 </end>
-<length>11</length>
+</location>
+</incident>
+<incident>
+<engine>oXygen</engine>
+<severity>warning</severity>
+<problemID>dmv.prof.attr.val.prefs.undef</problemID>
+<description>Value &quot;gamma&quot; defined for attribute &quot;otherprops&quot; is not defined in the Profiling/Conditional Text preferences page.</description>
+<systemID>topics/j-sbj-rej-edge.dita</systemID>
+<profile>probe</profile>
+<type>Profile</type>
+<location>
+<start>
+<line>7</line>
+<column>5</column>
+</start>
+<end>
+<line>7</line>
+<column>33</column>
+</end>
 </location>
 </incident>
 <incident>
 <engine>oXygen</engine>
 <severity>error</severity>
-<problemID>dmv.key.undef</problemID>
-<description>Cannot find definition for key &quot;j-target&quot;. Keys are gathered from: corpus.ditamap.</description>
-<systemID>maps/j-scheme.ditamap</systemID>
+<problemID>dmv.prof.sbj.attr.val.rej.all</problemID>
+<description>The subject scheme map rejects all the values set for attribute &quot;deliveryTarget&quot;.</description>
+<systemID>topics/j-sbj-rej-all-pos.dita</systemID>
 <profile>probe</profile>
-<type>Key reference</type>
+<type>DITA specification</type>
 <location>
 <start>
-<line>36</line>
-<column>24</column>
+<line>7</line>
+<column>5</column>
 </start>
 <end>
-<line>36</line>
+<line>7</line>
+<column>29</column>
+</end>
+</location>
+</incident>
+<incident>
+<engine>oXygen</engine>
+<severity>warning</severity>
+<problemID>dmv.prof.attr.prefs.undef</problemID>
+<description>Profiling attribute &quot;deliveryTarget&quot; is not defined in the Profiling/Conditional Text preferences page.</description>
+<systemID>topics/j-sbj-rej-all-pos.dita</systemID>
+<profile>probe</profile>
+<type>Profile</type>
+<location>
+<start>
+<line>7</line>
+<column>5</column>
+</start>
+<end>
+<line>7</line>
+<column>29</column>
+</end>
+</location>
+</incident>
+<incident>
+<engine>oXygen</engine>
+<severity>error</severity>
+<problemID>dmv.prof.sbj.attr.val.rej.all</problemID>
+<description>The subject scheme map rejects all the values set for attribute &quot;deliveryTarget&quot;.</description>
+<systemID>topics/j-sbj-rej-all-edge.dita</systemID>
+<profile>probe</profile>
+<type>DITA specification</type>
+<location>
+<start>
+<line>7</line>
+<column>5</column>
+</start>
+<end>
+<line>7</line>
 <column>34</column>
 </end>
-<length>10</length>
+</location>
+</incident>
+<incident>
+<engine>oXygen</engine>
+<severity>warning</severity>
+<problemID>dmv.prof.attr.prefs.undef</problemID>
+<description>Profiling attribute &quot;deliveryTarget&quot; is not defined in the Profiling/Conditional Text preferences page.</description>
+<systemID>topics/j-sbj-rej-all-edge.dita</systemID>
+<profile>probe</profile>
+<type>Profile</type>
+<location>
+<start>
+<line>7</line>
+<column>5</column>
+</start>
+<end>
+<line>7</line>
+<column>34</column>
+</end>
 </location>
 </incident>
 <incident>
@@ -255,11 +365,11 @@
 <type>Content reference</type>
 <location>
 <start>
-<line>7</line>
+<line>9</line>
 <column>15</column>
 </start>
 <end>
-<line>7</line>
+<line>9</line>
 <column>51</column>
 </end>
 <length>36</length>
@@ -315,11 +425,11 @@
 <type>Reference</type>
 <location>
 <start>
-<line>7</line>
+<line>10</line>
 <column>19</column>
 </start>
 <end>
-<line>7</line>
+<line>10</line>
 <column>52</column>
 </end>
 <length>33</length>
@@ -335,11 +445,11 @@
 <type>Unreferenced resource</type>
 <location>
 <start>
-<line>9</line>
+<line>11</line>
 <column>5</column>
 </start>
 <end>
-<line>9</line>
+<line>11</line>
 <column>36</column>
 </end>
 </location>
