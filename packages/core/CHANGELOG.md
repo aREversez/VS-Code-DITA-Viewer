@@ -1,13 +1,36 @@
 # Changelog
 
 All notable changes to `@dita-viewer/core`. The policy that decides what counts as a breaking change is the
-"Stability and versions" section of the [README](README.md); in short, while the version is 0.x a stable name
-changes its signature only in a minor release, and is deprecated in a release before it is removed.
+"Stability and versions" section of the [README](README.md); in short, from 1.0.0 a stable name changes its
+signature only in a major release, and is deprecated for at least one minor release before it is removed.
 
-Rendered output: the class names and structure the stylesheet selects on change only as a breaking change. Any other
-change to the output is made in a minor release and listed here under "Output", never in a patch release.
+Output: the class names and structure the stylesheet selects on change only as a breaking change. Any other change to
+the rendered output, and any change to what a completeness check reports, is made in a minor release and listed here
+under "Output", never in a patch release. `ISSUE_CATEGORIES`, `CHECK_IDS` and the message codes may gain members in a
+minor release.
 
 Releases before 0.6.0 are recorded in the git history and the tags `core-0.2.1` to `core-0.5.0`.
+
+## 1.0.0 - 2026-12-04
+
+The stable names of 0.8.0 are the 1.0 API. No code, stable signature, API report or rendered output changed since
+0.8.0; this release is the promise.
+
+### Promises from 1.0.0
+
+- The stable names, the entry paths and the stylesheet paths change only in a major release, after a deprecation that
+  lasted at least one minor release.
+- `Platform.fs` and the functions built on it (parsing, rendering, key spaces, diagnostics, reference resolution) are
+  synchronous and stay so through 1.x; `AnalysisHost` and the project analysis are Promise-based. A host that cannot
+  preload its files would get a new entry, not a change to the current ones.
+- Output (rendered HTML beyond the selected class names and structure, and what a completeness check reports) changes
+  in a minor release with an "Output" entry. `ISSUE_CATEGORIES`, `CHECK_IDS` and the message codes may gain members in a
+  minor release; a host handles one it does not know.
+
+### Documentation
+
+- The README's "Stability and versions" now covers what a check reports and the lists that grow, and says the
+  major-for-minor substitution after 1.0 does not reach the output rules.
 
 ## 0.8.0 - 2026-12-04
 

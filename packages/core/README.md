@@ -240,11 +240,12 @@ exported from `@dita-viewer/core/internal` and `@dita-viewer/core/portable/inter
 - What a check reports: which findings a completeness check files (one added, removed or moved, a severity or category changed) is output too. It changes only in a minor release, with an "Output" entry in [CHANGELOG.md](CHANGELOG.md), never in a patch release; a host that keeps a baseline of findings should read that entry before moving a minor version.
 - Lists that grow: `ISSUE_CATEGORIES` (and `IssueCategory`), `CHECK_IDS` and the codes of `MESSAGE_TEMPLATES` (`MsgCode`) may gain members in a minor release, and lose or rename one only as a breaking change. A host handles a member it does not know: a `Record<IssueCategory, ...>` written out in full stops compiling when a category is added, a `Partial<Record<...>>` or a default branch does not. An `Issue`'s `category`, code and arguments are the contract; its `message` is a convenience.
 - Not covered: the two internal entries, the layout of `dist/`, deprecated names (they follow the rule below), names ending in `ForTesting`, and the wording of English messages (an `Issue`'s code and arguments are the contract, its `message` is a convenience).
-- While the version is 0.x, a breaking change to a stable name is made only in a minor release and is listed under "Breaking" in [CHANGELOG.md](CHANGELOG.md). A removal or rename is preceded by a release that deprecates the name. A patch release changes no stable signature and adds no required field to an input type.
+- A breaking change to a stable name is made only in a major release and is listed under "Breaking" in [CHANGELOG.md](CHANGELOG.md). A removal or rename is preceded by a release that deprecates the name. A patch release changes no stable signature and adds no required field to an input type.
 - A result type may gain fields. An input type, one a host builds, may gain optional fields only.
 - A deprecation is a `@deprecated` tag, which TypeScript shows in the editor, and a CHANGELOG entry. Core never logs, so a consumer that does not use TypeScript sees nothing; read the CHANGELOG before moving a minor version.
-- After 1.0, "minor" becomes "major" in the lines about breaking changes to a stable name, and a deprecation lasts at least one minor release. The output rules (rendered HTML, what a check reports) and the lists that grow stay "minor": they are not breaking changes, and a small fix to a rendered text or a finding does not need a new major version.
-- Import from `/internal` only with an exact version pin (`"@dita-viewer/core": "0.8.0"`), or accept that a minor release can break you.
+- A deprecation lasts at least one minor release.
+- The output rules above (rendered HTML, what a check reports) and the lists that grow are minor-release matters, not major: they are not breaking changes, so a small fix to a rendered text or a finding does not need a new major version.
+- Import from `/internal` only with an exact version pin (`"@dita-viewer/core": "1.0.0"`), or accept that a minor release can break you.
 
 Since 0.7.0 the internal names are exported by the internal entries only; CHANGELOG.md lists each one under "Breaking".
 

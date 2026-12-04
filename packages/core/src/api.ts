@@ -44,7 +44,7 @@ export type { KeyMapOptions } from './keyMapForDocument';
 // The rest of what the VS Code viewer imports from the copied modules: the
 // render cache, the file and key resolvers, the source overlay, the editor
 // language helpers, and the helpers its tests call. Their shapes follow the
-// viewer's needs and may change while the version is 0.x.
+// viewer's needs and may change in any release.
 export type { RefErrorTexts } from './render/refErrorTexts';
 export { collectMapSymbols, collectTopicSymbols } from './language/ditaLanguageUtils';
 export type { DocSymbolSpec } from './language/ditaLanguageUtils';
