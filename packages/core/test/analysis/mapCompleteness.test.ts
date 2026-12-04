@@ -1647,4 +1647,8 @@ describe('completeness: subject schemes (corpus 4, J group)', () => {
     assert.deepStrictEqual(issues.filter((i) => i.category === 'subject-scheme-violation'), []);
   });
 
+  it('does not report subject keys as unreferenced, but still reports an ordinary key', async () => {
+    const issues = await run({ a: '' }, { reportUnreferencedKeys: true }, prefs, scheme, '<keydef keys="plain"/>');
+    assert.deepStrictEqual(issues.filter((i) => i.category === 'unreferenced-key').map((i) => i.message), ['Key "plain" is defined but never referenced']);
+  });
 });

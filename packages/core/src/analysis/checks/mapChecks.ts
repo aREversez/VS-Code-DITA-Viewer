@@ -320,6 +320,8 @@ export async function runChecks(
     for (const def of firstOf.values()) {
       if (filed.has(def)) continue;
       filed.add(def);
+      // A subject is a classification value an enumeration offers, not a key content has to use.
+      if (def.subject) continue;
       issues.push({
         category: 'unreferenced-key', severity: 'warning', file: def.file, line: def.line,
         msg: msg('key.unreferenced', def.key),

@@ -21,41 +21,6 @@
     "message": "Duplicate condition in the filter file for \"platform=solaris\"; only the first encountered condition is used"
   },
   {
-    "category": "unreferenced-key",
-    "severity": "warning",
-    "file": "maps/j-scheme.ditamap",
-    "line": 23,
-    "message": "Key \"linux\" is defined but never referenced"
-  },
-  {
-    "category": "unreferenced-key",
-    "severity": "warning",
-    "file": "maps/j-scheme.ditamap",
-    "line": 24,
-    "message": "Key \"windows\" is defined but never referenced"
-  },
-  {
-    "category": "unreferenced-key",
-    "severity": "warning",
-    "file": "maps/j-scheme.ditamap",
-    "line": 27,
-    "message": "Key \"alpha\" is defined but never referenced"
-  },
-  {
-    "category": "unreferenced-key",
-    "severity": "warning",
-    "file": "maps/j-scheme.ditamap",
-    "line": 28,
-    "message": "Key \"beta\" is defined but never referenced"
-  },
-  {
-    "category": "unreferenced-key",
-    "severity": "warning",
-    "file": "maps/j-scheme.ditamap",
-    "line": 31,
-    "message": "Key \"desktop\" is defined but never referenced"
-  },
-  {
     "category": "empty-profiling-value",
     "severity": "warning",
     "file": "topics/i-prof-empty-edge.dita",

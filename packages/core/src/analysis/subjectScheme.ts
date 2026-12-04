@@ -7,7 +7,7 @@ import { XNode, classOf } from './mapXmlScan';
 
 const isA = (n: XNode, name: string): boolean => n.tag === name || classOf(n).includes(` subjectScheme/${name} `);
 
-const isSubjectDef = (n: XNode): boolean => isA(n, 'subjectdef');
+export const isSubjectDef = (n: XNode): boolean => isA(n, 'subjectdef');
 
 /** Elements that group subjects without leaving the hierarchy. */
 const HIERARCHY_GROUPS = ['subjectHead', 'topicgroup', 'hasNarrower', 'hasKind', 'hasPart', 'hasInstance'];

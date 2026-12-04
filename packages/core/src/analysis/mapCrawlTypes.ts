@@ -83,6 +83,8 @@ export interface KeyDef extends Location {
   keyref?: string;
   /** The `@format` attribute on the defining element, if any. */
   format?: string;
+  /** True for a key a subject scheme's `<subjectdef>` defines: it names a classification value. */
+  subject?: boolean;
 }
 
 /** A `keyref` or `conkeyref` found by the crawl: the key, the attribute as written and where. */

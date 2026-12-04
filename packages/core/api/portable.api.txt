@@ -65,7 +65,7 @@ IgnoredMaprefContent | interface | interface IgnoredMaprefContent extends Locati
 Issue | interface | interface Issue extends Location { category: IssueCategory; severity: 'error' | 'warning' | 'info'; msg: Msg; message: string; related?: Location[]; }
 IssueCategory | type | type IssueCategory = (typeof ISSUE_CATEGORIES)[number];
 KeyContextStatus | type | type KeyContextStatus = 'none' | 'active' | 'missing';
-KeyDef | interface | interface KeyDef extends Location { key: string; qualified: string[]; scopeId: string; scopeIds: string[]; href?: string; target?: string; keyref?: string; format?: string; }
+KeyDef | interface | interface KeyDef extends Location { key: string; qualified: string[]; scopeId: string; scopeIds: string[]; href?: string; target?: string; keyref?: string; format?: string; subject?: boolean; }
 KeyElementPath | interface | interface KeyElementPath extends Location { value: string; elementPath: string; targetFile?: string; topicId?: string; }
 KeyHrefDef | interface | interface KeyHrefDef { href?: string; baseDir: string; text?: string; }
 KeyLinkWithoutTarget | interface | interface KeyLinkWithoutTarget extends Location { key: string; value: string; tag?: string; }

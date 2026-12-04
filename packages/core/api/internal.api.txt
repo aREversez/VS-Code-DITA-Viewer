@@ -178,7 +178,7 @@ analysis/mapCrawlTypes.d.ts | FileIssue | interface | interface FileIssue extend
 analysis/mapCrawlTypes.d.ts | FileRoot | interface | interface FileRoot extends Location { tag: string; classValue?: string; side: ClassSide; dita: boolean; }
 analysis/mapCrawlTypes.d.ts | IdUse | interface | interface IdUse extends Location { id: string; tag: string; idType: 'ID' | 'NMTOKEN'; topicId?: string; }
 analysis/mapCrawlTypes.d.ts | IgnoredMaprefContent | interface | interface IgnoredMaprefContent extends Location { tag: string; }
-analysis/mapCrawlTypes.d.ts | KeyDef | interface | interface KeyDef extends Location { key: string; qualified: string[]; scopeId: string; scopeIds: string[]; href?: string; target?: string; keyref?: string; format?: string; }
+analysis/mapCrawlTypes.d.ts | KeyDef | interface | interface KeyDef extends Location { key: string; qualified: string[]; scopeId: string; scopeIds: string[]; href?: string; target?: string; keyref?: string; format?: string; subject?: boolean; }
 analysis/mapCrawlTypes.d.ts | KeyElementPath | interface | interface KeyElementPath extends Location { value: string; elementPath: string; targetFile?: string; topicId?: string; }
 analysis/mapCrawlTypes.d.ts | KeyLinkWithoutTarget | interface | interface KeyLinkWithoutTarget extends Location { key: string; value: string; tag?: string; }
 analysis/mapCrawlTypes.d.ts | KeyUse | interface | interface KeyUse extends Location { key: string; value?: string; attribute?: 'keyref' | 'conkeyref'; tag?: string; kind?: RefKind; scopeChains?: string[][]; keySyntax?: 'slash' | 'whitespace'; resourceOnly?: boolean; inReltable?: boolean; copyTo?: string; fallbackRef?: Reference; }

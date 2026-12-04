@@ -24,9 +24,7 @@
     "topics/k-conref-ignored-pos.dita  filtered-reference",
     "topics/k-ref-filtered-pos.dita  unreferenced-link"
   ],
-  "extensionOnly": [
-    "maps/j-scheme.ditamap  unreferenced-key"
-  ],
+  "extensionOnly": [],
   "oxygenOnly": [
     "topics/k-conref-target-edge.dita  unreferenced-reusable"
   ]

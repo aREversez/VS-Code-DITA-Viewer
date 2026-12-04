@@ -18,7 +18,7 @@ import { qualifiedNamesMulti, resolveKeyInScope, scopeKeyIndexKey } from '../edi
 import { decodeHrefPart } from '../editor/refResolvers';
 import { comparablePath } from './pathKey';
 import { Msg, msg } from './mapCheckMessages';
-import { createSubjectSchemeCollector } from './subjectScheme';
+import { createSubjectSchemeCollector, isSubjectDef } from './subjectScheme';
 import { chainHas, classElementTag, ClassSide, classSyntaxProblem, declaresGrammar, Doctype, effectiveClassOf, readDoctype, sideOfRoot } from './ditaClass';
 import type { AnalysisHost } from './host';
 import { CrawlOptions, CrawlResult, KeyDef, KeyUse, Location, RefKind, Reference } from './mapCrawlTypes';
@@ -340,6 +340,7 @@ export async function crawlMaps(rootMaps: string[], host: AnalysisHost, opts: Cr
           file: ctx.file, line: n.line, key: name, qualified, scopeId: scopeIds[0], scopeIds, href,
           keyref: keyref?.trim(),
           format: n.attrs['format'],
+          subject: isSubjectDef(n) || undefined,
         };
         if (href && !URL_RE.test(href) && n.attrs['scope'] !== 'external') {
           const p = href.split('#')[0];

@@ -16,8 +16,12 @@ Releases before 0.6.0 are recorded in the git history and the tags `core-0.2.1` 
 - The completeness check reads subject schemes. A profiling value outside a `<enumerationdef>` is the new category
   `subject-scheme-violation` (error), reported when `reportProfilingPreferences` is on; the scheme's values replace the
   preference list for that attribute. New type `SubjectEnumeration`, new field `CrawlResult.subjectEnumerations`, new
-  optional field `ProfilingValueUse.grouped`, new message codes `prof.schemeRejected` and
+  optional fields `KeyDef.subject` and `ProfilingValueUse.grouped`, new message codes `prof.schemeRejected` and
   `prof.schemeRejectedAll`. A host that switches over every `IssueCategory` needs a case for the new one.
+
+### Changed
+
+- A key a `<subjectdef>` defines is no longer reported as `unreferenced-key`.
 
 ## 0.7.1 - 2026-12-03
 
