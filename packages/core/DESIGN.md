@@ -1080,3 +1080,14 @@ The go or no-go is taken again once criterion 5 has a record. `0.7.1` carries th
 | 4 | 19 incidents to 25: `.val.rej` ×3 and `.val.rej.all` ×2, each with a preference warning; the four `dmv.key.undef` on the subject scheme are gone; four incidents moved line | Oxygen now evaluates the scheme (build 2026110607). The line moves follow earlier edits of the probe comments. Implemented as R067 and R068; parity 13 / 1 / 2 to 23 / 0 / 1. The one row left is the documented range-end reuse difference. |
 
 The corpus-4 work adds a category, a type and a field to the stable surface, so it is a minor release (CHANGELOG "Unreleased"). `check:completeness:real`, the private-map half of criterion 5, has no record yet, so the criterion stays open.
+
+**Criterion 5, the real-map half.** The maintainer ran `check:completeness:real` on a private map, with one DITAVAL and the preferences of the maintainer's Oxygen (2026-12-04). The anonymous results of the five runs are in `test-dita-file/completeness-corpus/REAL-MAP.md` ("Recorded run"). Two causes, one of them a rule.
+
+| Difference | Explanation and handling |
+| --- | --- |
+| Six Oxygen-only `profiling-preference` rows (`dmv.prof.attr.prefs.undef` on five maps and one topic) | The owner's hand-added `@deliveryTarget` row had the document type `DITA`, where Oxygen's own rows say `*DITA*`. Changing it removed all six. A setting, not a rule; no code change. The pitfall is in REAL-MAP.md. |
+| One extension-only `profiling-preference` row | `@rev` on a topic, with no `rev` row in the preferences: the extension reported it as undefined, Oxygen stayed silent. Fixed in R015 (`@rev` is not reported while the preferences hold no row for it), with a test and a CHANGELOG "Output" entry. The rev-row case is not observed and no corpus probe covers it (KNOWN-LIMITS). After the fix the maintainer reports 7 of 7 signatures matched and no disagreement. |
+
+**The readiness table, state of 2026-12-04.** Criterion 5 is met: the corpora were re-run (above) and the private map ran with a DITAVAL and with preferences, each difference explained. Criteria 3, 6 and 7 were closed by `0.7.1`; 1, 2 and 4 were met before. All seven are met. What the real-map run does not cover is named in KNOWN-LIMITS: the categories the map did not trigger, and `@rev` with a row.
+
+**The go or no-go, taken again: go is recommended and not yet taken.** The maintainer decides. Two things come first. The corpus-4 work and the `@rev` fix change the stable surface (a category, a type, a field) and one output, so they are a minor release by D5: `0.8.0`, prepared in the next commit, tagged by the maintainer. And the 1.6 triggers have not moved since 5.14's measurement (at most one of four), so core stays in this repository at 1.0. If go: the `1.0.0` release commit follows `0.8.0`, so that one release carries the final surface before the number changes. I have not written it.
