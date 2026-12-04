@@ -15,8 +15,8 @@
      The @class values are the DTD's own defaults, written out so a tool can see the
      specialization without resolving the external DTD subset.
 
-     Oxygen 27.1 does not report any subject-scheme finding for these probes in any of the
-     five configurations recorded in ../README.md; see the ledger row for the J group. -->
+     The first five runs (Oxygen 27.1) did not evaluate this scheme; the run with build
+     2026110607 does. See ../README.md and ledger rows R067 and R068. -->
 <subjectScheme id="j-scheme" class="- map/map subjectScheme/subjectScheme ">
   <title>J. Subject scheme for the profiling attributes</title>
   <subjectdef class="- map/topicref subjectScheme/subjectdef " keys="j-os">

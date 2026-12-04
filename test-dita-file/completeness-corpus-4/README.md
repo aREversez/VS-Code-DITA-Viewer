@@ -129,10 +129,9 @@ It defines `platform` as `linux` and `windows`, `otherprops` as `alpha` and `bet
 `deliveryTarget` enumeration with an empty set of allowed values. The DTD requires a
 `subjectdef` inside `enumerationdef`, so the empty set is spelled as a category without
 children (`j-target`) rather than as an `enumerationdef` with no `subjectdef`; the set of
-allowed values is empty either way. The extension has no subject-scheme reader yet, so on
-the extension side the scheme contributes only its five leaf subject keys as
-`unreferenced-key` findings; parity collapses those five into one
-`maps/j-scheme.ditamap unreferenced-key` extension-only row.
+allowed values is empty either way. The extension reads the scheme for these enumerations
+(`packages/core/src/analysis/subjectScheme.ts`, R067) and does not report its subject keys
+as unreferenced (R068).
 
 ### Two probes answered by a different rule
 
@@ -154,21 +153,15 @@ carry `audience="expert"` on purpose; `kept` and `first` do not.
 
 ## What the extension reports today
 
-`baseline.extension.json` holds the 10 findings the extension produces before this batch is implemented:
+`baseline.extension.json` holds 24 findings:
 
 - the control `missing-reference` at `corpus.ditamap` line 16;
-- five `unreferenced-key` findings on the scheme map's leaf subjects
-  (`linux`, `windows`, `alpha`, `beta`, `desktop`);
-- `profiling-preference` on `i-prof-single-pos` (existing single-value check) and on
-  `i-prof-group-pos` and `i-prof-group-edge` (the existing value check sees the group's bare
-  value);
-- `unreferenced-link` on `k-ref-filtered-pos`, because the filtered target is not in the
-  map the extension crawls.
-
-The empty-value probes, the `props="audience()"` group and every K conref probe stay silent: no
-`invalid-id-reference`, `invalid-conref-form` or `unreferenced-reusable` fires on them either, because a filtered
-element leaves no id set for the existing checks to resolve against, and the filter file itself is never looked at.
-That is what this batch has to add.
+- the two `duplicate-filter-condition` findings on `filters/probe.ditaval`;
+- `empty-profiling-value` ×3 and `profiling-preference` ×4 on the I probes;
+- `subject-scheme-violation` ×5 and `profiling-preference` ×5 on `j-sbj-mult-edge`,
+  `j-sbj-rej-{pos,edge}` and `j-sbj-rej-all-{pos,edge}`;
+- `filtered-reference` ×3 on the conref probes;
+- `unreferenced-link` on `k-ref-filtered-pos`.
 
 ## The Oxygen runs and what they showed
 
@@ -183,13 +176,34 @@ survive on disk (`.raw.xml` files are ignored, only the sanitized `oxygen-report
 | 4 | as 3, after a search through the UI for anywhere a scheme could be registered | `oxygen-report.run4.raw.xml` | 19 |
 | 5 | `corpus.ditamap` itself is the `subjectScheme` root | `oxygen-report.run5.raw.xml` | 24 |
 
-Run 4 is the committed report: the plain map root keeps the shape the other corpora have, and runs 2 and 4 have
+Run 4 was the committed report of batch 3: the plain map root keeps the shape the other corpora have, and runs 2 and 4 have
 identical incident sets, so neither the extra preference switch nor the search for a scheme registration changed
 anything.
 
-What the reports answer:
+A later run, recorded on 2026-12-04 (Oxygen build 2026110607, the same corpus files and setup),
+is the committed report: 25 incidents. It evaluates the scheme, which runs 1 to 5 did not. Note
+that the Profiling page of this Oxygen starts without a `deliveryTarget` row; it is typed in by
+hand under `*DITA*`.
 
-- **The scheme never loads.** All four spellings leave the scheme unevaluated. The J-group ids
+What it changed for the J group:
+
+| Probe | Reported |
+| --- | --- |
+| `j-sbj-rej-pos`, `-edge` | `.val.rej` (error, "... allowed values defined in the subject scheme: alpha, beta") and `dmv.prof.attr.val.prefs.undef` for `gamma`, which the preferences list |
+| `j-sbj-mult-edge` | the same pair for `mobile`, which the preferences list |
+| `j-sbj-rej-all-pos`, `-edge` | `.val.rej.all` (error) and `dmv.prof.attr.prefs.undef` for `@deliveryTarget` |
+| `j-sbj-mult-pos`, all `-neg` | nothing |
+| `maps/j-scheme.ditamap` | nothing (the four `dmv.key.undef` of the earlier runs are gone) |
+
+So the scheme's values replace the preference list, and an empty enumeration counts as no
+definition. `dmv.prof.sbj.attr.mult.val.confl` still has no incident. Not probed: several
+rejected values in one attribute, subjects more than one level below the enumerated one,
+`elementdef`, and `deliveryTarget` without its preference row.
+
+What the batch 3 reports answer (runs 1 to 5, except the first point, which the later run
+superseded):
+
+- **The scheme did not load (superseded).** All four spellings leave the scheme unevaluated. The J-group ids
   (`dmv.prof.sbj.attr.mult.val.confl`, `.val.rej`, `.val.rej.all`) produce no incident in any run, and the four
   `subjectdef` keys the probes need are reported `dmv.key.undef` — from `corpus.ditamap`'s key space in runs 1 to 4
   (`Keys are gathered from: corpus.ditamap`), and in run 5 even from the map whose own root is the scheme.
@@ -219,26 +233,17 @@ What the reports answer:
 against the implementation as it stands:
 
 ```
-extension findings: 19   Oxygen incidents: 19
-signatures matched: 13
+extension findings: 24   Oxygen incidents: 25
+signatures matched: 23
 
-# extension only (found here, not by Oxygen) [1]
-  - maps/j-scheme.ditamap  unreferenced-key
+# extension only (found here, not by Oxygen) [0]
 
-# Oxygen only (found by Oxygen, not here) [2]
-  + maps/j-scheme.ditamap  undefined-key
+# Oxygen only (found by Oxygen, not here) [1]
   + topics/k-conref-target-edge.dita  unreferenced-reusable
 ```
 
-Everything the run was probing for now matches: the three empty values, the three group findings,
-the single-value clash, both `dmv.ref.filtered` probes, `dmv.ref.filtered.conref` and the two
-id-less filter-file rows (mapped on the message wording, since the report gives them no
-`problemID`). What is left is the scheme difference and the one reuse row:
-`maps/j-scheme.ditamap undefined-key` against `maps/j-scheme.ditamap unreferenced-key` is
-the same finding seen from two sides — per the DTD a `subjectdef` defines a key, so Oxygen's
-four `dmv.key.undef` are its refusal to load the scheme, and our five `unreferenced-key`
-findings are the leaf subjects of a scheme we do read as a map. Both rows are recorded in
-`../completeness-corpus/OXYGEN-PROBLEMS.md`, together with `topics/k-conref-target-edge.dita`.
+The one row left is the reuse difference recorded in `../completeness-corpus/OXYGEN-PROBLEMS.md`;
+the command exits 1 because of it.
 
 ## Baseline and parity
 

@@ -30,7 +30,7 @@ The **Status** column says where the extension stands:
 Descriptions are paraphrases; the exact wording legitimately differs and is
 ignored by the `(file, category)` diff.
 
-Eighteen of the 75 *ok* rows say **mapped only**: the check exists and the id is mapped in
+Eighteen of the 77 *ok* rows say **mapped only**: the check exists and the id is mapped in
 `PROBLEM_ID_CATEGORY`, but no incident of that exact id has ever been seen in the six reports.
 The reason comes in three shapes. Five rows are a spelling difference: a live report emits
 `dmv.key.undef` where the catalog lists `dmv.undef.key`, `dmv.invalid.keyref.syntax` where it
@@ -149,14 +149,14 @@ sanitizer writes no such element for them and `oxygen-diff` prints them as `(no 
 | --- | --- | --- |
 | `dmv.prof.attr.innef.cond` | attribute value can never show (ancestor conditions) | ok (`profiling-conflict`) |
 | `dmv.prof.attr.group.innef.cond` | condition group can never show | ok (`profiling-conflict`) — mapped only: no report carries this id; the three conflicts corpus 1 files are the attribute form `dmv.prof.attr.innef.cond`, and no probe puts a whole condition group out of reach |
-| `dmv.prof.attr.prefs.undef` | attribute not defined in profiling preferences | ok (`profiling-preference`) — no corpus report carries this id, because the corpora write only attributes this Oxygen defines; the real-map run carries it on `topics/specifications.dita:32`, where `@deliveryTarget` was written. the spec counts `@deliveryTarget` as a filtering attribute (`archSpec/base/conditional-processing-attributes`), but this Oxygen's preferences page starts without a row for it and the owner adds one by hand (corpus 4's run did), so the sample stopped writing that attribute rather than depend on the setting |
+| `dmv.prof.attr.prefs.undef` | attribute not defined in profiling preferences | ok (`profiling-preference`) — the corpus-4 report carries it on the two `j-sbj-rej-all` probes, whose subject scheme enumeration for `@deliveryTarget` is empty; the real-map run carries it on `topics/specifications.dita:32`, where `@deliveryTarget` was written. the spec counts `@deliveryTarget` as a filtering attribute (`archSpec/base/conditional-processing-attributes`), but this Oxygen's preferences page starts without a row for it and the owner adds one by hand (corpus 4's run did), so the sample stopped writing that attribute rather than depend on the setting |
 | `dmv.prof.attr.val.prefs.undef` | value not defined in profiling preferences | ok (`profiling-preference`) |
 | `dmv.prof.attr.empty.value` | profiling attribute has an empty value | ok (`empty-profiling-value`) — warning; the corpus-4 report fires it on `audience=""`, `audience="   "` and `platform=""`, but not on the empty group `props="audience()"` |
 | `dmv.prof.attr.val.prefs.confl` | multi-value attribute defined as single-value | ok (`profiling-preference`) — the corpus-4 report files `platform="linux windows"` here, not as an empty value |
 | `dmv.prof.group.val.prefs.undef` | group value not defined in profiling preferences | ok (`profiling-preference`) — the corpus-4 report names the group text (`audience()`) for an empty group and the member value otherwise |
-| `dmv.prof.sbj.attr.mult.val.confl` | multi-value attribute single-valued in the subject scheme | n/a — no run of the corpus-4 probes made Oxygen evaluate a subject scheme, so no shape has been observed; see the batch 3 run below |
-| `dmv.prof.sbj.attr.val.rej` | value rejected by the subject scheme | n/a — same run, no incident on any of the four scheme spellings |
-| `dmv.prof.sbj.attr.val.rej.all` | subject scheme rejects every value of an attribute | n/a — same run, no incident on any of the four scheme spellings |
+| `dmv.prof.sbj.attr.mult.val.confl` | multi-value attribute single-valued in the subject scheme | n/a — the run that evaluates the scheme files nothing on `product="desktop desktop"` and `.val.rej` on `product="desktop mobile"`, so no probe has drawn this id |
+| `dmv.prof.sbj.attr.val.rej` | value rejected by the subject scheme | ok (`subject-scheme-violation`) — error; filed beside `dmv.prof.attr.val.prefs.undef`, even for a value the preferences list |
+| `dmv.prof.sbj.attr.val.rej.all` | subject scheme rejects every value of an attribute | ok (`subject-scheme-violation`) — error; seen where the enumeration is empty, beside `dmv.prof.attr.prefs.undef`. Rejecting every value of a non-empty enumeration is `.val.rej` |
 
 ## DITA structure, class and domains
 
@@ -395,9 +395,9 @@ on the same files, so the divergence is unprobed behaviour, not a known differen
 *Validate and Check for Completeness* over `../completeness-corpus-4/corpus.ditamap` — that
 map as the only open root map, every option on, remote off, the corpus's own
 `filters/probe.ditaval` chosen in the dialog, and the Profiling/Conditional Text page filled
-in — produced **19 incidents** (`../completeness-corpus-4/oxygen-report.xml`).
-`scripts/oxygen-diff.cjs` reports **19 extension findings, 19 incidents, 13 signatures
-matched, 1 extension-only, 2 Oxygen-only**; `oxygen-parity.expected.json` locks that. The
+in — produced **25 incidents** (`../completeness-corpus-4/oxygen-report.xml`; the first runs of
+batch 3 produced 19, see the subject scheme below). `scripts/oxygen-diff.cjs` reports **24
+extension findings, 25 incidents, 23 signatures matched, 0 extension-only, 1 Oxygen-only**; `oxygen-parity.expected.json` locks that. The
 nine batch-3 ids:
 
 | Group | Oxygen ids seen | Extension |
@@ -408,7 +408,7 @@ nine batch-3 ids:
 | K filtered target | `dmv.ref.filtered` ×2 (`k-conref-filtered-pos`, `-edge`) | `filtered-reference` (R053) — error on the referrer, one per named end of a range |
 | K replaced content | `dmv.ref.filtered.conref` (`k-conref-ignored-pos`) | `filtered-reference` (R054) — warning; a link at the `@conref` element itself is not a finding |
 | K filter file | *no* `problemID`, description "Duplicate condition in filter file …" ×2 (`filters/probe.ditaval`) | `duplicate-filter-condition` (R055) — error on the filter file, one per repeated condition |
-| J subject scheme | none | *n/a* — see below |
+| J subject scheme | `dmv.prof.sbj.attr.val.rej` ×3 (`j-sbj-rej-pos`, `-edge`, `j-sbj-mult-edge`), `.val.rej.all` ×2 (`j-sbj-rej-all-pos`, `-edge`) | `subject-scheme-violation` (R067) — error; the scheme's values replace the preference list, and a `subjectdef` key is not an unreferenced key (R068) |
 
 What the run settled, beyond which id fires where:
 
@@ -419,25 +419,25 @@ What the run settled, beyond which id fires where:
 - **A filtered element is not a missing one.** Before batch 3 the extension reported a conref
   at a filtered-out element as `invalid-id-reference`, because pruning removes the id from the
   crawled tree; `idReferenceIssues` now defers to the filtered finding for exactly that case.
-- **The subject scheme never loads.** Five corpus-4 runs (`../completeness-corpus-4/README.md`)
-  tried all four spellings that register a scheme, including making the root map the scheme itself.
-  Every one left the three `dmv.prof.sbj.*` ids silent and reported the probes' `subjectdef`
-  keys as `dmv.key.undef`, so the group is recorded *n/a* rather than implemented against a
-  guess. (Root-as-scheme also added unrelated incidents to files that are controls, which is
-  why the corpus went back to the plain map root.)
-- **Three new categories, not four.** `BATCH-3.md` proposed a `subject-scheme-violation`
-  category for the J group on top of the three that landed here. With no observed incident to
-  give it a shape, a severity or a finding site, the category is left out of
-  `ISSUE_CATEGORIES` — an unreachable picker-less category is dead code, and the J group is
-  recorded *n/a* above instead.
+- **The subject scheme: first unseen, then seen.** The five runs of batch 3
+  (`../completeness-corpus-4/README.md`) never made Oxygen evaluate a scheme: they reported its
+  `subjectdef` keys as `dmv.key.undef`, and the group was recorded *n/a*. The run of 2026-12-04
+  (Oxygen build 2026110607) evaluates the same, unchanged scheme and files the two `.val.rej`
+  ids, so `subject-scheme-violation`, which `BATCH-3.md` had proposed, now exists. What changed
+  in Oxygen to load it is not known.
+- **The scheme overrides the preference list.** `mobile`, listed for `product` in the
+  preferences, is reported both as rejected by the scheme and as undefined in the preferences.
+  An empty enumeration leaves the attribute "not defined" there. The single-value preference was
+  not probed together with a scheme violation; the extension keeps applying it.
 
-Two rows stay Oxygen-only, and one extension-only row is the same scheme story:
+One row stays Oxygen-only:
 
 | Row | Report evidence | Handling |
 | --- | --- | --- |
 | `topics/k-conref-target-edge.dita` `unreferenced-reusable` | `dmv.not.used.reusable.component` on a range end the filter excludes | **Documented difference.** The plain conref at an excluded element (`k-conref-filtered-pos`) produces no such incident, so the two probes give no rule that explains why one unreferenced target counts and the other does not. `unreferencedReusable` keeps its existing rule. |
-| `maps/j-scheme.ditamap` `undefined-key` | `dmv.key.undef` ×4 on the scheme's `subjectdef` keys | **Documented difference.** A `subjectdef` defines a key per the DITA 1.3 syntax, so Oxygen's four are its refusal to load the scheme; the extension reads the file as a map and reports the leaf subjects as defined-but-unused. |
-| `maps/j-scheme.ditamap` `unreferenced-key` | — | The other half of the same row above: the extension's five `unreferenced-key` findings where Oxygen produced none, because it never reached the scheme's contents. |
+
+The two `maps/j-scheme.ditamap` rows of the earlier runs (`undefined-key` on Oxygen's side,
+`unreferenced-key` on the extension's) are gone from both sides.
 
 ### The batch 4 run (fifth corpus)
 
@@ -591,12 +591,12 @@ What the runs settled:
 | `completeness-corpus` | batches 1 and the R020-R025 follow-ups | 36 | 3 `MSG_*` | 22 / 2 / 1 |
 | `completeness-corpus-2` | batch 2, reference and key forms | 108 | 3 no-schema | 70 / 6 / 17 |
 | `completeness-corpus-3` | batch 2, conref / id / link forms | 34 | – | 30 / 0 / 4 |
-| `completeness-corpus-4` | batch 3, profiling and filters | 19 | – | 13 / 1 / 2 |
+| `completeness-corpus-4` | batch 3, profiling, subject schemes and filters | 25 | – | 23 / 0 / 1 |
 | `completeness-corpus-5` | batch 4, class / DITA validity / structure | 34 | 6 (4 `MSG_*`, 2 no-schema) | 21 / 6 / 3 |
 | `completeness-corpus-6` | key scopes (R066, R011), the keydef half of R049, duplicates by scope (R008) and across files (R010), URL and id shapes (R034, R031) | 48 | – | 40 / 0 / 0 |
-| **Total** | | **279** | **12** | **196 / 15 / 27** |
+| **Total** | | **285** | **12** | **206 / 14 / 26** |
 
-The 15 extension-only and 27 Oxygen-only signatures are each accounted for in the batch sections
+The 14 extension-only and 26 Oxygen-only signatures are each accounted for in the batch sections
 above or in the corpus README that owns them; the largest group is corpus 2's 17, whose three
 rows per family are listed in `../completeness-corpus-2/README.md`. The table is current as of
 the last run: corpus 5 has been validated twice since its first report, once for the R064 probe
@@ -630,7 +630,7 @@ name token on every other, after XML's normalization -- and five of the eight st
 while the other three matched, two of them through the `NMTOKENInvalid` spelling Oxygen uses for
 the name-token half. With the batch-4 run the 11 ids
 of that batch were closed, and this one did not reopen any: 84 ids, **no gap left**. Eighteen of
-the 75
+the 77
 *ok* rows are *mapped only* — no incident of that exact id in any of the six reports — and each of
 them says in its own row which id the reports carry instead, so the number is worth re-checking
 after any new run.

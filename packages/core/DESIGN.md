@@ -1070,3 +1070,13 @@ At most one of four, so core stays in this repository.
 
 The go or no-go is taken again once criterion 5 has a record. `0.7.1` carries the three code-side items so the npm page shows them; it changes no stable signature and no rendered output.
 - **Release 0.7.1.** Closes criteria 3, 6 and 7 of the table above (the CI line, the I/O contract, the second half of D5); criterion 5 stays open and needs the maintainer's Oxygen runs. Version 0.7.1 in `packages/core/package.json` and the lockfile; CHANGELOG, README pinning example, `COVERAGE.md` "Measured at" and the tag in ARCHITECTURE updated. No stable signature and no rendered output changed. Tagging `core-0.7.1` is the maintainer's.
+
+**Criterion 5, the corpus half.** The maintainer re-ran the corpora in Oxygen on 2026-12-04 (`a437a19`); the reports for corpora 2, 4 and 5 changed.
+
+| Corpus | Difference from the earlier report | Explanation and handling |
+| --- | --- | --- |
+| 2 | One description names the key (`"a b"`) where it showed `{0}` | Oxygen's message text. Parity does not compare wording. No change. |
+| 5 | One description gives a denied connection where it gave a 404 | The unreachable remote target of the run. Parity does not compare wording. No change. |
+| 4 | 19 incidents to 25: `.val.rej` ×3 and `.val.rej.all` ×2, each with a preference warning; the four `dmv.key.undef` on the subject scheme are gone; four incidents moved line | Oxygen now evaluates the scheme (build 2026110607). The line moves follow earlier edits of the probe comments. Implemented as R067 and R068; parity 13 / 1 / 2 to 23 / 0 / 1. The one row left is the documented range-end reuse difference. |
+
+The corpus-4 work adds a category, a type and a field to the stable surface, so it is a minor release (CHANGELOG "Unreleased"). `check:completeness:real`, the private-map half of criterion 5, has no record yet, so the criterion stays open.
