@@ -124,14 +124,15 @@ matched / extension only / Oxygen only.
 | 2 | `--prefs` given; the Oxygen page's `deliveryTarget` row had the document type `DITA` | 8 / 13 / 7 / 1 / 6: one extension-only row, six Oxygen-only `dmv.prof.attr.prefs.undef` (five `.ditamap`, one `.dita`) |
 | 3 | document type of that row changed to `*DITA*` in Oxygen, report re-recorded; no `--prefs` | 7 / 7 / 7 / 0 / 0, no disagreement |
 | 4 | same report, `--prefs` given | 8 / 7 / 7 / 1 / 0: only the extension-only row remains |
-| 5 | `@rev` fix in core (R015), `--prefs` given again; the numbers are the maintainer's report | 7 / 7, no disagreement |
+| 5 | `@rev` fix in core (first version: skipped only while the preferences held no `rev` row), `--prefs` given again; the numbers are the maintainer's report | 7 / 7, no disagreement |
+| 6 | the `rev` row (values 1.0 and 2.0, single-value) added to `--prefs`, as the Oxygen page has it | 8 / 7 / 7 / 1 / 0: the extension judged `rev="…"` against the row and Oxygen did not; the fix now skips `rev` whatever the preferences hold |
 
 The two causes, and what each was:
 
 | Row | Cause | Handled |
 | --- | --- | --- |
 | six Oxygen-only `profiling-preference` rows (run 2) | The row the owner added for `@deliveryTarget` had the document type `DITA`, while Oxygen's own rows say `*DITA*`. Oxygen reported the attribute as undefined on five maps and one topic although the row existed; changing the type to `*DITA*` removed all six and no code changed. That the document type column is matched literally is the likely reading, not a recorded one | a setting, not a rule |
-| one extension-only `profiling-preference` row, in all of runs 2 to 4 | A topic whose only profiling attribute was `rev="…"`. The extension counts `rev` among the profiling attributes and reported it as undefined, the preferences having no row for it; Oxygen, with no `rev` row, reported nothing, although it does report an attribute with no row (`@deliveryTarget`) | fixed: R015, the CHANGELOG "Output" entry, a unit test. Why Oxygen stays silent is not recorded; that `rev` is flagged through the DITAVAL `<revprop>` rather than the preferences page is a guess |
+| one extension-only `profiling-preference` row, in all of runs 2 to 4 | A topic whose only profiling attribute was `rev="…"`. The extension counts `rev` among the profiling attributes and reported it as undefined, the `--prefs` file having no row for it (run 6: with the row, the extension judged the value instead); Oxygen has a `rev` row and reported nothing, although it does report an attribute with no row (`@deliveryTarget`) | fixed: R015 skips `rev`, the CHANGELOG "Output" entry, a unit test. The first fix assumed Oxygen had no `rev` row, which was wrong. Why Oxygen stays silent is not recorded; that `rev` is flagged through the DITAVAL `<revprop>` rather than filtered is a guess |
 
 **A pitfall for the next run.** When you write down the preferences for `--prefs`, copy the page as it is and
 do not change it. A row you added by hand (an attribute the page does not start with) must say `*DITA*` in

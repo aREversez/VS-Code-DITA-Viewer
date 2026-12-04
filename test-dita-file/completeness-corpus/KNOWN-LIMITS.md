@@ -25,10 +25,10 @@ real map in the runs triggered them.
 - **`profiling-preference`** has been compared on one private real map (2026-12-04, `--prefs` given) and
   matched once the preferences were the same on both sides (`REAL-MAP.md`, "Recorded run"). One map
   exercises the attributes and values it happens to write; the rest of the rule rests on the corpora.
-- **`@rev` in the preferences.** The extension does not report `@rev` as an undefined attribute while the
-  preferences hold no row for it (R015), from that run: Oxygen stayed silent with no `rev` row. No corpus
-  probe covers it, and the map's DITAVAL did not use `rev`. What Oxygen does with the values of a `rev` row it
-  does hold is not observed; the extension judges them, and a unit test pins that.
+- **`@rev` in the preferences.** The extension never judges `@rev` against the preferences (R015). The one
+  observation: Oxygen's page holds a `rev` row (1.0 and 2.0, single-value) and `rev="2509"` drew nothing. A
+  `rev` with several values, and whether Oxygen judges `rev` in some other configuration, are not observed, and
+  no corpus probe covers it. A map that uses `rev` heavily may show a difference in either direction.
 - **A DITAVAL-filtered run against a real map** was compared once with an Oxygen run that had the same
   DITAVAL chosen in its dialog (2026-12-04, `REAL-MAP.md`) and agreed on every signature. Corpus 4 and the
   invented sample (`real-map-sample/README.md`, the filtered `profiling-conflict` row) remain the evidence for

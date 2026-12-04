@@ -25,9 +25,10 @@ Releases before 0.6.0 are recorded in the git history and the tags `core-0.2.1` 
 
 ### Output
 
-- `profiling-preference` no longer reports `@rev` as an undefined attribute when the preferences have no row for it.
-  A value is still judged against a `rev` row the preferences hold. Observed in a real Oxygen run: with no `rev` row,
-  Oxygen reported nothing for it.
+- `profiling-preference` no longer judges `@rev` at all: not as an undefined attribute, not as a value outside the
+  preferences' `rev` list, not against single-value. Observed in a real Oxygen run: its Profiling page has a `rev` row
+  (values 1.0 and 2.0, single-value) and `rev="2509"` drew nothing, while an attribute with no row and a value outside
+  another attribute's row are reported. A `rev` written with several values was not observed.
 
 ## 0.7.1 - 2026-12-03
 

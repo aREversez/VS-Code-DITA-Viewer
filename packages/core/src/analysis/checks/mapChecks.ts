@@ -388,9 +388,11 @@ export async function runChecks(
       }
       if (!prefs || !configured) continue;
       const allowed = scheme ? (scheme.length > 0 ? scheme : undefined) : prefs.attributes[u.attribute];
-      // `@rev` is a flagging attribute: with no row for it on the page, a real Oxygen run stayed silent about it
-      // (a private-map run, 2026-12-04), unlike `@deliveryTarget`. Its values are judged once the preferences list it.
-      if (!allowed && u.attribute === 'rev') continue;
+      // `@rev` is not judged against the preferences. A real Oxygen run (a private map, 2026-12-04) stayed silent on
+      // `rev="2509"` although its Profiling page has a `rev` row listing two other values and marked single-value,
+      // while it does report an attribute with no row (`@deliveryTarget`) and values outside the row of the others.
+      // A DITA flagging attribute (DITAVAL `<revprop>`) rather than a filtering one is the likely reason, not recorded.
+      if (u.attribute === 'rev') continue;
       if (!allowed) {
         issues.push({
           category: 'profiling-preference', severity: 'warning', file: u.file, line: u.line,
