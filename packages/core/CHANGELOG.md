@@ -9,7 +9,7 @@ change to the output is made in a minor release and listed here under "Output", 
 
 Releases before 0.6.0 are recorded in the git history and the tags `core-0.2.1` to `core-0.5.0`.
 
-## Unreleased
+## 0.8.0 - 2026-12-04
 
 ### Added
 
