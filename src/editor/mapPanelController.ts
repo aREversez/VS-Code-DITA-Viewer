@@ -240,6 +240,19 @@ export class MapPanelController {
     this.host.post({ type: MSG_SWITCH_MODE, stage: rendered.stage });
   }
 
+  /**
+   * The host asked for a page ("Locate in Map" on a panel already open). Unlike
+   * switchSitePage, the webview has not moved its sidebar highlight and may be
+   * in another mode, so the whole site stage is rendered and handed over.
+   */
+  showSitePage(target: string): void {
+    if (this.disposed) return;
+    this.keepRememberedView = false;
+    if (this.currentMode === 'site' && this.currentSitePage === target && !this.pageIsError) return;
+    this.currentSitePage = target;
+    this.switchMode('site');
+  }
+
   switchSitePage(target: string): void {
     if (!target || target === this.currentSitePage) return;
     this.currentSitePage = target;

@@ -31,6 +31,8 @@ import { basename, dirname, join, resolve } from 'path';
 import { randomBytes } from 'crypto';
 import { readForDocument, writeForDocument } from './perDocumentState';
 import { MAP_VIEW_STATE_KEY, parseMapViewState } from './mapViewState';
+import { sitePageFor } from './locateMapPage';
+import { hostPathKey } from '../hostPath';
 import { ditavalForDocument, extraProfilingAttrsForDocument, handleDitavalRequest, isDitavalRequest, profilingAttrsChanged } from './profilingDitaval';
 import { refErrorTexts } from './refErrorTexts';
 
@@ -98,7 +100,32 @@ function localizeTopicTypeLabel(tagName: string): string | undefined {
 }
 
 export class MapViewerProvider implements vscode.CustomTextEditorProvider {
+  // The open map panels by the map's path, so "Locate in Map" can drive one
+  // that already exists (a custom editor is one panel per document).
+  private readonly openPanels = new Map<string, { document: vscode.TextDocument; webviewPanel: vscode.WebviewPanel; panel: MapPanelController }>();
+
   constructor(private readonly context: vscode.ExtensionContext) {}
+
+  /**
+   * Shows `topicPath` in the docsite view of `mapUri`: an open preview is
+   * revealed where it is and moved there; otherwise the view to open in is
+   * stored first (mapViewState.ts) and the preview opened in `viewColumn`.
+   */
+  async showTopic(mapUri: vscode.Uri, topicPath: string, viewColumn: vscode.ViewColumn): Promise<void> {
+    const open = this.openPanels.get(hostPathKey(mapUri.fsPath));
+    const document = open?.document ?? (await vscode.workspace.openTextDocument(mapUri));
+    const built = this.buildSiteManifest(document);
+    const sitePage = built.error !== undefined
+      ? topicPath
+      : sitePageFor(siteNavigableEntries(built.manifest), topicPath, hostPathKey);
+    if (open) {
+      open.webviewPanel.reveal(open.webviewPanel.viewColumn);
+      open.panel.showSitePage(sitePage);
+      return;
+    }
+    writeForDocument(this.context.globalState, MAP_VIEW_STATE_KEY, mapUri, { mode: 'site', sitePage });
+    await vscode.commands.executeCommand('vscode.openWith', mapUri, 'ditaViewer.mapPreview', { viewColumn, preview: false });
+  }
 
   async resolveCustomTextEditor(
     document: vscode.TextDocument,
@@ -160,9 +187,14 @@ export class MapViewerProvider implements vscode.CustomTextEditorProvider {
 
     const keyContextSubscription = onKeyContextChanged(() => panel.onKeyContextChanged());
 
+    const registryKey = hostPathKey(document.uri.fsPath);
+    const registered = { document, webviewPanel, panel };
+    this.openPanels.set(registryKey, registered);
+
     void panel.start();
 
     webviewPanel.onDidDispose(() => {
+      if (this.openPanels.get(registryKey) === registered) this.openPanels.delete(registryKey);
       panel.dispose();
       changeSubscription.dispose();
       referencedFilesWatcher.dispose();

@@ -75,6 +75,12 @@ The preview opens in a new column beside your source editor.
 
 > The same two-way toggle applies: inside the map reading view, the title button becomes **Back to DITA Map Source**.
 
+#### Locate in Map
+
+The **In Map** button on a topic's reading view (also **DITA: Locate in Map** in the Command Palette and the context menus) opens a ditamap the topic belongs to in Docsite view, on that topic, so you can see where it sits and what is next to it. An already open map preview is reused.
+
+The map is chosen in this order: the key context map if it contains the topic, the map you last used for this topic, the only map there is. Otherwise you are asked. Submaps are followed up to their root maps. When a map was chosen for you and others also contain the topic, a notification offers **Switch…**; **DITA: Locate in Another Map…** always asks.
+
 #### Outline Mode vs Book Mode vs Docsite Mode
 
 The map preview opens in **Outline (tree) mode** by default, showing the map's hierarchical structure. A single toolbar toggle cycles Outline → Docsite → Book → Outline; its label always names the mode you're currently in. Reopening a map brings back the view it was left in and, in Docsite mode, the topic that was open. A **reload button** (↻) in the toolbar re-renders the preview from scratch. Edits show up in the preview as you type, without saving: that includes referenced files (conref targets, key-definition maps, mapref'd maps, the topics of the book) that are open and modified in another tab.
@@ -116,6 +122,7 @@ Right-click entries the extension adds or powers, by where you right-click.
 | **DITA** submenu → DITA-OT: Transform Map… | `.ditamap` | |
 | **DITA** submenu → Find Maps Referencing This File… | both | |
 | **DITA** submenu → Reveal in Map Navigator | both | |
+| **DITA** submenu → Locate in Map / Locate in Another Map… | `.dita` | See [Locate in Map](#locate-in-map) |
 | **DITA** submenu → Open with Oxygen XML Editor | both | |
 | **DITA** submenu → Compare with Git Version… | `.dita` | |
 
@@ -127,6 +134,7 @@ The editor menu also shows **Go to Definition**, **Go to References**, **Peek** 
 - Fix Broken References… — also on a folder, which scans just that folder
 - Find Maps Referencing This File…
 - Reveal in Map Navigator
+- Locate in Map / Locate in Another Map… (`.dita`)
 - Export as HTML…
 
 **In the DITA Map sidebar tree** (right-click a row)
@@ -503,6 +511,11 @@ location for verification.
   `k` in document order. Write the qualified name (`a.k`) where two scopes
   define the same key and that surface matters.
   (`@dita-viewer/core`, `editor/keySpace.ts`, `KeyScopeIndex`)
+
+### Locate in Map
+
+- **Only the first occurrence is shown.** A topic that a map references more than once, or in different key scopes, is located at its first occurrence: the Docsite view identifies a page by its file path alone. (`src/editor/mapViewState.ts`, `sitePage`)
+- **Only maps in the open workspace are searched** (up to 1000, `node_modules` excluded), plus the key context map. A reference that is resource-only (such as a `keydef`) does not make a map a candidate.
 
 ### Custom DTDs and specialization
 

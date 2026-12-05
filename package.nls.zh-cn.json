@@ -31,6 +31,8 @@
   "command.openWithOxygen.title": "DITA：使用 Oxygen XML Editor 打开",
   "command.findReferencingMaps.title": "DITA：查找引用此文件的 Map…",
   "command.revealInMapExplorer.title": "DITA：在导航树中定位",
+  "command.locateInMap.title": "DITA：在 Map 中定位",
+  "command.locateInAnotherMap.title": "DITA：在其他 Map 中定位…",
   "command.mapExplorerOpenWithOxygen.title": "使用 Oxygen XML Editor 打开",
   "command.mapExplorerRevealInExplorer.title": "在资源管理器中定位",
   "command.mapExplorerExportHtml.title": "导出为 HTML…",

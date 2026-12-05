@@ -25,7 +25,7 @@ import { onKeyContextChanged } from './keyContext';
 import { readForDocument, writeForDocument } from './perDocumentState';
 import { affectsPanel } from './sourceOverlaySync';
 import { createSourcePreviewSyncGate } from './sourcePreviewSyncGate';
-import { MSG_CHOOSE_DITAVAL, MSG_CLEAR_DITAVAL, MSG_SET_DITAVAL } from './mapMessages';
+import { MSG_CHOOSE_DITAVAL, MSG_CLEAR_DITAVAL, MSG_LOCATE_IN_MAP, MSG_SET_DITAVAL } from './mapMessages';
 import { ditavalForDocument, extraProfilingAttrsForDocument, handleDitavalRequest, profilingAttrsChanged } from './profilingDitaval';
 import { refErrorTexts } from './refErrorTexts';
 
@@ -144,6 +144,9 @@ export class DitaViewerProvider implements vscode.CustomTextEditorProvider {
     webviewPanel.webview.onDidReceiveMessage((message) => {
       if (message.type === 'refresh') {
         requestUpdate('full');
+      } else if (message.type === MSG_LOCATE_IN_MAP) {
+        // Its map's docsite view, on this topic, as a tab in this group.
+        void vscode.commands.executeCommand('ditaViewer.locateInMap', document.uri, webviewPanel.viewColumn);
       } else if (message.type === 'scrollSync') {
         // Reveal the matching source line as the user scrolls the preview,
         // but deliberately do NOT move editor.selection here — unlike

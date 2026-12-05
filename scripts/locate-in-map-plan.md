@@ -81,6 +81,11 @@ Candidate set = the maps that reference the topic, **traced up to their root map
 - Orphan topic (no map references it): say so explicitly, never silently do nothing.
 - Known limitation: when a topic is reused several times in a map, or sits in different key scopes, `sitePage` stores only a path, so the first occurrence wins. Documented in the README limitations.
 
+As built: an open panel is moved with `MapPanelController.showSitePage` (a full site stage, applied in place) rather
+than `switchSitePage`, which assumes the webview has already moved its sidebar highlight. Invoked from a source editor
+with no reading view of the topic open, the map opens beside it. Locating does not itself open or move the source.
+The notification appears only when a map was chosen without asking.
+
 ### 4.5 Source follow (preview → source, switchable, default on)
 
 - After `MapPanelController.switchSitePage`, call a new exit callback (a new method on the host interface, so the controller stays free of vscode).
@@ -145,6 +150,6 @@ Update this table in the same patch that lands each step.
 | Step | Patch | State |
 |---|---|---|
 | 1 | Lookup improvements (root maps, selection policy, index) | done |
-| 2 | Button and locate (command, panel registry, fallback) | not started |
+| 2 | Button and locate (command, panel registry, fallback) | done |
 | 3 | Source follow and its switch | not started |
 | later | Reverse sync, source → preview (section 9) | not planned yet |

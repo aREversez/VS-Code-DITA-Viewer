@@ -531,3 +531,34 @@ describe('MapPanelController: what concerns this panel', () => {
     assert.deepStrictEqual(f.posted, []);
   });
 });
+
+describe('MapPanelController: a page the host asks for (Locate in Map)', () => {
+  const siteRender = (page: string | undefined): GeneratedMapHtml => ({ html: `<site ${page}>`, resolvedSitePage: page, stage: { page } as unknown as GeneratedMapHtml['stage'] });
+  const opened = async (stored: MapViewState): Promise<[Fake, MapPanelController]> => {
+    const f = fake({ stored, full: (_mode, page) => siteRender(page) });
+    const c = make(f);
+    await c.start();
+    return [f, c];
+  };
+
+  it('renders the whole site stage for the new page, so the sidebar highlight moves too', async () => {
+    const [f, c] = await opened({ mode: 'site', sitePage: '/m/a.dita' });
+    c.showSitePage('/m/b.dita');
+    assert.deepStrictEqual(f.posted, [{ type: MSG_SWITCH_MODE, stage: { page: '/m/b.dita' } }]);
+    assert.strictEqual(c.sitePage, '/m/b.dita');
+    assert.deepStrictEqual(f.state.stored, { mode: 'site', sitePage: '/m/b.dita' });
+  });
+
+  it('switches a panel in another mode to site view, even onto the remembered page', async () => {
+    const [f, c] = await opened({ mode: 'tree', sitePage: '/m/a.dita' });
+    c.showSitePage('/m/a.dita');
+    assert.strictEqual(c.mode, 'site');
+    assert.strictEqual(f.posted.length, 1);
+  });
+
+  it('does nothing when that page is already on screen', async () => {
+    const [f, c] = await opened({ mode: 'site', sitePage: '/m/a.dita' });
+    c.showSitePage('/m/a.dita');
+    assert.deepStrictEqual(f.posted, []);
+  });
+});

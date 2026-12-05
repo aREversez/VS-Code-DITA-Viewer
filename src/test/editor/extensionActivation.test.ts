@@ -146,6 +146,8 @@ const EXPECTED_COMMANDS: string[] = [
   'ditaViewer.openWithOxygen',
   'ditaViewer.findReferencingMaps',
   'ditaViewer.revealInMapExplorer',
+  'ditaViewer.locateInMap',
+  'ditaViewer.locateInAnotherMap',
   'ditaViewer.showRendered',
   'ditaViewer.showMapRendered',
   'ditaViewer.showSource',
@@ -205,6 +207,9 @@ const EXPECTED_REGISTRATIONS: string[] = [
   'vscode.commands.registerCommand',
   'vscode.commands.registerCommand',
   'vscode.window.registerCustomEditorProvider',
+  // Locate in Map's two commands, which need the map provider.
+  'vscode.commands.registerCommand',
+  'vscode.commands.registerCommand',
   'vscode.window.registerCustomEditorProvider',
   'vscode.commands.registerCommand',
   'vscode.commands.registerCommand',

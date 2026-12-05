@@ -96,3 +96,6 @@ export const MSG_SET_DITAVAL = 'setDitaval';
 // topic webview script from this one constant for the same typo-safety the
 // MSG_OPEN_CONREF_TARGET pair gets.
 export const MSG_OPEN_XREF_TARGET = 'openXrefTarget';
+// webview -> host, topic preview only: the toolbar button that shows this topic
+// in its map's docsite view (the ditaViewer.locateInMap command).
+export const MSG_LOCATE_IN_MAP = 'locateInMap';

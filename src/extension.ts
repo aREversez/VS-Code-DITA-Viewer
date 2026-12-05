@@ -15,6 +15,7 @@ import { resolveOxygenLaunch, buildOxygenSpawnArgs, OxygenUnsafeBatchPathError, 
 import { discoverOxygenOnThisMachine } from './editor/oxygenDiscoveryNode';
 import { registerWrapSelectionCommand } from './editor/wrapSelectionCommand';
 import { registerFindReferencingMapsCommand } from './editor/findDitaReferences';
+import { registerLocateInMapCommands } from './editor/locateInMapCommand';
 import { registerKeyContextCommand } from './editor/keyContextCommand';
 import { registerMapMembershipIndex } from './editor/mapMembershipHost';
 import { registerUnreferencedResourcesCommand } from './editor/unreferencedResourcesUi';
@@ -41,7 +42,7 @@ export function activate(context: vscode.ExtensionContext) {
   // anything can render, so the first key resolution already follows it.
   registerKeyContextCommand(context);
 
-  // Which maps reference which files, kept for "Find Maps Referencing This File".
+  // Which maps reference which files, kept for "Find Maps Referencing This File" and "Locate in Map".
   registerMapMembershipIndex(context);
 
   // Language features: go-to-definition, completion, outline symbols,
@@ -213,10 +214,13 @@ export function activate(context: vscode.ExtensionContext) {
   );
 
   // DITAMAP preview (.ditamap)
+  const mapViewer = new MapViewerProvider(context);
+  // "Locate in Map": from a topic to its place in a ditamap's docsite view
+  registerLocateInMapCommands(context, mapViewer);
   context.subscriptions.push(
     vscode.window.registerCustomEditorProvider(
       'ditaViewer.mapPreview',
-      new MapViewerProvider(context),
+      mapViewer,
       {
         webviewOptions: {
           retainContextWhenHidden: true,
