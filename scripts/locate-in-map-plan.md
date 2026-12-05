@@ -1,6 +1,6 @@
 # VS Code DITA Viewer — "Locate in Map": design record and plan
 
-Status: first version implemented (section 10); E2E cases of section 6 written and passing in a real VS Code host (`npm run test:e2e`, 45 passing); hands-on checks of section 8 outstanding · drafted 2026-12-02, reviewed 2026-12-05 against `dev` @ `7d9af45` (core 1.0.0).
+Status: first version implemented (section 10); E2E cases of section 6 written and passing in a real VS Code host (`npm run test:e2e`, 45 passing); hands-on checks of section 8 done in a real host (author + scripted run, no tuning needed) · drafted 2026-12-02, reviewed 2026-12-05 against `dev` @ `7d9af45` (core 1.0.0).
 This is a design record, not user documentation. Keep it current as the patches land (section 10); section numbers are
 stable so that commit messages and code comments can cite them.
 
@@ -126,6 +126,8 @@ Checks this feature is most likely to trip:
 - `check:cycles` and `check:analysis-ownership`: see section 2.
 
 ## 8. Risks and open points
+
+Hands-on check (2026-12-05, real host): verified by the author and by a scripted desktop run of the extension development host against `test-dita-file/manual`. Confirmed working: the Locate button on the topic preview, the QuickPick over the four root maps, landing in the site view on the requested topic with the sidebar highlight, reuse of an already open map panel (no new tab, brought to front), source follow on page switches (italic preview tab replacing the previous one, keyboard focus kept in the panel), retention of a dirty source tab while the followed topic opens as a new preview tab, and live re-rendering of unsaved edits into the panel (an invalid edit shows the render-error page until fixed). The switch menu and "Locate in Another Map…" were exercised by the author. The `preserveFocus` + `preview` combination needs no tuning.
 
 - Panel registry and reveal: medium risk; watch disposed and hidden panels (`retainContextWhenHidden`).
 - Focus and tab behaviour of source follow: needs hands-on testing; the `preserveFocus` + `preview` combination may need tuning.
