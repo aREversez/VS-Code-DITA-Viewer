@@ -135,7 +135,7 @@ Hands-on check (2026-12-05, real host): verified by the author and by a scripted
 - Windows: path comparison always through `comparablePath` / `hrefMatchesTarget`; new cases must cover case and separators.
 - Open decisions, to settle while building patch 2: the fallback notification wording and interaction; whether the switch belongs in the "Open source" menu.
 
-## 9. Second version: source → preview reverse sync (design; implementation waits for confirmation)
+## 9. Second version: source → preview reverse sync (designed 2026-12-05, implemented in three patches)
 
 Goal: when the user switches to another file in the source editor and that file is a page of the map a site panel is showing, the preview jumps to that page (similar to Oxygen's Author mode linkage). Together with 4.5 (preview → source) the two sides then follow each other.
 
@@ -197,6 +197,8 @@ Switching pages does not change the overlay; an unsaved document still shows its
 
 ### 9.8 Tests and patch split
 
+As built: the E2E cases drive the real tab switch and read the page the panel stores for the map (the per-map view state it writes on every page it shows). The sidebar-click race (click A, click B, A's source opens late) is covered by the echo guard's unit test rather than E2E, since the harness cannot operate a webview's sidebar.
+
 Patches, each applying cleanly on the latest `dev` HEAD:
 
 1. Pure pieces and their unit tests: `resolveReverseTarget`, the responder choice (visible, switch, mode, most recently active), the follow echo guard (including the click A, click B, A's source opens sequence), the switch's storage key and default.
@@ -205,11 +207,11 @@ Patches, each applying cleanly on the latest `dev` HEAD:
 
 E2E cases (same harness and scratch folder as section 6): with the switch on, activating another topic's source moves the visible preview to that page; with the switch off, nothing moves; a hidden panel is not rendered; a topic not in the map leaves the preview where it is; source follow and reverse sync both on, clicking through pages in the sidebar does not bounce the preview.
 
-### 9.9 Decisions needed, and later extensions
+### 9.9 Decisions (confirmed 2026-12-05) and later extensions
 
-1. Default off for the new switch (recommended), or on like source follow?
-2. Hidden panels ignored and not caught up on reveal (recommended), or caught up?
-3. Several visible panels: the active one, else the most recently active (recommended), or ask?
+1. Default off for the new switch.
+2. Hidden panels ignored and not caught up on reveal.
+3. Several visible panels: the active one, else the most recently active.
 4. Later, not in this version: book view (scroll to the part's anchor; book already has the anchors), and line-level scroll or cursor sync (the topic view's `highlightLine` is the reference; the site view has no equivalent yet).
 
 ## 10. Progress
@@ -222,4 +224,4 @@ Update this table in the same patch that lands each step.
 | 2 | Button and locate (command, panel registry, fallback) | done |
 | 3 | Source follow and its switch | done |
 | 4 | E2E cases of section 6 (open on topic, panel reuse, submap root, orphan, several roots + notification) | done; passing in a real VS Code host (`npm run test:e2e`) |
-| 5 | Reverse sync, source → preview (section 9), three patches | design written; decisions in 9.9 open |
+| 5 | Reverse sync, source → preview (section 9): pure pieces, controller + webview, host wiring + E2E | done; E2E in `src/test-e2e/reverseSync.test.ts`, run with `npm run test:e2e` |

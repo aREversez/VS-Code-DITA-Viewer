@@ -17,6 +17,7 @@ test-dita-file/__broken-refs-e2e*/
 test-dita-file/__fix-broken-refs-e2e*/
 test-dita-file/__providers-e2e/
 test-dita-file/__locate-e2e/
+test-dita-file/__reverse-sync-e2e/
 
 # raw Oxygen reports name files by absolute machine paths; commit the sanitized one
 test-dita-file/completeness-corpus*/*.raw.xml

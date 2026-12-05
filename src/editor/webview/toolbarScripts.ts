@@ -333,6 +333,8 @@ export function getSiteOpenSourceScript(opts: {
   navContextMsgType: string;
   followMsgType: string;
   followLabel: string;
+  syncMsgType: string;
+  syncLabel: string;
   menuLabel: string;
   openMapLabel: string;
   oxygenLabel: string;
@@ -351,7 +353,9 @@ export function getSiteOpenSourceScript(opts: {
   const buttonLabel = JSON.stringify(opts.buttonLabel);
   const buttonTitle = JSON.stringify(opts.buttonTitle);
   const followMsgType = JSON.stringify(opts.followMsgType);
+  const syncMsgType = JSON.stringify(opts.syncMsgType);
   const followItem = { local: 'toggleFollow', label: opts.followLabel };
+  const syncItem = { local: 'toggleSync', label: opts.syncLabel };
   // Groups are serialized as plain data (labels are host-supplied, trusted
   // l10n text), so building the menu in the webview never interpolates an
   // untrusted string into executable script. `action` is posted to the host;
@@ -361,6 +365,7 @@ export function getSiteOpenSourceScript(opts: {
       { action: 'openMapSource', label: opts.openMapLabel },
       { action: 'openSource', label: opts.menuLabel },
       followItem,
+      syncItem,
       { action: 'openWithOxygen', label: opts.oxygenLabel },
     ],
     [
@@ -404,11 +409,19 @@ export function getSiteOpenSourceScript(opts: {
   // (the host does it; window.__sourceFollow is this map's stored choice). A
   // site view switch only, so book view's copy of the menu leaves it out.
   var sourceFollowOn = window.__sourceFollow !== false;
+  // "Preview follows source": the other direction, off until turned on
+  // (window.__reverseSync is this map's stored choice).
+  var reverseSyncOn = window.__reverseSync === true;
   function inSiteMode() { return typeof currentMode === 'undefined' || currentMode === 'site'; }
   function runNavItem(entry, target) {
     if (entry.local === 'toggleFollow') {
       sourceFollowOn = !sourceFollowOn;
       vscode.postMessage({ type: ${followMsgType}, value: sourceFollowOn });
+      return;
+    }
+    if (entry.local === 'toggleSync') {
+      reverseSyncOn = !reverseSyncOn;
+      vscode.postMessage({ type: ${syncMsgType}, value: reverseSyncOn });
       return;
     }
     if (entry.local === 'expandAll') { setAllSiteNavCollapsed(false); return; }
@@ -426,15 +439,16 @@ export function getSiteOpenSourceScript(opts: {
         menu.appendChild(sep);
       }
       group.forEach(function(entry) {
-        var checkable = entry.local === 'toggleFollow';
+        var checkable = entry.local === 'toggleFollow' || entry.local === 'toggleSync';
+        var checked = entry.local === 'toggleSync' ? reverseSyncOn : sourceFollowOn;
         if (checkable && !inSiteMode()) return;
         var item = document.createElement('button');
         item.type = 'button';
         item.className = 'dita-img-ctxmenu-item';
-        item.textContent = (checkable && sourceFollowOn ? '\\u2713 ' : '') + entry.label;
+        item.textContent = (checkable && checked ? '\\u2713 ' : '') + entry.label;
         if (checkable) {
           item.setAttribute('role', 'menuitemcheckbox');
-          item.setAttribute('aria-checked', String(sourceFollowOn));
+          item.setAttribute('aria-checked', String(checked));
         }
         item.addEventListener('click', function(ev) {
           ev.stopPropagation();
@@ -456,7 +470,7 @@ export function getSiteOpenSourceScript(opts: {
   siteOpenSourceBtn.addEventListener('contextmenu', function(e) {
     e.preventDefault();
     e.stopPropagation();
-    openSrcCtxMenu([[${JSON.stringify(followItem)}]], null, e.clientX, e.clientY);
+    openSrcCtxMenu([[${JSON.stringify(followItem)}, ${JSON.stringify(syncItem)}]], null, e.clientX, e.clientY);
   });
   document.addEventListener('contextmenu', function(e) {
     var link = e.target && e.target.closest ? e.target.closest('.site-nav-link[data-site-target]') : null;

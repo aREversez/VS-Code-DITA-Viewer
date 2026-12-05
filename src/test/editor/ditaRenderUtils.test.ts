@@ -2259,7 +2259,7 @@ describe('toolbar scaffold/font-prefs/font-width-tag-tooltips scripts (a3\' extr
       getToolbarFontWidthTagTooltipsButtonsScript({ ...buttonsOpts, includeFontReset: true, resetFont: 'Reset font' }),
       getSiteSidebarToggleScript({ toggleTitle: 'T' }),
       getModeToggleScript({ switchModeTitle: 'T', modeOutline: 'O', modeBook: 'B', modeSite: 'S', switchModeMsgType: 'switchMode', switchingLabel: 'Switching…' }),
-      getSiteOpenSourceScript({ openSourceMsgType: 'm', navContextMsgType: 'nav', followMsgType: 'f', followLabel: 'FL', menuLabel: 'M', openMapLabel: 'OM', oxygenLabel: 'OX', revealLabel: 'RV', findUnreferencedLabel: 'FU', exportLabel: 'EX', copyTitleLabel: 'CT', copyHrefLabel: 'CH', expandAllLabel: 'EA', collapseAllLabel: 'CA', buttonLabel: 'B', buttonTitle: 'T' }),
+      getSiteOpenSourceScript({ openSourceMsgType: 'm', navContextMsgType: 'nav', followMsgType: 'f', followLabel: 'FL', syncMsgType: 's', syncLabel: 'SL', menuLabel: 'M', openMapLabel: 'OM', oxygenLabel: 'OX', revealLabel: 'RV', findUnreferencedLabel: 'FU', exportLabel: 'EX', copyTitleLabel: 'CT', copyHrefLabel: 'CH', expandAllLabel: 'EA', collapseAllLabel: 'CA', buttonLabel: 'B', buttonTitle: 'T' }),
       getProfilingFilterScript({ buttonLabel: 'F', buttonTitle: 'T', closeLabel: 'C', emptyLabel: 'E', ...ditavalOpts }),
       getSiteNavExpandCollapseAllButtonsScript({ expandAllTitle: 'E', collapseAllTitle: 'C' }),
       getSiteHistoryButtonsScript({ backLabel: 'B', backTitle: 'B', forwardLabel: 'F', forwardTitle: 'F' }),
@@ -4622,6 +4622,8 @@ describe('getSiteOpenSourceScript (sidebar Source button + row context menu)', (
     navContextMsgType: 'navContextAction',
     followMsgType: 'setSourceFollow',
     followLabel: 'Follow',
+    syncMsgType: 'setReverseSync',
+    syncLabel: 'Sync',
     menuLabel: 'Open source',
     openMapLabel: 'Open Map in Editor',
     oxygenLabel: 'Open with Oxygen',
@@ -4717,8 +4719,9 @@ describe('getSiteOpenSourceScript (sidebar Source button + row context menu)', (
     assert.ok(menu, 'a context menu was built');
     const items = menu!.children.filter((e) => e.tag === 'button');
     const seps = menu!.children.filter((e) => e.className === 'dita-img-ctxmenu-sep');
-    assert.strictEqual(items.length, 11, 'one button per menu entry');
+    assert.strictEqual(items.length, 12, 'one button per menu entry');
     assert.strictEqual(items[2].textContent, '\u2713 Follow', 'the source-follow switch sits under Open source');
+    assert.strictEqual(items[3].textContent, 'Sync', 'the preview-follows-source switch sits right after it, and starts off');
     assert.strictEqual(seps.length, 4, 'a divider between each of the 5 groups');
   });
 
@@ -4919,7 +4922,7 @@ describe('toolbar icons and alignment', () => {
 
 describe('getSiteOpenSourceScript: the "source follows page" switch', () => {
   type Menu = { children: Array<{ textContent: string; click: () => void }> };
-  const run = (initial: boolean | undefined, mode = 'site') => {
+  const run = (initial: boolean | undefined, mode = 'site', syncInitial?: boolean) => {
     const posted: Array<Record<string, unknown>> = [];
     const menus: Menu[] = [];
     const makeEl = () => {
@@ -4935,9 +4938,9 @@ describe('getSiteOpenSourceScript: the "source follows page" switch', () => {
       return el;
     };
     const document = { createElement: makeEl, querySelector: () => null, addEventListener: () => {}, body: { appendChild: (m: Menu) => menus.push(m) } };
-    const script = getSiteOpenSourceScript({ openSourceMsgType: 'o', navContextMsgType: 'n', followMsgType: 'setSourceFollow', followLabel: 'Follow', menuLabel: 'M', openMapLabel: 'OM', oxygenLabel: 'OX', revealLabel: 'RV', findUnreferencedLabel: 'FU', exportLabel: 'EX', copyTitleLabel: 'CT', copyHrefLabel: 'CH', expandAllLabel: 'EA', collapseAllLabel: 'CA', buttonLabel: 'B', buttonTitle: 'T' });
+    const script = getSiteOpenSourceScript({ openSourceMsgType: 'o', navContextMsgType: 'n', followMsgType: 'setSourceFollow', followLabel: 'Follow', syncMsgType: 'setReverseSync', syncLabel: 'Sync', menuLabel: 'M', openMapLabel: 'OM', oxygenLabel: 'OX', revealLabel: 'RV', findUnreferencedLabel: 'FU', exportLabel: 'EX', copyTitleLabel: 'CT', copyHrefLabel: 'CH', expandAllLabel: 'EA', collapseAllLabel: 'CA', buttonLabel: 'B', buttonTitle: 'T' });
     const btn = new Function('btnStyle', 'document', 'vscode', 'window', 'currentMode', script + '; return siteOpenSourceBtn;')(
-      '', document, { postMessage: (m: Record<string, unknown>) => posted.push(m) }, { innerWidth: 800, innerHeight: 600, __sourceFollow: initial }, mode,
+      '', document, { postMessage: (m: Record<string, unknown>) => posted.push(m) }, { innerWidth: 800, innerHeight: 600, __sourceFollow: initial, __reverseSync: syncInitial }, mode,
     ) as ReturnType<typeof makeEl>;
     const open = (): string[] => {
       btn.fire('contextmenu', { preventDefault: () => {}, stopPropagation: () => {}, clientX: 1, clientY: 1 });
@@ -4948,14 +4951,29 @@ describe('getSiteOpenSourceScript: the "source follows page" switch', () => {
 
   it('shows the stored state and posts each change', () => {
     const r = run(true);
-    assert.deepStrictEqual(r.open(), ['✓ Follow']);
+    assert.deepStrictEqual(r.open(), ['✓ Follow', 'Sync']);
     r.menus[0].children[0].click();
     assert.deepStrictEqual(r.posted, [{ type: 'setSourceFollow', value: false }]);
-    assert.deepStrictEqual(r.open(), ['Follow']);
+    assert.deepStrictEqual(r.open(), ['Follow', 'Sync']);
   });
 
   it('starts unchecked when turned off for this map', () => {
-    assert.deepStrictEqual(run(false).open(), ['Follow']);
+    assert.deepStrictEqual(run(false).open(), ['Follow', 'Sync']);
+  });
+
+  it('the preview-follows-source switch is off until turned on, and posts its own message', () => {
+    const r = run(true);
+    assert.deepStrictEqual(r.open(), ['✓ Follow', 'Sync'], 'off by default, unlike source follow');
+    r.menus[0].children[1].click();
+    assert.deepStrictEqual(r.posted, [{ type: 'setReverseSync', value: true }]);
+    assert.deepStrictEqual(r.open(), ['✓ Follow', '✓ Sync']);
+    r.menus[1].children[1].click();
+    assert.deepStrictEqual(r.posted.map((m) => m.value), [true, false]);
+  });
+
+  it('the two switches are independent', () => {
+    assert.deepStrictEqual(run(false, 'site', true).open(), ['Follow', '✓ Sync']);
+    assert.deepStrictEqual(run(true, 'site', true).open(), ['✓ Follow', '✓ Sync']);
   });
 
   it('is offered in site view only', () => {

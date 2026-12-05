@@ -83,6 +83,8 @@ The map is chosen in this order: the key context map if it contains the topic, t
 
 In Docsite view the source editor then follows the page: switching to a topic opens its source beside the preview, in a preview tab, while the focus stays in the preview. **Source Follows Page** turns this off and on; it is in the right-click menu of the toolbar's **Source** button and of a sidebar topic, is remembered per map and is on by default. (With VS Code's `workbench.editor.enablePreview` off, each followed topic keeps its own tab.)
 
+The other direction is **Preview Follows Source**, next to it in the same menus and **off by default**: with it on, switching to another topic in the text editor moves the visible Docsite preview of its map to that page. Only a visible preview in Docsite view that contains the topic moves; of several, the one you used last. A hidden preview is left where it is, a topic that is not in the map changes nothing, and it does not follow the cursor, only the tab. The two switches are independent and are remembered per map.
+
 #### Outline Mode vs Book Mode vs Docsite Mode
 
 The map preview opens in **Outline (tree) mode** by default, showing the map's hierarchical structure. A single toolbar toggle cycles Outline → Docsite → Book → Outline; its label always names the mode you're currently in. Reopening a map brings back the view it was left in and, in Docsite mode, the topic that was open. A **reload button** (↻) in the toolbar re-renders the preview from scratch. Edits show up in the preview as you type, without saving: that includes referenced files (conref targets, key-definition maps, mapref'd maps, the topics of the book) that are open and modified in another tab.
@@ -149,7 +151,7 @@ The editor menu also shows **Go to Definition**, **Go to References**, **Peek** 
 
 **In the reading views (webview)**
 
-- Right-click a topic in the Book/Docsite sidebar: Open Map in Editor, Open source, Source Follows Page (Docsite), Open with Oxygen XML Editor, Reveal in File Explorer, Find Unreferenced Resources…, Export as HTML…, Copy Title, Copy Href, Expand All, Collapse All.
+- Right-click a topic in the Book/Docsite sidebar: Open Map in Editor, Open source, Source Follows Page and Preview Follows Source (Docsite), Open with Oxygen XML Editor, Reveal in File Explorer, Find Unreferenced Resources…, Export as HTML…, Copy Title, Copy Href, Expand All, Collapse All.
 - Right-click an image (inline or in the enlarged view), in either the topic or the map reading view: Copy Image.
 
 ## Custom CSS

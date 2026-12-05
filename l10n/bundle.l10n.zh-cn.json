@@ -479,5 +479,6 @@
   "via {0}": "经由 {0}",
   "In Map": "定位",
   "Show this topic in its map": "在所属 Map 中显示此主题",
-  "Source Follows Page": "源文件跟随页面"
+  "Source Follows Page": "源文件跟随页面",
+  "Preview Follows Source": "预览跟随源文件"
 }

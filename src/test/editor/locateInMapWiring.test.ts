@@ -1,7 +1,7 @@
 import * as assert from 'assert';
 import { readFileSync } from 'fs';
 import { join } from 'path';
-import { sitePageFor } from '../../editor/locateMapPage';
+import { manifestPageFor, sitePageFor } from '../../editor/locateMapPage';
 
 // dist-test/test/editor -> repo root is three levels up. The provider and the
 // topic script import `vscode`, so their wiring is asserted on the source text.
@@ -14,6 +14,13 @@ describe('Locate in Map', () => {
     const key = (p: string): string => p.toLowerCase();
     assert.strictEqual(sitePageFor(entries, '/m/topics/intro.dita', key), '/m/Topics/Intro.dita');
     assert.strictEqual(sitePageFor(entries, '/m/other.dita', key), '/m/other.dita');
+  });
+
+  it('tells a file the manifest has from one it does not (the reverse sync needs the difference)', () => {
+    const entries = [{ absPath: '/m/Topics/Intro.dita' }];
+    const key = (p: string): string => p.toLowerCase();
+    assert.strictEqual(manifestPageFor(entries, '/m/topics/intro.dita', key), '/m/Topics/Intro.dita');
+    assert.strictEqual(manifestPageFor(entries, '/m/other.dita', key), undefined);
   });
 
   it('puts the button on the topic toolbar and routes it to the command', () => {

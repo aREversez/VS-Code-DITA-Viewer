@@ -207,6 +207,9 @@ const EXPECTED_REGISTRATIONS: string[] = [
   'vscode.commands.registerCommand',
   'vscode.commands.registerCommand',
   'vscode.window.registerCustomEditorProvider',
+  // The map provider is built here; its constructor listens for the editor
+  // switching topics ("preview follows source", reverseSync.ts).
+  'vscode.window.onDidChangeActiveTextEditor',
   // Locate in Map's two commands, which need the map provider.
   'vscode.commands.registerCommand',
   'vscode.commands.registerCommand',
