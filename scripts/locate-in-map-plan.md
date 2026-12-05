@@ -1,6 +1,6 @@
 # VS Code DITA Viewer — "Locate in Map": design record and plan
 
-Status: planned, not started · drafted 2026-12-02, reviewed 2026-12-05 against `dev` @ `7d9af45` (core 1.0.0).
+Status: in progress (section 10) · drafted 2026-12-02, reviewed 2026-12-05 against `dev` @ `7d9af45` (core 1.0.0).
 This is a design record, not user documentation. Keep it current as the patches land (section 10); section numbers are
 stable so that commit messages and code comments can cite them.
 
@@ -144,7 +144,7 @@ Update this table in the same patch that lands each step.
 
 | Step | Patch | State |
 |---|---|---|
-| 1 | Lookup improvements (root maps, selection policy, index) | not started |
+| 1 | Lookup improvements (root maps, selection policy, index) | done |
 | 2 | Button and locate (command, panel registry, fallback) | not started |
 | 3 | Source follow and its switch | not started |
 | later | Reverse sync, source → preview (section 9) | not planned yet |

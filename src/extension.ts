@@ -16,6 +16,7 @@ import { discoverOxygenOnThisMachine } from './editor/oxygenDiscoveryNode';
 import { registerWrapSelectionCommand } from './editor/wrapSelectionCommand';
 import { registerFindReferencingMapsCommand } from './editor/findDitaReferences';
 import { registerKeyContextCommand } from './editor/keyContextCommand';
+import { registerMapMembershipIndex } from './editor/mapMembershipHost';
 import { registerUnreferencedResourcesCommand } from './editor/unreferencedResourcesUi';
 import { registerCompletenessCommand } from './editor/completenessCheckUi';
 import { registerRefRenameParticipant, computeRenameEditsForTesting } from './editor/refRenameParticipant';
@@ -39,6 +40,9 @@ export function activate(context: vscode.ExtensionContext) {
   // Key context map (Oxygen's DITA Maps Manager "context"): restored before
   // anything can render, so the first key resolution already follows it.
   registerKeyContextCommand(context);
+
+  // Which maps reference which files, kept for "Find Maps Referencing This File".
+  registerMapMembershipIndex(context);
 
   // Language features: go-to-definition, completion, outline symbols,
   // broken-reference diagnostics (items shared by .dita and .ditamap)
