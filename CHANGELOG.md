@@ -4,6 +4,7 @@
 
 ### Features
 
+- **The source follows the page in Docsite view.** Switching pages opens that topic's source beside the preview, in a preview tab and without taking the focus. It is on by default; **Source Follows Page**, in the right-click menu of the **Source** button or a sidebar topic, turns it off per map.
 - **Locate a topic in its map.** A new **In Map** button on the topic reading view (and **DITA: Locate in Map**) opens the ditamap the topic belongs to in Docsite view, on that topic, reusing the map preview if it is already open. The key context map wins, then the map last used for the topic; with several candidates you are asked, and **DITA: Locate in Another Map…** or the notification's **Switch…** picks a different one.
 - **"Find Maps Referencing This File" no longer re-reads every map each time.** The workspace's ditamaps are read once and kept, and a map is read again only after it, or a map it takes keys from, changes. Unsaved edits to a map now count.
 - **The completeness check reads subject schemes.** With *Report attributes and values that conflict with profiling preferences* on, a profiling value that a map's subject scheme does not allow is an error (*Values the subject scheme rejects*), and the scheme's values are used in place of the preference list for that attribute. Keys that a scheme's `<subjectdef>` defines are no longer listed as unreferenced.

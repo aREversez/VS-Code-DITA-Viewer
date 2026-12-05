@@ -1,6 +1,6 @@
 # VS Code DITA Viewer — "Locate in Map": design record and plan
 
-Status: in progress (section 10) · drafted 2026-12-02, reviewed 2026-12-05 against `dev` @ `7d9af45` (core 1.0.0).
+Status: first version implemented (section 10); E2E cases of section 6 and hands-on checks of section 8 outstanding · drafted 2026-12-02, reviewed 2026-12-05 against `dev` @ `7d9af45` (core 1.0.0).
 This is a design record, not user documentation. Keep it current as the patches land (section 10); section numbers are
 stable so that commit messages and code comments can cite them.
 
@@ -96,6 +96,10 @@ The notification appears only when a map was chosen without asking.
 - Follow applies only to topics in the manifest; the home page (`SITE_HOME_TARGET`) and non-DITA targets do not follow.
 - If the source side has unsaved changes, following only moves that tab to the background; nothing is lost and no prompt is shown.
 
+As built: the toolbar's Source button has no menu of its own, so the checkable item sits in the sidebar row menu
+(site view only) and in a one-item menu on right-clicking that button. Only one editor open runs at a time and the
+newest waiting page wins (`sourceFollow.ts`). A page the host moves to (locating) is not followed.
+
 ## 5. Patch split (recommended; delivered as `git format-patch`, each applying cleanly on the latest dev HEAD)
 
 1. **Lookup improvements** (mostly vscode-free): root-map tracing, selection policy as pure functions, index and invalidation; `findReferencingMaps` moves to the new index. Mainly unit tests.
@@ -151,5 +155,5 @@ Update this table in the same patch that lands each step.
 |---|---|---|
 | 1 | Lookup improvements (root maps, selection policy, index) | done |
 | 2 | Button and locate (command, panel registry, fallback) | done |
-| 3 | Source follow and its switch | not started |
+| 3 | Source follow and its switch | done |
 | later | Reverse sync, source → preview (section 9) | not planned yet |

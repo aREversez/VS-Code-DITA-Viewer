@@ -9,13 +9,14 @@ import {
   trackSourceReads,
 } from '@dita-viewer/core/internal';
 import { openSourceBesidePreview } from './sourceEditorOpener';
+import { latestOnly, readSourceFollow, writeSourceFollow } from './sourceFollow';
 import { discoverTemplates, discoverTemplateRoots, templateDisplayName, templateWantsOutline, SiteTemplate, TemplateRoot } from './siteTemplates';
 import { buildTemplateStyleText, templateBodyAttrs, templateDataAttr } from './templateStyle';
 import { mapTitleFromXml, renderChrome, wrapShell } from './templateChrome';
 import { TEMPLATE_SELECTION_KEY, parseTemplateSelection, withTemplate, pickTemplate } from './templateSelection';
 import { readFileSync } from 'fs';
 import { getMapWebviewScript } from './webview/mapScript';
-import { MSG_BOOK_SEARCH, MSG_BOOK_SEARCH_RESULTS, MSG_CHOOSE_DITAVAL, MSG_CLEAR_DITAVAL, MSG_NAV_CONTEXT, MSG_OPEN_TOPIC_SOURCE, MSG_REQUEST_FULL_RENDER, MSG_SET_DITAVAL, MSG_SET_FONT_PREFS, MSG_SET_NAV_COLLAPSED, MSG_SET_TAG_TOOLTIPS, MSG_SET_TEMPLATE, MSG_SET_WIDTH_SELECTION, MSG_SWITCH_SITE_PAGE } from './mapMessages';
+import { MSG_BOOK_SEARCH, MSG_BOOK_SEARCH_RESULTS, MSG_CHOOSE_DITAVAL, MSG_CLEAR_DITAVAL, MSG_NAV_CONTEXT, MSG_OPEN_TOPIC_SOURCE, MSG_REQUEST_FULL_RENDER, MSG_SET_DITAVAL, MSG_SET_FONT_PREFS, MSG_SET_NAV_COLLAPSED, MSG_SET_SOURCE_FOLLOW, MSG_SET_TAG_TOOLTIPS, MSG_SET_TEMPLATE, MSG_SET_WIDTH_SELECTION, MSG_SWITCH_SITE_PAGE } from './mapMessages';
 import { MSG_OPEN_CONREF_TARGET, parseConrefJumpMessage } from './conrefJump';
 import { openConrefTarget } from './conrefJumpCommand';
 import { renderBookParts, wrapBookParts, escapeHtml, escapeAttr, expandDitamapRefs, decodeHrefPart, openHrefTarget, buildBookNavManifest, siteNavigableEntries, renderSiteNavTreeHtml, wrapSiteNavTreeHtml, getInitialSidebarBodyClass, renderTopicCached, sitePageKeyScope, makeFileTitleResolver, makeFileTopicTypeResolver, DocsiteNavEntry, SITE_HOME_TARGET, buildSiteHomeTiles, renderSiteHomeHtml } from './ditaRenderUtils';
@@ -208,8 +209,12 @@ export class MapViewerProvider implements vscode.CustomTextEditorProvider {
   /** What a panel's controller needs from the editor: rendering, the webview and the stored view. */
   private panelHost(document: vscode.TextDocument, webviewPanel: vscode.WebviewPanel): MapPanelHost {
     const webview = webviewPanel.webview;
+    const follow = latestOnly((absPath: string) =>
+      openSourceBesidePreview(vscode.Uri.file(absPath), webviewPanel.viewColumn, undefined, { preserveFocus: true, preview: true }));
     return {
       isVisible: () => webviewPanel.visible,
+      sourceFollowEnabled: () => readSourceFollow(this.context.globalState, document.uri),
+      followSource: follow,
       setHtml: (html) => {
         webview.html = html;
       },
@@ -483,6 +488,8 @@ export class MapViewerProvider implements vscode.CustomTextEditorProvider {
       }
     } else if (message.type === MSG_SET_TAG_TOOLTIPS) {
       this.context.globalState.update(TAG_TOOLTIPS_KEY, message.value === true);
+    } else if (message.type === MSG_SET_SOURCE_FOLLOW) {
+      writeSourceFollow(this.context.globalState, document.uri, message.value === true);
     } else if (message.type === MSG_SET_NAV_COLLAPSED) {
       // Full-set replace, matching what reportSiteNavCollapseState always
       // sends (see its own comment) -- never a merge with the previous
@@ -962,7 +969,7 @@ ${templateStyle}
 </head>
 <body class="${bodyClass}"${templateBody.attrs}>
 ${shell.html}
-<script nonce="${nonce}">window.__fontPrefs=${fontPrefsJson};window.__widthSelection=${widthSelectionJson};window.__tagTooltips=${tagTooltipsJson};window.__ditaval=${ditavalJson};window.__mapTitle=${mapTitleJson};</script>
+<script nonce="${nonce}">window.__fontPrefs=${fontPrefsJson};window.__widthSelection=${widthSelectionJson};window.__tagTooltips=${tagTooltipsJson};window.__ditaval=${ditavalJson};window.__mapTitle=${mapTitleJson};window.__sourceFollow=${readSourceFollow(this.context.globalState, document.uri)};</script>
 <script nonce="${nonce}">${script}</script>
 </body>
 </html>`,

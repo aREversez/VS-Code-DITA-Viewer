@@ -47,6 +47,27 @@ export function chooseSourcePlacement<K>(
   return { kind: 'group', key: others[0].key };
 }
 
+/** How the source editor is to be opened, beyond where. */
+export interface SourceOpenBehavior {
+  /** Leave focus where it is (the preview the reader is clicking in). */
+  preserveFocus?: boolean;
+  /** An italic preview tab, replaced by the next one. */
+  preview?: boolean;
+}
+
+/**
+ * The options for the open. Without a behavior they are what "Open source" has
+ * always used: a kept tab that takes the focus.
+ */
+export function sourceOpenOptions<C, S>(viewColumn: C, selection: S, behavior: SourceOpenBehavior = {}) {
+  return {
+    viewColumn,
+    preview: behavior.preview === true,
+    selection,
+    ...(behavior.preserveFocus ? { preserveFocus: true } : {}),
+  };
+}
+
 /** Moves `key` to the front of a most-recent-first list, without mutating it. */
 export function touchRecent<K>(recent: readonly K[], key: K): K[] {
   return [key, ...recent.filter((k) => k !== key)];

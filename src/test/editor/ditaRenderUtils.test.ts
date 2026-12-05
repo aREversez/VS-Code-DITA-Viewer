@@ -2259,7 +2259,7 @@ describe('toolbar scaffold/font-prefs/font-width-tag-tooltips scripts (a3\' extr
       getToolbarFontWidthTagTooltipsButtonsScript({ ...buttonsOpts, includeFontReset: true, resetFont: 'Reset font' }),
       getSiteSidebarToggleScript({ toggleTitle: 'T' }),
       getModeToggleScript({ switchModeTitle: 'T', modeOutline: 'O', modeBook: 'B', modeSite: 'S', switchModeMsgType: 'switchMode', switchingLabel: 'Switching…' }),
-      getSiteOpenSourceScript({ openSourceMsgType: 'm', navContextMsgType: 'nav', menuLabel: 'M', openMapLabel: 'OM', oxygenLabel: 'OX', revealLabel: 'RV', findUnreferencedLabel: 'FU', exportLabel: 'EX', copyTitleLabel: 'CT', copyHrefLabel: 'CH', expandAllLabel: 'EA', collapseAllLabel: 'CA', buttonLabel: 'B', buttonTitle: 'T' }),
+      getSiteOpenSourceScript({ openSourceMsgType: 'm', navContextMsgType: 'nav', followMsgType: 'f', followLabel: 'FL', menuLabel: 'M', openMapLabel: 'OM', oxygenLabel: 'OX', revealLabel: 'RV', findUnreferencedLabel: 'FU', exportLabel: 'EX', copyTitleLabel: 'CT', copyHrefLabel: 'CH', expandAllLabel: 'EA', collapseAllLabel: 'CA', buttonLabel: 'B', buttonTitle: 'T' }),
       getProfilingFilterScript({ buttonLabel: 'F', buttonTitle: 'T', closeLabel: 'C', emptyLabel: 'E', ...ditavalOpts }),
       getSiteNavExpandCollapseAllButtonsScript({ expandAllTitle: 'E', collapseAllTitle: 'C' }),
       getSiteHistoryButtonsScript({ backLabel: 'B', backTitle: 'B', forwardLabel: 'F', forwardTitle: 'F' }),
@@ -4620,6 +4620,8 @@ describe('getSiteOpenSourceScript (sidebar Source button + row context menu)', (
   const opts = {
     openSourceMsgType: 'openTopicSource',
     navContextMsgType: 'navContextAction',
+    followMsgType: 'setSourceFollow',
+    followLabel: 'Follow',
     menuLabel: 'Open source',
     openMapLabel: 'Open Map in Editor',
     oxygenLabel: 'Open with Oxygen',
@@ -4715,7 +4717,8 @@ describe('getSiteOpenSourceScript (sidebar Source button + row context menu)', (
     assert.ok(menu, 'a context menu was built');
     const items = menu!.children.filter((e) => e.tag === 'button');
     const seps = menu!.children.filter((e) => e.className === 'dita-img-ctxmenu-sep');
-    assert.strictEqual(items.length, 10, 'one button per menu entry');
+    assert.strictEqual(items.length, 11, 'one button per menu entry');
+    assert.strictEqual(items[2].textContent, '\u2713 Follow', 'the source-follow switch sits under Open source');
     assert.strictEqual(seps.length, 4, 'a divider between each of the 5 groups');
   });
 
@@ -4911,5 +4914,51 @@ describe('toolbar icons and alignment', () => {
   it('the template dropdown centers its displayed value like the width dropdown', () => {
     const script = getTemplateSelectScript({ msgType: 'setTemplate', title: 'T', noneLabel: 'None', options: [], selected: '' });
     assert.ok(script.includes('text-align:center;text-align-last:center;'));
+  });
+});
+
+describe('getSiteOpenSourceScript: the "source follows page" switch', () => {
+  type Menu = { children: Array<{ textContent: string; click: () => void }> };
+  const run = (initial: boolean | undefined, mode = 'site') => {
+    const posted: Array<Record<string, unknown>> = [];
+    const menus: Menu[] = [];
+    const makeEl = () => {
+      const listeners: Record<string, (e: unknown) => void> = {};
+      const el = {
+        className: '', textContent: '', style: {}, children: [] as unknown[], offsetWidth: 0, offsetHeight: 0,
+        setAttribute: () => {}, remove: () => {}, contains: () => false,
+        appendChild(c: unknown) { el.children.push(c); return c; },
+        addEventListener: (evt: string, fn: (e: unknown) => void) => { listeners[evt] = fn; },
+        click: () => listeners.click({ stopPropagation: () => {} }),
+        fire: (evt: string, e: unknown) => listeners[evt](e),
+      };
+      return el;
+    };
+    const document = { createElement: makeEl, querySelector: () => null, addEventListener: () => {}, body: { appendChild: (m: Menu) => menus.push(m) } };
+    const script = getSiteOpenSourceScript({ openSourceMsgType: 'o', navContextMsgType: 'n', followMsgType: 'setSourceFollow', followLabel: 'Follow', menuLabel: 'M', openMapLabel: 'OM', oxygenLabel: 'OX', revealLabel: 'RV', findUnreferencedLabel: 'FU', exportLabel: 'EX', copyTitleLabel: 'CT', copyHrefLabel: 'CH', expandAllLabel: 'EA', collapseAllLabel: 'CA', buttonLabel: 'B', buttonTitle: 'T' });
+    const btn = new Function('btnStyle', 'document', 'vscode', 'window', 'currentMode', script + '; return siteOpenSourceBtn;')(
+      '', document, { postMessage: (m: Record<string, unknown>) => posted.push(m) }, { innerWidth: 800, innerHeight: 600, __sourceFollow: initial }, mode,
+    ) as ReturnType<typeof makeEl>;
+    const open = (): string[] => {
+      btn.fire('contextmenu', { preventDefault: () => {}, stopPropagation: () => {}, clientX: 1, clientY: 1 });
+      return menus[menus.length - 1].children.map((c) => c.textContent);
+    };
+    return { posted, menus, open };
+  };
+
+  it('shows the stored state and posts each change', () => {
+    const r = run(true);
+    assert.deepStrictEqual(r.open(), ['✓ Follow']);
+    r.menus[0].children[0].click();
+    assert.deepStrictEqual(r.posted, [{ type: 'setSourceFollow', value: false }]);
+    assert.deepStrictEqual(r.open(), ['Follow']);
+  });
+
+  it('starts unchecked when turned off for this map', () => {
+    assert.deepStrictEqual(run(false).open(), ['Follow']);
+  });
+
+  it('is offered in site view only', () => {
+    assert.deepStrictEqual(run(true, 'book').open(), []);
   });
 });

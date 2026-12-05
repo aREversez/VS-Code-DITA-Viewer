@@ -81,6 +81,8 @@ The **In Map** button on a topic's reading view (also **DITA: Locate in Map** in
 
 The map is chosen in this order: the key context map if it contains the topic, the map you last used for this topic, the only map there is. Otherwise you are asked. Submaps are followed up to their root maps. When a map was chosen for you and others also contain the topic, a notification offers **Switch…**; **DITA: Locate in Another Map…** always asks.
 
+In Docsite view the source editor then follows the page: switching to a topic opens its source beside the preview, in a preview tab, while the focus stays in the preview. **Source Follows Page** turns this off and on; it is in the right-click menu of the toolbar's **Source** button and of a sidebar topic, is remembered per map and is on by default. (With VS Code's `workbench.editor.enablePreview` off, each followed topic keeps its own tab.)
+
 #### Outline Mode vs Book Mode vs Docsite Mode
 
 The map preview opens in **Outline (tree) mode** by default, showing the map's hierarchical structure. A single toolbar toggle cycles Outline → Docsite → Book → Outline; its label always names the mode you're currently in. Reopening a map brings back the view it was left in and, in Docsite mode, the topic that was open. A **reload button** (↻) in the toolbar re-renders the preview from scratch. Edits show up in the preview as you type, without saving: that includes referenced files (conref targets, key-definition maps, mapref'd maps, the topics of the book) that are open and modified in another tab.
@@ -147,7 +149,7 @@ The editor menu also shows **Go to Definition**, **Go to References**, **Peek** 
 
 **In the reading views (webview)**
 
-- Right-click a topic in the Book/Docsite sidebar: Open Map in Editor, Open source, Open with Oxygen XML Editor, Reveal in File Explorer, Find Unreferenced Resources…, Export as HTML…, Copy Title, Copy Href, Expand All, Collapse All.
+- Right-click a topic in the Book/Docsite sidebar: Open Map in Editor, Open source, Source Follows Page (Docsite), Open with Oxygen XML Editor, Reveal in File Explorer, Find Unreferenced Resources…, Export as HTML…, Copy Title, Copy Href, Expand All, Collapse All.
 - Right-click an image (inline or in the enlarged view), in either the topic or the map reading view: Copy Image.
 
 ## Custom CSS

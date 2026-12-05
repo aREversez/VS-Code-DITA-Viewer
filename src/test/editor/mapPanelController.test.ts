@@ -24,14 +24,15 @@ interface Fake {
   stored: MapViewState[];
   rendered: string[];
   calls: string[];
+  followed: string[];
   timers: Array<() => void>;
-  state: { visible: boolean; stored: MapViewState | undefined; full: (mode: string, page: string | undefined) => GeneratedMapHtml; content: (mode: string, page?: string) => RenderedMapContent; manifest: SiteManifestCache | undefined; topic: (page: string) => { html?: string; error?: string } };
+  state: { visible: boolean; stored: MapViewState | undefined; full: (mode: string, page: string | undefined) => GeneratedMapHtml; content: (mode: string, page?: string) => RenderedMapContent; manifest: SiteManifestCache | undefined; topic: (page: string) => { html?: string; error?: string }; follow: boolean };
   scheduler: PanelScheduler;
 }
 
 function fake(init: Partial<Fake['state']> = {}): Fake {
   const f: Fake = {
-    html: [], posted: [], stored: [], rendered: [], calls: [], timers: [],
+    html: [], posted: [], stored: [], rendered: [], calls: [], followed: [], timers: [],
     state: {
       visible: true,
       stored: undefined,
@@ -39,6 +40,7 @@ function fake(init: Partial<Fake['state']> = {}): Fake {
       content: (mode) => ({ html: `<content ${mode}>` }),
       manifest: undefined,
       topic: (page) => ({ html: `<topic ${page}>` }),
+      follow: true,
       ...init,
     },
     host: undefined as unknown as MapPanelHost,
@@ -55,6 +57,8 @@ function fake(init: Partial<Fake['state']> = {}): Fake {
     loadSiteManifest: () => f.state.manifest,
     renderSiteHome: () => '<home>',
     renderSiteTopic: (page) => f.state.topic(page) as { html: string },
+    sourceFollowEnabled: () => f.state.follow,
+    followSource: (p) => { f.followed.push(p); },
     readViewState: () => f.state.stored,
     writeViewState: (s) => { f.stored.push(s); f.state.stored = s; },
     recordRenderedHtml: (h) => { f.rendered.push(h); },
@@ -560,5 +564,52 @@ describe('MapPanelController: a page the host asks for (Locate in Map)', () => {
     const [f, c] = await opened({ mode: 'site', sitePage: '/m/a.dita' });
     c.showSitePage('/m/a.dita');
     assert.deepStrictEqual(f.posted, []);
+  });
+});
+
+describe('MapPanelController: the source follows a page switch', () => {
+  const pages = ['/m/a.dita', '/m/b.dita', '/m/c.md'];
+  const opened = async (init: Partial<Fake['state']> = {}): Promise<[Fake, MapPanelController]> => {
+    const f = fake({
+      stored: { mode: 'site', sitePage: pages[0] },
+      full: () => ({ html: '<site>', resolvedSitePage: pages[0], siteManifest: manifest(...pages).manifest, siteKeyMap: new Map(), siteBookMembers: new Set(pages) }),
+      ...init,
+    });
+    const c = make(f);
+    await c.start();
+    return [f, c];
+  };
+
+  it('fires for a topic of the manifest, not on the first render', async () => {
+    const [f, c] = await opened();
+    assert.deepStrictEqual(f.followed, []);
+    c.switchSitePage(pages[1]);
+    assert.deepStrictEqual(f.followed, [pages[1]]);
+  });
+
+  it('does not fire when the switch is off', async () => {
+    const [f, c] = await opened({ follow: false });
+    c.switchSitePage(pages[1]);
+    assert.deepStrictEqual(f.followed, []);
+  });
+
+  it('does not fire for the home page, a target outside the manifest or a non-DITA one', async () => {
+    const [f, c] = await opened();
+    c.switchSitePage(SITE_HOME_TARGET);
+    c.switchSitePage('/m/outside.dita');
+    c.switchSitePage(pages[2]);
+    assert.deepStrictEqual(f.followed, []);
+  });
+
+  it('does not fire for a page that failed to render', async () => {
+    const [f, c] = await opened({ topic: () => ({ error: 'broken' }) });
+    c.switchSitePage(pages[1]);
+    assert.deepStrictEqual(f.followed, []);
+  });
+
+  it('does not fire for a page the host moved to (Locate in Map)', async () => {
+    const [f, c] = await opened();
+    c.showSitePage(pages[1]);
+    assert.deepStrictEqual(f.followed, []);
   });
 });

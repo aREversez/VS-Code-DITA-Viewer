@@ -99,3 +99,6 @@ export const MSG_OPEN_XREF_TARGET = 'openXrefTarget';
 // webview -> host, topic preview only: the toolbar button that shows this topic
 // in its map's docsite view (the ditaViewer.locateInMap command).
 export const MSG_LOCATE_IN_MAP = 'locateInMap';
+// webview -> host, map preview only: the "source follows page" switch in the
+// site view's source menu, stored per map (sourceFollow.ts).
+export const MSG_SET_SOURCE_FOLLOW = 'setSourceFollow';

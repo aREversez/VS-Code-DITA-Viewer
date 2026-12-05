@@ -15,7 +15,7 @@ import { getBookSearchScript } from '../bookSearchIndex';
 import { sharedWebviewStrings } from '../webviewL10n';
 import { getConrefJumpScript } from './conrefJumpScript';
 import { getContentSwapRefreshScript } from './contentSwapScript';
-import { MSG_BOOK_SEARCH, MSG_BOOK_SEARCH_RESULTS, MSG_CHOOSE_DITAVAL, MSG_CLEAR_DITAVAL, MSG_NAV_CONTEXT, MSG_OPEN_CONREF_TARGET, MSG_OPEN_TOPIC_SOURCE, MSG_PATCH_CONTENT, MSG_REQUEST_FULL_RENDER, MSG_SET_DITAVAL, MSG_SET_FONT_PREFS, MSG_SET_NAV_COLLAPSED, MSG_SET_TAG_TOOLTIPS, MSG_SET_TEMPLATE, MSG_SET_WIDTH_SELECTION, MSG_SWITCH_MODE, MSG_SWITCH_SITE_PAGE, MSG_UPDATE_CONTENT, MSG_UPDATE_SIDEBAR } from '../mapMessages';
+import { MSG_BOOK_SEARCH, MSG_BOOK_SEARCH_RESULTS, MSG_CHOOSE_DITAVAL, MSG_CLEAR_DITAVAL, MSG_NAV_CONTEXT, MSG_OPEN_CONREF_TARGET, MSG_OPEN_TOPIC_SOURCE, MSG_PATCH_CONTENT, MSG_REQUEST_FULL_RENDER, MSG_SET_DITAVAL, MSG_SET_FONT_PREFS, MSG_SET_NAV_COLLAPSED, MSG_SET_SOURCE_FOLLOW, MSG_SET_TAG_TOOLTIPS, MSG_SET_TEMPLATE, MSG_SET_WIDTH_SELECTION, MSG_SWITCH_MODE, MSG_SWITCH_SITE_PAGE, MSG_UPDATE_CONTENT, MSG_UPDATE_SIDEBAR } from '../mapMessages';
 
 export function getMapWebviewScript(
   templateOptions: ReadonlyArray<{ value: string; label: string }>,
@@ -41,6 +41,7 @@ export function getMapWebviewScript(
     siteOpenSource: vscode.l10n.t('Source'),
     siteOpenSourceTitle: vscode.l10n.t('Open this topic\'s source in the editor'),
     siteOpenSourceMenu: vscode.l10n.t('Open source'),
+    siteSourceFollow: vscode.l10n.t('Source Follows Page'),
     // Book/Site sidebar row context-menu labels (see getSiteOpenSourceScript).
     // "Open source" above is reused for that menu's second item; the rest are
     // menu-only. Titles match the native DITA Map tree's context menu where an
@@ -215,6 +216,8 @@ export function getMapWebviewScript(
   ${getSiteOpenSourceScript({
     openSourceMsgType: MSG_OPEN_TOPIC_SOURCE,
     navContextMsgType: MSG_NAV_CONTEXT,
+    followMsgType: MSG_SET_SOURCE_FOLLOW,
+    followLabel: L.siteSourceFollow,
     menuLabel: L.siteOpenSourceMenu,
     openMapLabel: L.navMenuOpenMap,
     oxygenLabel: L.navMenuOpenWithOxygen,

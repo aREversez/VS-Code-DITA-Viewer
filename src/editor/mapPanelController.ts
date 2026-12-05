@@ -43,6 +43,10 @@ export interface MapPanelHost {
     /** The key scopes the page's entry sits in (sitePageKeyScope). */
     keyScope?: string[][],
   ): { html: string; error?: undefined } | { html?: undefined; error: string };
+  /** Whether the source editor is to follow this panel's page switches. */
+  sourceFollowEnabled(): boolean;
+  /** Brings a topic's source up beside the preview, leaving the focus here. */
+  followSource(absPath: string): void;
   readViewState(): MapViewState | undefined;
   writeViewState(state: MapViewState): void;
   /** What the panel last put on screen, kept for tests and diagnostics. */
@@ -256,7 +260,11 @@ export class MapPanelController {
   switchSitePage(target: string): void {
     if (!target || target === this.currentSitePage) return;
     this.currentSitePage = target;
-    this.postSitePageUpdate();
+    const shown = this.postSitePageUpdate();
+    // Only a topic of the manifest that actually came up: not the home page,
+    // not a target the render replaced with another page or with an error.
+    if (shown !== target || target === SITE_HOME_TARGET || !/\.(dita|xml)$/i.test(target)) return;
+    if (this.host.sourceFollowEnabled()) this.host.followSource(target);
   }
 
   // ── rendering ──────────────────────────────────────────────────────────
@@ -374,8 +382,10 @@ export class MapPanelController {
    * loadSiteManifest is still here as a defensive fallback for the case this
    * fires with no prior full render (shouldn't happen: entering site mode
    * always goes through updateWebview first), not the normal path.
+   *
+   * Returns the page it put on screen, or undefined when it did not post one.
    */
-  private postSitePageUpdate(): void {
+  private postSitePageUpdate(): string | undefined {
     if (this.disposed) return;
     const site = this.siteManifestCache ?? this.host.loadSiteManifest();
     if (!site || site.manifest.length === 0) {
@@ -405,7 +415,7 @@ export class MapPanelController {
       // No topic file was read for the home page itself.
       this.pageDependencies = new Set();
       this.rememberView();
-      return;
+      return resolvedSitePage;
     }
     const tracked = trackSourceReads(() => this.host.renderSiteTopic(resolvedSitePage, site.keyMap, site.bookMembers, sitePageKeyScope(site.manifest, resolvedSitePage)));
     const topic = tracked.result;
@@ -424,6 +434,7 @@ export class MapPanelController {
     this.pageDependencies = tracked.files;
     this.dependencies = new Set([...(this.dependencies ?? []), ...tracked.files]);
     this.rememberView();
+    return resolvedSitePage;
   }
 
   /**
