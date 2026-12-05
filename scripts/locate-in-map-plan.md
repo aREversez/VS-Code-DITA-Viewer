@@ -135,19 +135,82 @@ Hands-on check (2026-12-05, real host): verified by the author and by a scripted
 - Windows: path comparison always through `comparablePath` / `hrefMatchesTarget`; new cases must cover case and separators.
 - Open decisions, to settle while building patch 2: the fallback notification wording and interaction; whether the switch belongs in the "Open source" menu.
 
-## 9. Second version (recorded, not in the first version): source → preview reverse sync
+## 9. Second version: source → preview reverse sync (design; implementation waits for confirmation)
 
-Goal: when the user switches to another file in the source editor and it belongs to the map shown in a site panel, the preview jumps to that page (similar to Oxygen's Author mode linkage).
+Goal: when the user switches to another file in the source editor and that file is a page of the map a site panel is showing, the preview jumps to that page (similar to Oxygen's Author mode linkage). Together with 4.5 (preview → source) the two sides then follow each other.
 
-Design notes
+Scope: site view only; `.dita` / `.xml` topics only; tab switches only. Out of scope: cursor-line or scroll linkage, book view (a later extension, see 9.9), the Map Explorer reveal (stays a separate feature).
 
-- Trigger: `onDidChangeActiveTextEditor` (tab switch), only for `.dita` files in the manifest. Cursor-line linkage is not part of this.
-- **Echo protection.** Preview switch → source follows → "source switched to this file" → preview switches again. Needs a gate in the spirit of `sourcePreviewSyncGate` (two independent windows, each silencing only its own kind of echo), plus a short circuit when the target is already the current page.
-- Who responds: the same file can sit in the manifest of several open map panels. Only a **visible** panel with sync enabled responds; with several, the most recently active one.
-- Interruption: source-side switches must not pull the preview away while the user is browsing it. Recommend a separate switch for reverse sync, default off, stored apart from the first version's "source follow" switch.
-- Dirty state and overlay: switching pages does not alter the overlay; an unsaved document still shows its unsaved content.
-- Optional extensions: link with the Map Explorer reveal (`ditaViewer.revealInMapExplorer`); line-level scroll/cursor sync (the topic view's `highlightLine` mechanism is a reference; the site view needs its own).
-- Check first: `switchSitePage` already short-circuits when the page is unchanged (`target === currentSitePage`), which is one extra guard against loops, but it must not be the only one.
+### 9.1 Reading of the current code (what the design rests on)
+
+| Fact | Where | Consequence |
+|---|---|---|
+| Open panels are registered by map path, with the `webviewPanel` and the controller | `MapViewerProvider.openPanels` | The responder list already exists; add only a last-active stamp. |
+| `showSitePage` renders a whole site stage and swaps it in (`switchMode('site')`) | `mapPanelController.ts` | Too heavy for a passive link: the sidebar scroll, the sidebar search and the page scroll would reset on every tab switch. A lighter path is needed (9.4). |
+| `switchSitePage` is the cheap path but assumes the webview already flipped its own active row | same | Cannot be reused as is: here the webview has not been clicked. |
+| `switchSitePage` calls `followSource`; `showSitePage` does not | same | A reverse-sync path that also skips `followSource` makes the loop impossible by construction (9.3). |
+| `siteManifest` answers only while no full refresh is owed | `mapPanelController.ts` | Membership test can use the cache; fall back to a fresh build the way `showTopic` does. |
+| `sourcePreviewSyncGate` has two independent windows, each silencing only its own echo | `sourcePreviewSyncGate.ts` | Same principle applies, but its windows are about scroll/selection, not tab switches. A separate small guard is cleaner than overloading it. |
+| Source follow opens with `preserveFocus: true, preview: true` through `latestOnly` | `MapViewerProvider.panelHost` | Normally the opened source does not become the active text editor, so no event fires. Not to be relied on (9.3). |
+
+### 9.2 Trigger and filter
+
+- Event: `onDidChangeActiveTextEditor`, with a trailing debounce (about 150 ms, latest wins), because Ctrl+Tab cycling fires one event per tab passed.
+- Ignore: no editor, a non-file scheme, an extension outside the DITA topic set, and the map files themselves.
+- Pure function `resolveReverseTarget(editorPath, panels)` (vscode-free, unit-tested) returns the panel and page to move, or nothing.
+
+### 9.3 Echo protection (the part that needs the most care)
+
+Two guards, deliberately independent:
+
+1. **Structural.** The reverse path never calls `followSource`. Preview → source and source → preview are therefore not two halves of one cycle; each direction ends at its target.
+2. **Echo guard for the race that guard 1 does not cover.** The user clicks page A, then page B before A's source has opened (`latestOnly` keeps the open running). When A's source finally becomes active, a naive reverse sync sees "editor on A, preview on B" and pulls the preview back to A. The host records the path of every follow it starts (`noteFollow(path)`); a reverse event for a path that is in flight, or that finished within a short window (about 1 s), is dropped. Same shape as `sourcePreviewSyncGate`: a tiny clock-injected module with a unit test that drives this exact sequence.
+
+Plus the cheap check that stays: target file equals the page on screen means nothing happens. It compares files, not manifest entries, so a topic reused several times in a map does not jump between its occurrences.
+
+### 9.4 Moving the preview without a full stage
+
+New controller method `showPageFromSource(target)`:
+
+- Short circuit when the mode is not site, the panel is disposed, the target equals the current page, or the current page is in an error state (then a normal render owns the recovery).
+- Sets `currentSitePage`, then runs the same page-update path as `switchSitePage` (`postSitePageUpdate`), and does **not** call `followSource`.
+- Tells the webview which sidebar row is now active: one new message, `MSG_SET_ACTIVE_SITE_PAGE {target}`. In the webview its handler must call the same function the sidebar click handler uses to flip the active row and expand its ancestors, extracted so there is one implementation, not a second copy (parallel-implementations drift). To be confirmed in the patch that adds it: whether that function can be lifted out of `siteNavScripts.ts` as it stands.
+- Sets `lastSiteRender.sidebarTreeHtml` to unknown afterwards, exactly as `postSitePageUpdate` already does, so the next in-place refresh resends the sidebar.
+
+### 9.5 Which panel responds
+
+A panel responds only if all of these hold: it is **visible**, its reverse-sync switch is on, it is in site mode, and the file is a navigable page of its manifest.
+
+- Several qualify: the panel that is `active`, else the most recently active one (a monotonically increasing stamp set in the existing `onDidChangeViewState` subscription).
+- A hidden panel is left alone. Waking it would pay a render nobody sees, the same reasoning as `requestUpdate`. It is not caught up when revealed; it keeps its own page, which is what the user left it on.
+- Membership test uses `siteManifest` plus `sitePageFor` (the same helper `showTopic` uses, so the path spelling matches); no workspace scan and no `mapMembershipIndex` lookup are involved. When `siteManifest` is undefined (a full refresh is owed), fall back to `builtSiteManifest` as `showTopic` does; the debounce bounds how often that happens.
+
+### 9.6 The switch
+
+- Separate from "source follows page", stored under its own key (`ditaViewer.sourceSyncByUri`, per map document, `perDocumentState`), **default off**. A source-side tab switch must not pull the preview away from a page the user is reading unless they asked for it.
+- Placement next to the existing switch: the one-item menu on the Source button and the sidebar row menu become two checkable items. No new toolbar button. The initial value is injected the way `window.__sourceFollow` is.
+- Shared with 4.5 only through the sentence in the README that explains the pair; the two switches are independent (either one, both, or neither is valid).
+
+### 9.7 Dirty state, overlay, errors
+
+Switching pages does not change the overlay; an unsaved document still shows its unsaved content. A file that is not in any manifest, or an unsaved untitled document, does nothing, silently: unlike Locate in Map this is a passive link, and a message on every tab switch would be noise.
+
+### 9.8 Tests and patch split
+
+Patches, each applying cleanly on the latest `dev` HEAD:
+
+1. Pure pieces and their unit tests: `resolveReverseTarget`, the responder choice (visible, switch, mode, most recently active), the follow echo guard (including the click A, click B, A's source opens sequence), the switch's storage key and default.
+2. Controller and webview: `showPageFromSource`, `MSG_SET_ACTIVE_SITE_PAGE` and the extracted active-row function. Controller tests with the fake host assert that `followSource` is never called, that the same page short-circuits, and that an error page falls back to a normal render. `check:webview` covers the message protocol.
+3. Host wiring: the listener and debounce, last-active stamps, the two menu items and their l10n entries, README and CHANGELOG, E2E.
+
+E2E cases (same harness and scratch folder as section 6): with the switch on, activating another topic's source moves the visible preview to that page; with the switch off, nothing moves; a hidden panel is not rendered; a topic not in the map leaves the preview where it is; source follow and reverse sync both on, clicking through pages in the sidebar does not bounce the preview.
+
+### 9.9 Decisions needed, and later extensions
+
+1. Default off for the new switch (recommended), or on like source follow?
+2. Hidden panels ignored and not caught up on reveal (recommended), or caught up?
+3. Several visible panels: the active one, else the most recently active (recommended), or ask?
+4. Later, not in this version: book view (scroll to the part's anchor; book already has the anchors), and line-level scroll or cursor sync (the topic view's `highlightLine` is the reference; the site view has no equivalent yet).
 
 ## 10. Progress
 
@@ -159,4 +222,4 @@ Update this table in the same patch that lands each step.
 | 2 | Button and locate (command, panel registry, fallback) | done |
 | 3 | Source follow and its switch | done |
 | 4 | E2E cases of section 6 (open on topic, panel reuse, submap root, orphan, several roots + notification) | done; passing in a real VS Code host (`npm run test:e2e`) |
-| later | Reverse sync, source → preview (section 9) | not planned yet |
+| 5 | Reverse sync, source → preview (section 9), three patches | design written; decisions in 9.9 open |
