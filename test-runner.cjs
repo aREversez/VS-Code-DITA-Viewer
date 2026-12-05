@@ -1,8 +1,27 @@
 const path = require('path');
+const fs = require('fs');
 const { runTests } = require('@vscode/test-electron');
+
+// VS Code saves the window's workspace under the user-data dir, and launching
+// with a folder that belongs to a saved multi-root workspace reopens the WHOLE
+// workspace instead of just the folder. A manual Dev Host session here once
+// added a Temp scratch folder as a second workspace root; every E2E run after
+// it started with that (since-deleted) folder restored, and the extension's
+// one-watcher-per-workspace-folder pool carried a phantom share that failed the
+// preview suite's "one watched folder" assertion. Clearing saved workspaces
+// keeps each test launch hermetic: only the folder passed below is opened.
+function clearSavedWorkspaces() {
+  const workspacesDir = path.join(__dirname, '.vscode-test', 'user-data', 'Workspaces');
+  try {
+    fs.rmSync(workspacesDir, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 });
+  } catch (err) {
+    console.warn('Could not clear saved workspaces; a stale entry may restore extra folders:', err);
+  }
+}
 
 async function main() {
   try {
+    clearSavedWorkspaces();
     const extensionDevelopmentPath = path.resolve(__dirname);
     // dist/e2e, and not dist/test: `tsc -p tsconfig.json` (rootDir src, outDir
     // dist) used to emit the UNIT tests to dist/test/<subdir>/*.test.js as a side
