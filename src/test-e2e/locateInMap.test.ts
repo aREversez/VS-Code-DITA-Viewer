@@ -87,12 +87,15 @@ describe('Locate in Map', () => {
     await updateAndSettle(ext.exports._test.globalState, LOCATE_MAP_KEY, undefined);
 
     // findFiles is backed by an asynchronously built index: wait until the four
-    // maps show up, or the first locate races the indexer and sees no maps.
+    // maps show up, so the first locate does not race the indexer and see no
+    // maps. A timeout must say so -- falling through silently would surface
+    // later as a render timeout with the real cause hidden.
     const deadline = Date.now() + 15000;
     for (;;) {
       const found = await vscode.workspace.findFiles('**/*.ditamap', '**/{node_modules,.git}/**');
       const ours = found.filter((u) => path.normalize(u.fsPath).startsWith(path.normalize(e2eDir)));
-      if (ours.length >= 4 || Date.now() > deadline) break;
+      if (ours.length >= 4) break;
+      if (Date.now() > deadline) throw new Error('The file indexer did not list the four scratch maps within 15s; a locate here would race it.');
       await new Promise((r) => setTimeout(r, 200));
     }
   });
