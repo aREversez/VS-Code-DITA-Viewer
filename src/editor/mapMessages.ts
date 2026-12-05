@@ -102,3 +102,8 @@ export const MSG_LOCATE_IN_MAP = 'locateInMap';
 // webview -> host, map preview only: the "source follows page" switch in the
 // site view's source menu, stored per map (sourceFollow.ts).
 export const MSG_SET_SOURCE_FOLLOW = 'setSourceFollow';
+// host -> webview, site view only: the text editor moved to another topic of this
+// map ("preview follows source", reverseSync.ts). Flips the sidebar's active row
+// and the history exactly as a click would, but posts nothing back; the page's
+// content follows in the MSG_UPDATE_CONTENT the host sends right after.
+export const MSG_SET_ACTIVE_SITE_PAGE = 'setActiveSitePage';

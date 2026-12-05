@@ -6,7 +6,7 @@ import { MapMode, MapViewState, nextMapViewState } from './mapViewState';
 import { diffSiteRender, SiteRender } from './siteRender';
 import { dependsOn, trackSourceReads } from '@dita-viewer/core/internal';
 import { affectsPanel } from './sourceOverlaySync';
-import { MSG_PATCH_CONTENT, MSG_SWITCH_MODE, MSG_UPDATE_CONTENT, MSG_UPDATE_SIDEBAR } from './mapMessages';
+import { MSG_PATCH_CONTENT, MSG_SET_ACTIVE_SITE_PAGE, MSG_SWITCH_MODE, MSG_UPDATE_CONTENT, MSG_UPDATE_SIDEBAR } from './mapMessages';
 import type { GeneratedMapHtml, RenderedMapContent, SiteManifestCache } from './mapRenderTypes';
 
 // The per-panel state of one map preview, and the rules for what a render, an
@@ -274,6 +274,32 @@ export class MapPanelController {
     // not a target the render replaced with another page or with an error.
     if (shown !== target || target === SITE_HOME_TARGET || !/\.(dita|xml)$/i.test(target)) return;
     if (this.host.sourceFollowEnabled()) this.host.followSource(target);
+  }
+
+  /**
+   * The text editor moved to another topic of this map ("preview follows
+   * source", reverseSync.ts). The light path of `switchSitePage` for a page the
+   * webview has not been clicked to: the webview is told which sidebar row
+   * becomes active (it has not flipped it itself), then the page's content is
+   * posted -- in that order, because the message sets up the scroll reset the
+   * content swap consumes. Unlike `showSitePage` it keeps the sidebar scroll,
+   * the sidebar search and the history, which is what makes a passive link
+   * bearable.
+   *
+   * Never calls `followSource`: the editor is already on this topic, and
+   * keeping this direction out of that one is what makes a loop between the
+   * two impossible by construction (plan 9.3).
+   *
+   * Quietly does nothing where a render owns the situation instead: not site
+   * mode, a hidden or disposed panel, the page already shown, an error page on
+   * screen (a normal render recovers that).
+   */
+  showPageFromSource(target: string): void {
+    if (this.disposed || this.currentMode !== 'site' || !this.host.isVisible()) return;
+    if (!target || target === SITE_HOME_TARGET || target === this.currentSitePage || this.pageIsError) return;
+    this.currentSitePage = target;
+    this.host.post({ type: MSG_SET_ACTIVE_SITE_PAGE, target });
+    this.postSitePageUpdate();
   }
 
   // ── rendering ──────────────────────────────────────────────────────────

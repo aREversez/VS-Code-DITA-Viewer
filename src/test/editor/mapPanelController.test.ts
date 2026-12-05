@@ -3,7 +3,7 @@ import { MapPanelController, MapPanelHost, PanelScheduler } from '../../editor/m
 import type { GeneratedMapHtml, RenderedMapContent, SiteManifestCache } from '../../editor/mapRenderTypes';
 import type { MapViewState } from '../../editor/mapViewState';
 import type { BookPart } from '../../editor/bookPatch';
-import { MSG_PATCH_CONTENT, MSG_SWITCH_MODE, MSG_UPDATE_CONTENT, MSG_UPDATE_SIDEBAR } from '../../editor/mapMessages';
+import { MSG_PATCH_CONTENT, MSG_SET_ACTIVE_SITE_PAGE, MSG_SWITCH_MODE, MSG_UPDATE_CONTENT, MSG_UPDATE_SIDEBAR } from '../../editor/mapMessages';
 import { SITE_HOME_TARGET } from '../../editor/webview/toolbarScripts';
 
 /**
@@ -402,6 +402,67 @@ describe('MapPanelController: site mode', () => {
       c.switchSitePage('/m/b.dita');
       assert.deepStrictEqual(f.posted, []);
       assert.deepStrictEqual(f.html, ['<full site>']);
+    });
+  });
+
+  describe('the page moved by the text editor', () => {
+    it('tells the webview which row is active, then posts the content, and never follows the source', async () => {
+      const f = fake({ stored: { mode: 'site' }, full: siteFull(), follow: true });
+      const c = make(f);
+      await c.start();
+      c.showPageFromSource('/m/b.dita');
+      assert.strictEqual(c.sitePage, '/m/b.dita');
+      assert.deepStrictEqual(f.posted, [
+        { type: MSG_SET_ACTIVE_SITE_PAGE, target: '/m/b.dita' },
+        { type: MSG_UPDATE_CONTENT, html: '<topic /m/b.dita>' },
+      ]);
+      assert.deepStrictEqual(f.followed, [], 'the editor is already on this topic');
+      assert.deepStrictEqual(f.stored[f.stored.length - 1], { mode: 'site', sitePage: '/m/b.dita' });
+    });
+
+    it('does nothing for the page already shown', async () => {
+      const f = fake({ stored: { mode: 'site' }, full: siteFull() });
+      const c = make(f);
+      await c.start();
+      c.showPageFromSource('/m/a.dita');
+      assert.deepStrictEqual(f.posted, []);
+    });
+
+    it('does nothing outside site mode', async () => {
+      const f = fake({ stored: { mode: 'book' } });
+      const c = make(f);
+      await c.start();
+      f.posted.length = 0;
+      c.showPageFromSource('/m/b.dita');
+      assert.deepStrictEqual(f.posted, []);
+    });
+
+    it('does nothing in a hidden panel, and leaves the page it shows alone', async () => {
+      const f = fake({ stored: { mode: 'site' }, full: siteFull() });
+      const c = make(f);
+      await c.start();
+      f.state.visible = false;
+      c.showPageFromSource('/m/b.dita');
+      assert.deepStrictEqual(f.posted, []);
+      assert.strictEqual(c.sitePage, '/m/a.dita');
+    });
+
+    it('does not go to the home page', async () => {
+      const f = fake({ stored: { mode: 'site' }, full: siteFull('/m/b.dita') });
+      const c = make(f);
+      await c.start();
+      c.showPageFromSource(SITE_HOME_TARGET);
+      assert.deepStrictEqual(f.posted, []);
+    });
+
+    it('a topic that fails to render reloads to show the error, as a click does', async () => {
+      const f = fake({ stored: { mode: 'site' }, full: siteFull(), topic: () => ({ error: 'boom' }) });
+      const c = make(f);
+      await c.start();
+      f.html.length = 0;
+      c.showPageFromSource('/m/b.dita');
+      assert.deepStrictEqual(f.html, ['<full site>']);
+      assert.deepStrictEqual(f.followed, []);
     });
   });
 });

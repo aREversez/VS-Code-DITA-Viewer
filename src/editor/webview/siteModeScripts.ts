@@ -241,6 +241,17 @@ export function getSiteNavClickHandlerScript(opts: { switchSitePageMsgType: stri
     }
     var target = link.getAttribute('data-site-target');
     if (!target) return;
+    activateSiteLink(link, anchor, historyStep);
+    vscode.postMessage({ type: '${opts.switchSitePageMsgType}', target: target });
+  }
+
+  // The part of a page switch that happens in the webview: which row is
+  // active, where the sidebar shows it, the history, the scroll the new page
+  // starts at. Split from switchToSitePage so the host's own page moves ("preview
+  // follows source", showSitePageFromHost below) are the same code, not a copy
+  // of it; the only difference is that they do not report back.
+  function activateSiteLink(link, anchor, historyStep) {
+    var target = link.getAttribute('data-site-target');
     var prevActive = document.querySelector('.site-nav-link.active');
     if (prevActive) {
       prevActive.classList.remove('active');
@@ -273,7 +284,16 @@ export function getSiteNavClickHandlerScript(opts: { switchSitePageMsgType: stri
     }
     persistSiteHistory();
     updateHistoryButtons();
-    vscode.postMessage({ type: '${opts.switchSitePageMsgType}', target: target });
+  }
+
+  // The host moved the page (the text editor went to another topic of this
+  // map, see MSG_SET_ACTIVE_SITE_PAGE): the same switch as a click, minus the
+  // message back. A target the sidebar has no row for, or the page already
+  // shown, changes nothing.
+  function showSitePageFromHost(target) {
+    var link = siteLinkFor(target);
+    if (!link || link.classList.contains('active')) return;
+    activateSiteLink(link);
   }
 
   // Set right before the page-switch postMessage above and consumed once

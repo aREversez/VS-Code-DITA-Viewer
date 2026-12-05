@@ -15,7 +15,7 @@ import { getBookSearchScript } from '../bookSearchIndex';
 import { sharedWebviewStrings } from '../webviewL10n';
 import { getConrefJumpScript } from './conrefJumpScript';
 import { getContentSwapRefreshScript } from './contentSwapScript';
-import { MSG_BOOK_SEARCH, MSG_BOOK_SEARCH_RESULTS, MSG_CHOOSE_DITAVAL, MSG_CLEAR_DITAVAL, MSG_NAV_CONTEXT, MSG_OPEN_CONREF_TARGET, MSG_OPEN_TOPIC_SOURCE, MSG_PATCH_CONTENT, MSG_REQUEST_FULL_RENDER, MSG_SET_DITAVAL, MSG_SET_FONT_PREFS, MSG_SET_NAV_COLLAPSED, MSG_SET_SOURCE_FOLLOW, MSG_SET_TAG_TOOLTIPS, MSG_SET_TEMPLATE, MSG_SET_WIDTH_SELECTION, MSG_SWITCH_MODE, MSG_SWITCH_SITE_PAGE, MSG_UPDATE_CONTENT, MSG_UPDATE_SIDEBAR } from '../mapMessages';
+import { MSG_BOOK_SEARCH, MSG_BOOK_SEARCH_RESULTS, MSG_CHOOSE_DITAVAL, MSG_CLEAR_DITAVAL, MSG_NAV_CONTEXT, MSG_OPEN_CONREF_TARGET, MSG_OPEN_TOPIC_SOURCE, MSG_PATCH_CONTENT, MSG_REQUEST_FULL_RENDER, MSG_SET_DITAVAL, MSG_SET_FONT_PREFS, MSG_SET_ACTIVE_SITE_PAGE, MSG_SET_NAV_COLLAPSED, MSG_SET_SOURCE_FOLLOW, MSG_SET_TAG_TOOLTIPS, MSG_SET_TEMPLATE, MSG_SET_WIDTH_SELECTION, MSG_SWITCH_MODE, MSG_SWITCH_SITE_PAGE, MSG_UPDATE_CONTENT, MSG_UPDATE_SIDEBAR } from '../mapMessages';
 
 export function getMapWebviewScript(
   templateOptions: ReadonlyArray<{ value: string; label: string }>,
@@ -593,6 +593,11 @@ export function getMapWebviewScript(
         if (entry) entry.outerHTML = updates[i].html;
       }
       afterContentSwap();
+    } else if (e.data.type === '${MSG_SET_ACTIVE_SITE_PAGE}') {
+      // The text editor moved to another topic of this map: flip the sidebar
+      // row the way a click would. The page's content follows in its own
+      // MSG_UPDATE_CONTENT, which consumes the scroll reset this sets up.
+      if (currentMode === 'site' && typeof showSitePageFromHost === 'function') showSitePageFromHost(e.data.target);
     } else if (e.data.type === '${MSG_UPDATE_SIDEBAR}') {
       // Sent by book mode's content updates and, since site mode stopped
       // reloading the page on an edit, by site mode's too -- see
