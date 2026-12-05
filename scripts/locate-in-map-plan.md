@@ -1,6 +1,6 @@
 # VS Code DITA Viewer — "Locate in Map": design record and plan
 
-Status: first version implemented (section 10); E2E cases of section 6 written (`src/test-e2e/locateInMap.test.ts`, not yet run in a real VS Code host); hands-on checks of section 8 outstanding · drafted 2026-12-02, reviewed 2026-12-05 against `dev` @ `7d9af45` (core 1.0.0).
+Status: first version implemented (section 10); E2E cases of section 6 written and passing in a real VS Code host (`npm run test:e2e`, 45 passing); hands-on checks of section 8 outstanding · drafted 2026-12-02, reviewed 2026-12-05 against `dev` @ `7d9af45` (core 1.0.0).
 This is a design record, not user documentation. Keep it current as the patches land (section 10); section numbers are
 stable so that commit messages and code comments can cite them.
 
@@ -156,5 +156,5 @@ Update this table in the same patch that lands each step.
 | 1 | Lookup improvements (root maps, selection policy, index) | done |
 | 2 | Button and locate (command, panel registry, fallback) | done |
 | 3 | Source follow and its switch | done |
-| 4 | E2E cases of section 6 (open on topic, panel reuse, submap root, orphan, several roots + notification) | written; run with `npm run test:e2e` |
+| 4 | E2E cases of section 6 (open on topic, panel reuse, submap root, orphan, several roots + notification) | done; passing in a real VS Code host (`npm run test:e2e`) |
 | later | Reverse sync, source → preview (section 9) | not planned yet |
