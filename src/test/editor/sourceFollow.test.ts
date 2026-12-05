@@ -71,4 +71,18 @@ describe('latestOnly', () => {
     }
     assert.deepStrictEqual(started, ['a', 'b']);
   });
+
+  it('cancel drops the waiting request and leaves the handle inert', async () => {
+    const { started, finish, run } = controlled();
+    run('a');
+    run('b');
+    run.cancel();
+    assert.deepStrictEqual(started, ['a'], 'the run already under way is not recalled');
+    finish[0]();
+    await tick();
+    assert.deepStrictEqual(started, ['a'], 'the waiting request was dropped with the queue');
+    run('c');
+    await tick();
+    assert.deepStrictEqual(started, ['a'], 'a cancelled handle starts nothing');
+  });
 });

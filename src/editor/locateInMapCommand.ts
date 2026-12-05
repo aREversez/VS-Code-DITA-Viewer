@@ -88,7 +88,7 @@ async function locate(
     }
   };
   const ask = async (current: string | undefined): Promise<void> => {
-    const picked = await vscode.window.showQuickPick(mapPicks(membership.roots, indexed, current), {
+    const picked = await vscode.window.showQuickPick(mapPicks(membership.roots, indexed, current, membership.encloses), {
       placeHolder: vscode.l10n.t('Select the map to show {0} in', name),
       matchOnDescription: true,
     });
@@ -119,7 +119,12 @@ function titleOf(indexed: readonly IndexedMap[], mapPath: string): string {
 }
 
 /** The root maps, plus the current one when it is a submap, with the current one checked and first. */
-function mapPicks(roots: readonly RootMap[], indexed: readonly IndexedMap[], current: string | undefined): MapPick[] {
+function mapPicks(
+  roots: readonly RootMap[],
+  indexed: readonly IndexedMap[],
+  current: string | undefined,
+  encloses: (outer: string, inner: string) => boolean,
+): MapPick[] {
   const key = mapMembershipIndex.key;
   const isCurrent = (p: string) => current !== undefined && key(p) === key(current);
   const candidates: RootMap[] = [...roots];
@@ -127,10 +132,17 @@ function mapPicks(roots: readonly RootMap[], indexed: readonly IndexedMap[], cur
   candidates.sort((a, b) => Number(isCurrent(b.root)) - Number(isCurrent(a.root)));
   return candidates.map(({ root, via }) => {
     const submaps = via.filter((v) => key(v) !== key(root)).map((v) => vscode.workspace.asRelativePath(v));
+    // A submap brought in only as the current choice has no via of its own;
+    // say which roots pull it in, so its row reads like the others'.
+    const viaList = submaps.length > 0
+      ? submaps
+      : isCurrent(root)
+        ? roots.filter((r) => key(r.root) !== key(root) && encloses(r.root, root)).map((r) => vscode.workspace.asRelativePath(r.root))
+        : [];
     return {
       label: `${isCurrent(root) ? '$(check) ' : ''}${titleOf(indexed, root)}`,
       description: vscode.workspace.asRelativePath(root),
-      detail: submaps.length > 0 ? vscode.l10n.t('via {0}', submaps.join(', ')) : undefined,
+      detail: viaList.length > 0 ? vscode.l10n.t('via {0}', viaList.join(', ')) : undefined,
       mapPath: root,
     };
   });

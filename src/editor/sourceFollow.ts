@@ -20,10 +20,17 @@ export function writeSourceFollow(store: StateStore, uri: { toString(): string }
  * Opening an editor takes time, and pages can be clicked faster than that. One
  * open runs at a time and only the newest request waiting behind it is kept,
  * so a slow earlier one can never land on top of a later one.
+ *
+ * `cancel` drops the waiting request and leaves the handle inert, so a follow
+ * queued behind a slow open does not land after the panel is gone (see
+ * MapViewerProvider's panel dispose). A run already under way cannot be
+ * recalled; only what has not started yet. Once cancelled, the handle stays
+ * cancelled.
  */
-export function latestOnly<T>(run: (value: T) => Promise<void>): (value: T) => void {
+export function latestOnly<T>(run: (value: T) => Promise<void>): ((value: T) => void) & { cancel(): void } {
   let busy = false;
   let waiting: { value: T } | undefined;
+  let cancelled = false;
   const drain = async (value: T): Promise<void> => {
     busy = true;
     try {
@@ -33,11 +40,22 @@ export function latestOnly<T>(run: (value: T) => Promise<void>): (value: T) => v
     }
     const next = waiting;
     waiting = undefined;
+    if (cancelled) {
+      busy = false;
+      return;
+    }
     if (next) void drain(next.value);
     else busy = false;
   };
-  return (value) => {
+  const enqueue = (value: T): void => {
+    if (cancelled) return;
     if (busy) waiting = { value };
     else void drain(value);
   };
+  return Object.assign(enqueue, {
+    cancel(): void {
+      cancelled = true;
+      waiting = undefined;
+    },
+  });
 }

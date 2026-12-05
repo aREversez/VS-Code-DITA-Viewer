@@ -114,16 +114,21 @@ export class MapViewerProvider implements vscode.CustomTextEditorProvider {
    */
   async showTopic(mapUri: vscode.Uri, topicPath: string, viewColumn: vscode.ViewColumn): Promise<void> {
     const open = this.openPanels.get(hostPathKey(mapUri.fsPath));
-    const document = open?.document ?? (await vscode.workspace.openTextDocument(mapUri));
-    const built = this.buildSiteManifest(document);
-    const sitePage = built.error !== undefined
-      ? topicPath
-      : sitePageFor(siteNavigableEntries(built.manifest), topicPath, hostPathKey);
     if (open) {
+      // Same reuse as handleBookSearch and postSitePageUpdate: the panel's
+      // warm manifest answers the spelling conversion without a second full
+      // parse -- showSitePage's own render parses the map again anyway, so
+      // building here too ran that heaviest chain twice per locate. A cold
+      // cache (the panel never showed site mode) builds once, as before.
+      const site = open.panel.siteManifest ?? this.builtSiteManifest(open.document);
+      const sitePage = site ? sitePageFor(siteNavigableEntries(site.manifest), topicPath, hostPathKey) : topicPath;
       open.webviewPanel.reveal(open.webviewPanel.viewColumn);
       open.panel.showSitePage(sitePage);
       return;
     }
+    const document = await vscode.workspace.openTextDocument(mapUri);
+    const site = this.builtSiteManifest(document);
+    const sitePage = site ? sitePageFor(siteNavigableEntries(site.manifest), topicPath, hostPathKey) : topicPath;
     writeForDocument(this.context.globalState, MAP_VIEW_STATE_KEY, mapUri, { mode: 'site', sitePage });
     await vscode.commands.executeCommand('vscode.openWith', mapUri, 'ditaViewer.mapPreview', { viewColumn, preview: false });
   }
@@ -139,7 +144,8 @@ export class MapViewerProvider implements vscode.CustomTextEditorProvider {
     // the per-panel state (mode, what the last render read, what a hidden panel
     // is owed, what to diff against) lives in a controller made per panel, not
     // in fields here -- two panels would diff against each other's documents.
-    const panel = new MapPanelController(this.panelHost(document, webviewPanel));
+    const { host, cancelFollow } = this.panelHost(document, webviewPanel);
+    const panel = new MapPanelController(host);
 
     webview.options = {
       enableScripts: true,
@@ -197,6 +203,9 @@ export class MapViewerProvider implements vscode.CustomTextEditorProvider {
     webviewPanel.onDidDispose(() => {
       if (this.openPanels.get(registryKey) === registered) this.openPanels.delete(registryKey);
       panel.dispose();
+      // A follow queued behind a slow open must not land after the panel is
+      // gone (sourceFollow.ts latestOnly's cancel).
+      cancelFollow();
       changeSubscription.dispose();
       referencedFilesWatcher.dispose();
       themeSubscription.dispose();
@@ -207,14 +216,15 @@ export class MapViewerProvider implements vscode.CustomTextEditorProvider {
   }
 
   /** What a panel's controller needs from the editor: rendering, the webview and the stored view. */
-  private panelHost(document: vscode.TextDocument, webviewPanel: vscode.WebviewPanel): MapPanelHost {
+  private panelHost(document: vscode.TextDocument, webviewPanel: vscode.WebviewPanel): { host: MapPanelHost; cancelFollow(): void } {
     const webview = webviewPanel.webview;
     const follow = latestOnly((absPath: string) =>
       openSourceBesidePreview(vscode.Uri.file(absPath), webviewPanel.viewColumn, undefined, { preserveFocus: true, preview: true }));
     return {
-      isVisible: () => webviewPanel.visible,
-      sourceFollowEnabled: () => readSourceFollow(this.context.globalState, document.uri),
-      followSource: follow,
+      host: {
+        isVisible: () => webviewPanel.visible,
+        sourceFollowEnabled: () => readSourceFollow(this.context.globalState, document.uri),
+        followSource: follow,
       setHtml: (html) => {
         webview.html = html;
       },
@@ -236,6 +246,8 @@ export class MapViewerProvider implements vscode.CustomTextEditorProvider {
         lastRenderedHtmlByUri.set(document.uri.toString(), html);
       },
       nextTick: () => new Promise<void>((resolve) => setImmediate(resolve)),
+      },
+      cancelFollow: () => follow.cancel(),
     };
   }
 
@@ -435,11 +447,7 @@ export class MapViewerProvider implements vscode.CustomTextEditorProvider {
       caseSensitive: message.caseSensitive === true,
       useRegex: message.useRegex === true,
     };
-    let site = panel.siteManifest;
-    if (!site) {
-      const built = this.buildSiteManifest(document);
-      site = built.error !== undefined ? undefined : { manifest: built.manifest, keyMap: built.keyMap, bookMembers: built.bookMembers };
-    }
+    const site = panel.siteManifest ?? this.builtSiteManifest(document);
     if (!site) {
       webviewPanel.webview.postMessage({ type: MSG_BOOK_SEARCH_RESULTS, results: [] });
       return;
@@ -558,6 +566,14 @@ export class MapViewerProvider implements vscode.CustomTextEditorProvider {
       const message = err instanceof Error ? err.message : String(err);
       return { error: message };
     }
+  }
+
+  /** The docsite manifest for `document`, or undefined when the map cannot be read or parsed. */
+  private builtSiteManifest(
+    document: vscode.TextDocument,
+  ): { manifest: DocsiteNavEntry[]; keyMap: Map<string, string>; bookMembers: ReadonlySet<string> } | undefined {
+    const built = this.buildSiteManifest(document);
+    return built.error !== undefined ? undefined : { manifest: built.manifest, keyMap: built.keyMap, bookMembers: built.bookMembers };
   }
 
   /**

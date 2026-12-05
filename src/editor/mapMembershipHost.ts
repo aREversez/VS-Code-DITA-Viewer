@@ -6,7 +6,7 @@ import { formatLocalizedRole } from '../language/bookRoleL10n';
 import { hostPathKey } from '../hostPath';
 import { buildKeyMap } from './keyMap';
 import { getKeyContextMap, onKeyContextChanged } from './keyContext';
-import { acquireDitaFileWatcher } from './ditaFileWatcher';
+import { acquireDitaFileWatcher, isWatchedDitaPath } from './ditaFileWatcher';
 import { IndexedMap, MapMembershipIndex } from './mapMembershipIndex';
 
 export const mapMembershipIndex = new MapMembershipIndex({
@@ -43,6 +43,12 @@ function watchWorkspaceFolders(): void {
  */
 export async function loadWorkspaceMaps(): Promise<IndexedMap[]> {
   watchWorkspaceFolders();
+  // A source the folder watcher cannot hear about (the shared glob has no
+  // .xml, for one) leaves every map built from it without a staleness signal,
+  // so those maps are read afresh on each load -- the same treatment the
+  // workspace-external key context map gets below. Maps whose sources the
+  // watcher does cover are untouched, so the common case re-reads nothing.
+  mapMembershipIndex.forgetUnwatched(isWatchedDitaPath);
   const uris = await vscode.workspace.findFiles('**/*.ditamap', '**/node_modules/**', 1000);
   const paths = uris.map((u) => u.fsPath);
   const context = getKeyContextMap();

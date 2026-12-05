@@ -14,6 +14,20 @@ import { isPathUnder } from './sourceOverlaySync';
  */
 export const DITA_FILE_GLOB = '**/*.{dita,ditamap,css,png,jpg,jpeg,gif,svg,webp}';
 
+// The extensions a folder watcher can actually hear about, derived from the
+// glob so the two cannot drift. A cache keyed on files the watcher cannot hear
+// about has no staleness signal, so its consumers must re-read those files
+// another way (see mapMembershipHost's re-read of such maps on every load).
+const watchedExtensionRe = new RegExp(
+  `\\.(${DITA_FILE_GLOB.slice(DITA_FILE_GLOB.indexOf('{') + 1, DITA_FILE_GLOB.indexOf('}')).split(',').join('|')})$`,
+  'i',
+);
+
+/** Whether a change to this file could reach a consumer of acquireDitaFileWatcher events. */
+export function isWatchedDitaPath(path: string): boolean {
+  return watchedExtensionRe.test(path);
+}
+
 export type DitaFileEventKind = 'change' | 'create' | 'delete';
 
 export interface DitaFileEvent {

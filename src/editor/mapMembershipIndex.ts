@@ -178,6 +178,26 @@ export class MapMembershipIndex {
     this.entries.delete(this.key(path));
   }
 
+  /**
+   * Drops every held map built from a source the predicate says no watcher can
+   * hear about, so the next load reads it again: such a map has no staleness
+   * signal at all, and would answer from a silently outdated parse. The host
+   * calls this with its watcher's extension rule before every load -- the same
+   * treatment its workspace-external key context map gets.
+   */
+  forgetUnwatched(isWatched: (sourcePath: string) => boolean): void {
+    for (const entry of this.entries.values()) {
+      let unwatched = false;
+      for (const source of entry.sources) {
+        if (!isWatched(source)) {
+          unwatched = true;
+          break;
+        }
+      }
+      if (unwatched) this.entries.delete(this.key(entry.path));
+    }
+  }
+
   private dropUnder(folder: string): void {
     const prefix = `${this.key(folder)}/`; // comparable paths use forward slashes everywhere
     for (const key of this.entries.keys()) {

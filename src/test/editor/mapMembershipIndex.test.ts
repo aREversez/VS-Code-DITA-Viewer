@@ -3,6 +3,7 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'fs';
 import { tmpdir } from 'os';
 import { join } from 'path';
 import { hostPath } from '../../hostPath';
+import { readSourceText } from '@dita-viewer/core/internal';
 import {
   MapMembershipIndex,
   directReferences,
@@ -191,5 +192,25 @@ describe('MapMembershipIndex', () => {
     i.forget(a);
     i.load([a]);
     assert.deepStrictEqual(parsed, [a, a, a]);
+  });
+
+  it('forgetUnwatched re-reads the maps built from a source no watcher covers, and only those', () => {
+    const plain = file('plain.ditamap', map(''));
+    const exotic = file('exotic.ditamap', map(''));
+    file('keys.xml', map('')); // the folder watcher hears nothing about .xml
+    const i = new MapMembershipIndex({
+      resolveKeyFor: (p) => {
+        parsed.push(p);
+        if (p === exotic) readSourceText(join(dir, 'keys.xml')); // its key space was built from the unwatched file
+        return () => undefined;
+      },
+    });
+    i.load([plain, exotic]);
+    i.forgetUnwatched(() => true);
+    i.load([plain, exotic]);
+    assert.deepStrictEqual(parsed, [plain, exotic], 'every source watched: nothing re-read');
+    i.forgetUnwatched((s) => /\.ditamap$/i.test(s));
+    i.load([plain, exotic]);
+    assert.deepStrictEqual(parsed, [plain, exotic, exotic], 'keys.xml is outside the watcher, so the map built from it is re-read');
   });
 });
