@@ -150,9 +150,18 @@ export class MapPanelController {
     return this.currentSitePage;
   }
 
-  /** The manifest of the last whole-map site render; only warm in site mode. */
+  /**
+   * The manifest of the last whole-map site render; only warm in site mode,
+   * and only while current. A still-owed 'full' site refresh (the map was
+   * edited, the key context changed, a referenced file moved) means the cache
+   * no longer describes what a fresh render would build, so consumers that
+   * cannot settle that debt first (Locate in Map on a hidden panel) get
+   * undefined and read fresh. A 'page' refresh leaves the manifest itself
+   * untouched -- the sidebar is deliberately held until save -- so the cache
+   * still answers there.
+   */
   get siteManifest(): SiteManifestCache | undefined {
-    return this.siteManifestCache;
+    return this.siteRefresh !== 'full' ? this.siteManifestCache : undefined;
   }
 
   /** First render of the panel. */

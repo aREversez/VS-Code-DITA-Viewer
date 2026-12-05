@@ -23,7 +23,7 @@ import { renderBookParts, wrapBookParts, escapeHtml, escapeAttr, expandDitamapRe
 import { getBookSearchIndex, searchBookIndex, buildBookSearchResultsPayload, invalidateBookSearchIndex } from './bookSearchIndex';
 import { acquireDitaFileWatcher, ditaWatchBase } from './ditaFileWatcher';
 import { BookPart } from './bookPatch';
-import { RenderedMapContent, GeneratedMapHtml } from './mapRenderTypes';
+import { RenderedMapContent, GeneratedMapHtml, SiteManifestCache } from './mapRenderTypes';
 import { MapPanelController, MapPanelHost } from './mapPanelController';
 import { onKeyContextChanged } from './keyContext';
 import { buildKeyMap, FONT_PREFS_KEY, DEFAULT_FONT_PREFS, WIDTH_SELECTION_KEY, TAG_TOOLTIPS_KEY, DEFAULT_TAG_TOOLTIPS, escapeJson } from './DitaViewerProvider';
@@ -569,9 +569,7 @@ export class MapViewerProvider implements vscode.CustomTextEditorProvider {
   }
 
   /** The docsite manifest for `document`, or undefined when the map cannot be read or parsed. */
-  private builtSiteManifest(
-    document: vscode.TextDocument,
-  ): { manifest: DocsiteNavEntry[]; keyMap: Map<string, string>; bookMembers: ReadonlySet<string> } | undefined {
+  private builtSiteManifest(document: vscode.TextDocument): SiteManifestCache | undefined {
     const built = this.buildSiteManifest(document);
     return built.error !== undefined ? undefined : { manifest: built.manifest, keyMap: built.keyMap, bookMembers: built.bookMembers };
   }
