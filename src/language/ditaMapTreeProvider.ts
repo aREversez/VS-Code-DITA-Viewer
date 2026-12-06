@@ -6,10 +6,12 @@
 // is the single root row (its title, not a bare list of its children),
 // branches start collapsed -- including frontmatter and keydef entries,
 // which are listed again now that nothing auto-expands them -- and
-// expand-all/collapse-all act on the selected node, with expand-all opening
-// its whole subtree and collapse-all folding that subtree together with the
-// selected row (the main map row excepted, so collapsing from the root keeps
-// the one-level outline); the resulting expansion state is persisted per map.
+// expand-all/collapse-all have one scope each: the title-bar buttons act on
+// the whole map (expand-all opening its entire subtree, collapse-all folding
+// it back to the one-level outline, the main map row excepted), while a
+// row's context menu offers the same pair scoped to that row. The resulting
+// expansion state is persisted per map, and the map shown -- with its pin --
+// is persisted across sessions.
 //
 // Each row's context menu (also Oxygen-DITA-Maps-Manager-flavored) offers
 // Open with Oxygen, Reveal in Explorer, Export as HTML, and Copy
@@ -60,8 +62,9 @@ interface MapTreeNode {
 // What shows as a row. keydef is back in the list: it was dropped when the
 // tree expanded everything by default, where a bookmap's worth of
 // key-defining rows swamped the topic outline. Now that every branch below
-// the root map starts collapsed and expand-all is scoped to the selection,
-// a keydef row costs one collapsed line until the user asks for it, and
+// the root map starts collapsed and the toolbar's expand-all opens the whole
+// map only when asked for, a keydef row costs one collapsed line until the
+// user asks for it, and
 // keydefs (a software manual's product names and version numbers, and the
 // maps that define them) are real, navigable content in their own right.
 const SHOWN_BASE_TYPES = new Set([
@@ -97,6 +100,14 @@ export interface MapExpansionStorage {
 
 const EXPANSION_STORAGE_KEY = 'ditaViewer.mapExplorer.expansionByMap';
 
+/** What gets persisted so the next session reopens the same map. */
+interface LastMapState {
+  path: string;
+  pinned: boolean;
+}
+
+const LAST_MAP_STORAGE_KEY = 'ditaViewer.mapExplorer.lastMap';
+
 export class DitaMapTreeProvider implements vscode.TreeDataProvider<MapTreeNode> {
   private readonly _onDidChangeTreeData = new vscode.EventEmitter<void>();
   readonly onDidChangeTreeData = this._onDidChangeTreeData.event;
@@ -131,6 +142,10 @@ export class DitaMapTreeProvider implements vscode.TreeDataProvider<MapTreeNode>
   private deviationsByMap: Record<string, ExpansionDeviations> | undefined;
   private storage: MapExpansionStorage | undefined;
   private persistTimer: ReturnType<typeof setTimeout> | undefined;
+  /** workspaceState-backed persistence of the map shown across sessions. */
+  private lastMapStorage: MapExpansionStorage | undefined;
+  /** Signature of the last-map state already written, to skip no-op writes. */
+  private persistedLastMap: string | undefined;
   /** Set by attachTreeView once registerMapTreeView creates it -- see expandAll. */
   private treeView: vscode.TreeView<MapTreeNode> | undefined;
   /** Pending coalesced reload -- see requestRefresh. */
@@ -153,6 +168,48 @@ export class DitaMapTreeProvider implements vscode.TreeDataProvider<MapTreeNode>
 
   attachStorage(storage: MapExpansionStorage): void {
     this.storage = storage;
+  }
+
+  /** Wires the workspaceState read/write that remembers the map shown. */
+  attachLastMapStorage(storage: MapExpansionStorage): void {
+    this.lastMapStorage = storage;
+  }
+
+  /**
+   * Records the map currently shown (and whether it is pinned) so the next
+   * session reopens it instead of falling back to whatever the first active
+   * editor suggests -- the whole point of pinning a map is that the choice
+   * sticks, and a pin that evaporates on restart fails at that. Debounce is
+   * unnecessary: reload and pin/unpin are the only callers, and the signature
+   * check keeps a file-watch reload that re-shows the same map from writing.
+   */
+  private persistLastMap(): void {
+    if (!this.lastMapStorage || !this.mapPath) return;
+    const state: LastMapState = { path: this.mapPath, pinned: this.pinned };
+    const signature = `${state.path}\u0000${state.pinned}`;
+    if (signature === this.persistedLastMap) return;
+    this.persistedLastMap = signature;
+    void this.lastMapStorage.update(state);
+  }
+
+  /**
+   * Restores the map persisted by a previous session: the path is trusted
+   * only while the file still exists on disk (it may have been deleted or
+   * moved since), and a persisted pin is re-applied so the choice survives
+   * the restart that pins exist to outlive. Returns false -- leaving the
+   * caller to fall back to the active editor's map -- when nothing valid is
+   * stored.
+   */
+  restoreLastMap(): boolean {
+    const raw = this.lastMapStorage?.get();
+    if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return false;
+    const { path, pinned } = raw as { path?: unknown; pinned?: unknown };
+    if (typeof path !== 'string' || path.length === 0 || !existsSync(path)) return false;
+    this.mapPath = path;
+    if (pinned === true) this.pin();
+    vscode.commands.executeCommand('setContext', 'ditaViewer.hasMap', true);
+    this.reload();
+    return true;
   }
 
   /**
@@ -196,12 +253,14 @@ export class DitaMapTreeProvider implements vscode.TreeDataProvider<MapTreeNode>
   pin(): void {
     if (!this.mapPath) return;
     this.pinned = true;
+    this.persistLastMap();
     vscode.commands.executeCommand('setContext', 'ditaViewer.mapExplorer.pinned', true);
   }
 
   /** Releases the pin and immediately resyncs to whatever editor is active. */
   unpin(): void {
     this.pinned = false;
+    this.persistLastMap();
     vscode.commands.executeCommand('setContext', 'ditaViewer.mapExplorer.pinned', false);
     this.setActiveDocument(activeDocumentUri());
   }
@@ -319,6 +378,9 @@ export class DitaMapTreeProvider implements vscode.TreeDataProvider<MapTreeNode>
       }
     }
     this.syncWatcher();
+    // Whatever map the tree now shows is the one the next session should
+    // reopen -- including the map the first active editor lands on.
+    this.persistLastMap();
     this._onDidChangeTreeData.fire();
   }
 
@@ -336,19 +398,16 @@ export class DitaMapTreeProvider implements vscode.TreeDataProvider<MapTreeNode>
   }
 
   /**
-   * The node an expand-all/collapse-all acts on, matching Oxygen's DITA
-   * Maps Manager: the invoked row when the command comes from its context
-   * menu, else the current selection, else the main map -- expanding a
-   * whole ditamap in one go is rarely what anyone wants, so with nothing
-   * selected the root (one collapsed outline of top-level divisions) is
-   * the most useful target, not a reason to refuse.
+   * The node an expand-all/collapse-all acts on. The two scopes are
+   * deliberately separate: the title-bar buttons (element undefined) always
+   * act on the whole map -- the main map row -- whatever happens to be
+   * selected, while a row's context menu (element passed) acts on that row.
+   * One button, one scope: a toolbar that silently re-targets onto whatever
+   * row the selection last touched reads as a misfire, and the per-row scope
+   * already has its own entry point in the context menu.
    */
   private expansionTarget(element: MapTreeNode | undefined): MapTreeNode | undefined {
     if (element && this.nodeIds.get(element.node) !== undefined) return element;
-    const selection = this.treeView?.selection || [];
-    for (const sel of selection) {
-      if (this.nodeIds.get(sel.node) !== undefined) return sel;
-    }
     return this.getChildren(undefined)[0];
   }
 
@@ -827,6 +886,10 @@ export function registerMapTreeView(context: vscode.ExtensionContext): MapTreeVi
     get: () => context.workspaceState.get(EXPANSION_STORAGE_KEY),
     update: (value) => context.workspaceState.update(EXPANSION_STORAGE_KEY, value),
   });
+  provider.attachLastMapStorage({
+    get: () => context.workspaceState.get(LAST_MAP_STORAGE_KEY),
+    update: (value) => context.workspaceState.update(LAST_MAP_STORAGE_KEY, value),
+  });
   context.subscriptions.push(
     treeView,
     // Row titles resolve keyrefs, and the key context map decides what those
@@ -837,8 +900,8 @@ export function registerMapTreeView(context: vscode.ExtensionContext): MapTreeVi
     vscode.commands.registerCommand('ditaViewer.mapExplorer.pin', () => provider.pin()),
     vscode.commands.registerCommand('ditaViewer.mapExplorer.unpin', () => provider.unpin()),
     // The element argument arrives when the command is invoked from a row's
-    // context menu; from the title bar buttons it is undefined and the
-    // provider falls back to the selection, then the main map.
+    // context menu (scope: that row); from the title bar buttons it is
+    // undefined and the provider acts on the main map row -- the whole map.
     vscode.commands.registerCommand('ditaViewer.mapExplorer.expandAll', (node?: MapTreeNode) =>
       provider.expandAll(node),
     ),
@@ -892,6 +955,9 @@ export function registerMapTreeView(context: vscode.ExtensionContext): MapTreeVi
     }),
     new vscode.Disposable(() => provider.dispose()),
   );
-  provider.setActiveDocument(activeDocumentUri());
+  // Reopen the map the previous session showed, pin included; only when
+  // nothing valid is stored (first use, or the map has since been deleted)
+  // does the first active editor decide.
+  if (!provider.restoreLastMap()) provider.setActiveDocument(activeDocumentUri());
   return { revealPath: (fsPath: string) => provider.revealPath(fsPath), currentMapPath: () => provider.currentMapPath };
 }
