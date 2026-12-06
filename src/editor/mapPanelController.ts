@@ -171,7 +171,18 @@ export class MapPanelController {
 
   dispose(): void {
     this.disposed = true;
+    this.cancelScheduledContentUpdate();
+  }
+
+  /**
+   * The edit debounce is one debt for one refresh. Whoever renders that
+   * refresh another way must disarm the timer, or it fires later and pays a
+   * second full site render that diffs against an unchanged baseline and
+   * sends nothing (showPageFromSource settles it by hand).
+   */
+  private cancelScheduledContentUpdate(): void {
     if (this.renderDebounceTimer !== undefined) this.scheduler.clear(this.renderDebounceTimer);
+    this.renderDebounceTimer = undefined;
   }
 
   // ── events from the host ───────────────────────────────────────────────
@@ -301,8 +312,12 @@ export class MapPanelController {
     // The caller read the map as it stands, but the cached manifest and the
     // sidebar on screen may predate an edit still waiting on the debounce.
     // Render that first, or a topic just added would be answered with the
-    // first one, and has no sidebar row to activate.
-    if (this.siteRefresh === 'full') this.postContentUpdate();
+    // first one, and has no sidebar row to activate. Rendering here settles
+    // that edit's debt, so the debounced render it scheduled must be disarmed.
+    if (this.siteRefresh === 'full') {
+      this.cancelScheduledContentUpdate();
+      this.postContentUpdate();
+    }
     if (target === this.currentSitePage || this.pageIsError) return;
     const site = this.siteManifestCache ?? this.host.loadSiteManifest();
     if (!site || !siteNavigableEntries(site.manifest).some((m) => m.absPath === target)) return;

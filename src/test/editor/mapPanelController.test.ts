@@ -482,6 +482,19 @@ describe('MapPanelController: site mode', () => {
       assert.strictEqual(f.posted[3].html, '<topic /m/new.dita>');
     });
 
+    it('settling the owed refresh by hand disarms the edit debounce, which then renders nothing', async () => {
+      const f = fake({ stored: { mode: 'site' }, full: siteFull(), content: refreshed('/m/a.dita', '/m/b.dita', '/m/new.dita') });
+      const c = make(f);
+      await c.start();
+      c.onDocumentChanged(); // arms the 300 ms render debounce
+      c.showPageFromSource('/m/new.dita'); // settles the same debt by hand
+      const renders = f.calls.filter((call) => call === 'content:site').length;
+      assert.strictEqual(renders, 1, 'the hand settle rendered the owed refresh');
+      for (const timer of f.timers) timer(); // the debounced render, firing after its debt was settled
+      assert.strictEqual(f.calls.filter((call) => call === 'content:site').length, renders, 'the disarmed debounce must not render again');
+      assert.deepStrictEqual(f.posted.map((m) => m.type), [MSG_UPDATE_SIDEBAR, MSG_UPDATE_CONTENT, MSG_SET_ACTIVE_SITE_PAGE, MSG_UPDATE_CONTENT], 'no second render may post a sidebar or content message either');
+    });
+
     it('stays put for a target the manifest does not have', async () => {
       const f = fake({ stored: { mode: 'site' }, full: siteFull('/m/b.dita') });
       const c = make(f);
