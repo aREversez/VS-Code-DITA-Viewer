@@ -157,6 +157,7 @@ Scope: site view only; `.dita` / `.xml` topics only; tab switches only. Out of s
 
 - Event: `onDidChangeActiveTextEditor`, with a trailing debounce (about 150 ms, latest wins), because Ctrl+Tab cycling fires one event per tab passed.
 - Ignore: no editor, a non-file scheme, an extension outside the DITA topic set, and the map files themselves.
+- Ignore the focus coming back to the editor last acted on (the preview takes the focus, then the reader resumes typing): that is not a switch to another topic. The editor object is remembered, not the path, so a tab brought up again still counts.
 - Pure function `resolveReverseTarget(editorPath, panels)` (vscode-free, unit-tested) returns the panel and page to move, or nothing.
 
 ### 9.3 Echo protection (the part that needs the most care)
@@ -164,7 +165,7 @@ Scope: site view only; `.dita` / `.xml` topics only; tab switches only. Out of s
 Two guards, deliberately independent:
 
 1. **Structural.** The reverse path never calls `followSource`. Preview → source and source → preview are therefore not two halves of one cycle; each direction ends at its target.
-2. **Echo guard for the race that guard 1 does not cover.** The user clicks page A, then page B before A's source has opened (`latestOnly` keeps the open running). When A's source finally becomes active, a naive reverse sync sees "editor on A, preview on B" and pulls the preview back to A. The host records the path of every follow it starts (`noteFollow(path)`); a reverse event for a path that is in flight, or that finished within a short window (about 1 s), is dropped. Same shape as `sourcePreviewSyncGate`: a tiny clock-injected module with a unit test that drives this exact sequence.
+2. **Echo guard for the race that guard 1 does not cover.** The user clicks page A, then page B before A's source has opened (`latestOnly` keeps the open running). When A's source finally becomes active, a naive reverse sync sees "editor on A, preview on B" and pulls the preview back to A. The host brackets every source a preview opens (source follow, the Source button, the sidebar's "Open source", a conref jump) with the guard's `begin(path)` and `end(path)`; a reverse event for a path that is in flight, or that finished within a short window (about 1 s), is dropped. Same shape as `sourcePreviewSyncGate`: a tiny clock-injected module with a unit test that drives this exact sequence.
 
 Plus the cheap check that stays: target file equals the page on screen means nothing happens. It compares files, not manifest entries, so a topic reused several times in a map does not jump between its occurrences.
 
@@ -172,7 +173,8 @@ Plus the cheap check that stays: target file equals the page on screen means not
 
 New controller method `showPageFromSource(target)`:
 
-- Short circuit when the mode is not site, the panel is disposed, the target equals the current page, or the current page is in an error state (then a normal render owns the recovery).
+- Short circuit when the mode is not site, the panel is disposed, the target equals the current page, or the current page is in an error state (nothing happens; the next normal render owns the recovery).
+- A full refresh still owed is rendered first, so the manifest and the sidebar rows are current. A target the manifest does not have leaves the preview where it is.
 - Sets `currentSitePage`, then runs the same page-update path as `switchSitePage` (`postSitePageUpdate`), and does **not** call `followSource`.
 - Tells the webview which sidebar row is now active: one new message, `MSG_SET_ACTIVE_SITE_PAGE {target}`. In the webview its handler must call the same function the sidebar click handler uses to flip the active row and expand its ancestors, extracted so there is one implementation, not a second copy (parallel-implementations drift). To be confirmed in the patch that adds it: whether that function can be lifted out of `siteNavScripts.ts` as it stands.
 - Sets `lastSiteRender.sidebarTreeHtml` to unknown afterwards, exactly as `postSitePageUpdate` already does, so the next in-place refresh resends the sidebar.
@@ -183,7 +185,7 @@ A panel responds only if all of these hold: it is **visible**, its reverse-sync 
 
 - Several qualify: the panel that is `active`, else the most recently active one (a monotonically increasing stamp set in the existing `onDidChangeViewState` subscription).
 - A hidden panel is left alone. Waking it would pay a render nobody sees, the same reasoning as `requestUpdate`. It is not caught up when revealed; it keeps its own page, which is what the user left it on.
-- Membership test uses `siteManifest` plus `sitePageFor` (the same helper `showTopic` uses, so the path spelling matches); no workspace scan and no `mapMembershipIndex` lookup are involved. When `siteManifest` is undefined (a full refresh is owed), fall back to `builtSiteManifest` as `showTopic` does; the debounce bounds how often that happens.
+- Membership test uses `siteManifest` plus `manifestPageFor` (the matching behind `showTopic`'s `sitePageFor`, so the path spelling matches, but telling "not in this map" apart); no workspace scan and no `mapMembershipIndex` lookup are involved. When `siteManifest` is undefined (a full refresh is owed), fall back to `builtSiteManifest` as `showTopic` does; the debounce bounds how often that happens.
 
 ### 9.6 The switch
 
@@ -197,12 +199,12 @@ Switching pages does not change the overlay; an unsaved document still shows its
 
 ### 9.8 Tests and patch split
 
-As built: the E2E cases drive the real tab switch and read the page the panel stores for the map (the per-map view state it writes on every page it shows). The sidebar-click race (click A, click B, A's source opens late) is covered by the echo guard's unit test rather than E2E, since the harness cannot operate a webview's sidebar.
+As built: the E2E cases drive the real tab switch and read the page the panel stores for the map (the per-map view state it writes on every page it shows). The sidebar-click race (click A, click B, A's source opens late) is covered by the echo guard's unit test rather than E2E, since the harness cannot operate a webview's sidebar. What the E2E cases cannot see (the guard's wiring, the stored switch, the webview's message handler, the preview's own opens, the focus returning to an editor) is covered by `src/test/editor/reverseSyncWiring.test.ts`, which drives the real provider with `vscode` faked.
 
 Patches, each applying cleanly on the latest `dev` HEAD:
 
 1. Pure pieces and their unit tests: `resolveReverseTarget`, the responder choice (visible, switch, mode, most recently active), the follow echo guard (including the click A, click B, A's source opens sequence), the switch's storage key and default.
-2. Controller and webview: `showPageFromSource`, `MSG_SET_ACTIVE_SITE_PAGE` and the extracted active-row function. Controller tests with the fake host assert that `followSource` is never called, that the same page short-circuits, and that an error page falls back to a normal render. `check:webview` covers the message protocol.
+2. Controller and webview: `showPageFromSource`, `MSG_SET_ACTIVE_SITE_PAGE` and the extracted active-row function. Controller tests with the fake host assert that `followSource` is never called, that the same page short-circuits, and that an error page is left alone. `check:webview` covers the message protocol.
 3. Host wiring: the listener and debounce, last-active stamps, the two menu items and their l10n entries, README and CHANGELOG, E2E.
 
 E2E cases (same harness and scratch folder as section 6): with the switch on, activating another topic's source moves the visible preview to that page; with the switch off, nothing moves; a hidden panel is not rendered; a topic not in the map leaves the preview where it is; source follow and reverse sync both on, clicking through pages in the sidebar does not bounce the preview.
