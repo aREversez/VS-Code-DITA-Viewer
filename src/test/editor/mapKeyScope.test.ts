@@ -18,7 +18,13 @@ describe('map membership key space', () => {
       keySpaceDocument('H:/ws/maps/a.ditamap', undefined, 'H:/ws'),
       keySpaceDocument('H:/ws/maps/sub/b.ditamap', undefined, 'H:/ws'),
     );
-    assert.strictEqual(dirname(keySpaceDocument('/ws/maps/a.ditamap', undefined, '/ws')), '/ws', 'a document directly in the folder');
+    // A document directly inside the folder, spelled the way this platform
+    // spells paths: path.join normalizes separators, a literal '/ws' does not.
+    assert.strictEqual(
+      keySpaceDocument('/ws/maps/a.ditamap', undefined, '/ws'),
+      join('/ws', '.key-space'),
+      'a document directly in the folder',
+    );
   });
 
   it('falls back to the map itself when it is outside any workspace folder', () => {
