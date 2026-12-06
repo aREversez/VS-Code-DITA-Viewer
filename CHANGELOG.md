@@ -19,6 +19,7 @@
 
 ### Fixes
 
+- **"Locate in Map" opens a closed map on the located topic every time.** The map was told which page to open on through the settings store, and the preview reads that once, when it is made; a store that still handed back the earlier value (it can, right after a write) opened the map in the outline instead, so locating into a map you had just closed could land on no page. The page is now passed to the preview directly, and the store is only where it is kept for next time.
 - **The preview filters a props specialization written as its own attribute.** A `<prop att="region" val="eu" action="exclude"/>` in a DITAVAL named an attribute the preview never looked at, so `region="eu"` written directly on an element stayed visible (only `props="region(eu)"` filtered). The renderer now stamps the attributes the DITAVAL in force names, in the topic, the outline rows, Book and Site, and the Filter panel hides on them. Choosing or clearing a DITAVAL that names other attributes re-renders the content.
 - **"Find Maps Referencing This File" finds a submap.** The command's text promised "(or a submap)" but a map that another map pulls in through a `mapref` (or a `topicref format="ditamap"`, or a `keydef` to a `.ditamap`) was never listed: its reference vanished. It now shows as referenced by the parent map's `<mapref>`.
 - **A DITAVAL `<revprop>` with no `val` flags every `rev` value.** It is the default for any value of `rev` in the spec; the new flag support first dropped it.

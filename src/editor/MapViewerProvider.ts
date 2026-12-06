@@ -32,7 +32,7 @@ import { formatLocalizedRole } from '../language/bookRoleL10n';
 import { basename, dirname, join, resolve } from 'path';
 import { randomBytes } from 'crypto';
 import { readForDocument, writeForDocument } from './perDocumentState';
-import { MAP_VIEW_STATE_KEY, parseMapViewState } from './mapViewState';
+import { MAP_VIEW_STATE_KEY, MapViewState, parseMapViewState } from './mapViewState';
 import { manifestPageFor, sitePageFor } from './locateMapPage';
 import { hostPathKey } from '../hostPath';
 import { ditavalForDocument, extraProfilingAttrsForDocument, handleDitavalRequest, isDitavalRequest, profilingAttrsChanged } from './profilingDitaval';
@@ -105,6 +105,13 @@ export class MapViewerProvider implements vscode.CustomTextEditorProvider {
   // The open map panels by the map's path, so "Locate in Map" can drive one
   // that already exists (a custom editor is one panel per document).
   private readonly openPanels = new Map<string, { document: vscode.TextDocument; webviewPanel: vscode.WebviewPanel; panel: MapPanelController; lastActive: number }>();
+  // The view a map is being opened in by showTopic, by the map's path, for the
+  // span of that open. A panel reads its stored view once, when it is made, and
+  // globalState does not reliably hand back a value written an instant before
+  // (an older write's echo can restore the previous one, see
+  // test-e2e/updateAndSettle.ts), which opened the map in the outline instead
+  // of on the located topic. This is what the panel is told, not the store.
+  private readonly pendingViewStates = new Map<string, MapViewState>();
   // Sources the preview itself opens, so "preview follows source" can tell
   // them from a tab switch of the reader's (reverseSync.ts, plan 9.3).
   private readonly followEcho = createFollowEchoGuard();
@@ -205,8 +212,15 @@ export class MapViewerProvider implements vscode.CustomTextEditorProvider {
     const document = await vscode.workspace.openTextDocument(mapUri);
     const site = this.builtSiteManifest(document);
     const sitePage = site ? sitePageFor(siteNavigableEntries(site.manifest), topicPath, hostPathKey) : topicPath;
-    writeForDocument(this.context.globalState, MAP_VIEW_STATE_KEY, mapUri, { mode: 'site', sitePage });
-    await vscode.commands.executeCommand('vscode.openWith', mapUri, 'ditaViewer.mapPreview', { viewColumn, preview: false });
+    const view: MapViewState = { mode: 'site', sitePage };
+    writeForDocument(this.context.globalState, MAP_VIEW_STATE_KEY, mapUri, view);
+    const pendingKey = hostPathKey(mapUri.fsPath);
+    this.pendingViewStates.set(pendingKey, view);
+    try {
+      await vscode.commands.executeCommand('vscode.openWith', mapUri, 'ditaViewer.mapPreview', { viewColumn, preview: false });
+    } finally {
+      this.pendingViewStates.delete(pendingKey);
+    }
   }
 
   async resolveCustomTextEditor(
@@ -319,7 +333,9 @@ export class MapViewerProvider implements vscode.CustomTextEditorProvider {
       },
       renderSiteHome: (manifest) => this.renderSiteHomeContent(document, manifest),
       renderSiteTopic: (absPath, keyMap, bookMembers, keyScope) => this.renderSiteTopicContent(absPath, webview, keyMap, bookMembers, keyScope, extraProfilingAttrsForDocument(this.context.globalState, document.uri)),
-      readViewState: () => parseMapViewState(readForDocument(this.context.globalState, MAP_VIEW_STATE_KEY, document.uri)),
+      readViewState: () =>
+        this.pendingViewStates.get(hostPathKey(document.uri.fsPath)) ??
+        parseMapViewState(readForDocument(this.context.globalState, MAP_VIEW_STATE_KEY, document.uri)),
       writeViewState: (state) => writeForDocument(this.context.globalState, MAP_VIEW_STATE_KEY, document.uri, state),
       recordRenderedHtml: (html) => {
         lastRenderedHtmlByUri.set(document.uri.toString(), html);
