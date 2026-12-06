@@ -8,12 +8,31 @@ import { buildKeyMap } from './keyMap';
 import { getKeyContextMap, onKeyContextChanged } from './keyContext';
 import { acquireDitaFileWatcher, isWatchedDitaPath } from './ditaFileWatcher';
 import { IndexedMap, MapMembershipIndex } from './mapMembershipIndex';
+import { keySpaceDocument } from './mapKeyScope';
+
+/**
+ * One key map per key space, not per map. Without this, loading the index of
+ * a workspace with many maps built the same folder-wide key space over and
+ * over (once for every map directory), blocking the extension host long
+ * enough that "Locate in Map" looked frozen.
+ */
+const keyMapsByScope = new Map<string, Map<string, string>>();
+
+function resolveKeyFor(mapPath: string): (key: string) => string | undefined {
+  const context = getKeyContextMap();
+  const folder = vscode.workspace.getWorkspaceFolder(vscode.Uri.file(mapPath));
+  const source = keySpaceDocument(mapPath, context, folder?.uri.fsPath);
+  const scope = hostPathKey(source);
+  let keyMap = keyMapsByScope.get(scope);
+  if (keyMap === undefined) {
+    keyMap = buildKeyMap(vscode.Uri.file(source));
+    keyMapsByScope.set(scope, keyMap);
+  }
+  return (key) => keyMap!.get(key);
+}
 
 export const mapMembershipIndex = new MapMembershipIndex({
-  resolveKeyFor: (mapPath) => {
-    const keyMap = buildKeyMap(vscode.Uri.file(mapPath));
-    return (k) => keyMap.get(k);
-  },
+  resolveKeyFor,
   roleFormat: formatLocalizedRole,
 });
 
@@ -63,10 +82,14 @@ export async function loadWorkspaceMaps(): Promise<IndexedMap[]> {
 export function registerMapMembershipIndex(context: vscode.ExtensionContext): void {
   // Another context map changes what every keyref-driven name resolves to.
   context.subscriptions.push(
-    onKeyContextChanged(() => mapMembershipIndex.clear()),
+    onKeyContextChanged(() => {
+      keyMapsByScope.clear();
+      mapMembershipIndex.clear();
+    }),
     new vscode.Disposable(() => {
       for (const subscription of watched.values()) subscription.dispose();
       watched.clear();
+      keyMapsByScope.clear();
       mapMembershipIndex.clear();
     }),
   );
