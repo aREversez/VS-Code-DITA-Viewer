@@ -5,7 +5,7 @@ import Module = require('module');
 import { tmpdir } from 'os';
 import { join, resolve } from 'path';
 import { MSG_NAV_CONTEXT, MSG_OPEN_CONREF_TARGET, MSG_OPEN_TOPIC_SOURCE, MSG_SET_ACTIVE_SITE_PAGE, MSG_SET_REVERSE_SYNC, MSG_SWITCH_SITE_PAGE } from '../../editor/mapMessages';
-import { REVERSE_SYNC_KEY } from '../../editor/reverseSync';
+import { FOLLOW_ECHO_MS, REVERSE_SYNC_KEY } from '../../editor/reverseSync';
 
 // "Preview follows source" as wired: the real MapViewerProvider, bundled with
 // vscode replaced by a fake that has just enough of a window to open one map
@@ -110,7 +110,12 @@ describe('preview follows source: provider wiring (vscode faked)', function () {
 
   /** One map panel in site view on a.dita; `use` drives it. */
   async function withPanel(
-    opts: { sync?: boolean; follow?: boolean },
+    opts: {
+      sync?: boolean;
+      follow?: boolean;
+      /** A topic editor that is active before the provider exists ('atStart') or before the map is opened ('beforeMap'). */
+      editor?: { editor: Editor; when: 'atStart' | 'beforeMap' };
+    },
     use: (p: {
       send(m: Msg): void;
       /** The page of every host-side move, by file name. */
@@ -154,12 +159,18 @@ describe('preview follows source: provider wiring (vscode faked)', function () {
       };
       const Provider = loaded.MapViewerProvider as new (c: unknown) => { resolveCustomTextEditor(d: unknown, p: unknown, t: unknown): Promise<void> };
       const document = { uri: mapUri, fileName: mapUri.fsPath, getText: () => '<map><title>M</title><topicref href="a.dita"/><topicref href="b.dita"/><topicref href="c.dita"/></map>', isDirty: false, version: 1 };
-      await new Provider(context).resolveCustomTextEditor(document, webviewPanel, {});
-      assert.ok(webviewPanel.webview.html.includes('site-nav-link'), 'the fake is complete enough for the first site render');
+      if (opts.editor?.when === 'atStart') world.activeTextEditor = opts.editor.editor;
+      const provider = new Provider(context);
       const focus = (editor: Editor | undefined): void => {
         world.activeTextEditor = editor;
         for (const fn of world.editorListeners) fn(editor);
       };
+      if (opts.editor?.when === 'beforeMap') {
+        focus(opts.editor.editor);
+        focus(undefined);
+      }
+      await provider.resolveCustomTextEditor(document, webviewPanel, {});
+      assert.ok(webviewPanel.webview.html.includes('site-nav-link'), 'the fake is complete enough for the first site render');
       try {
         await use({
           send: (m) => receive(m),
@@ -213,6 +224,42 @@ describe('preview follows source: provider wiring (vscode faked)', function () {
     });
   });
 
+  it('does not move when the focus comes back to the same editor', async () => {
+    await withPanel({ sync: true }, async (p) => {
+      const editor = p.switchEditor('b.dita');
+      await sleep(SETTLE_MS);
+      p.send({ type: MSG_SWITCH_SITE_PAGE, target: at('c.dita') }); // the reader browses on
+      p.focus(undefined); // the preview has the focus
+      p.focus(editor); // and back to typing
+      await sleep(SETTLE_MS);
+      assert.deepStrictEqual(p.moves(), ['b.dita']);
+    });
+  });
+
+  it('moves for a tab brought up again, which is a new editor', async () => {
+    await withPanel({ sync: true }, async (p) => {
+      p.switchEditor('b.dita');
+      await sleep(SETTLE_MS);
+      p.send({ type: MSG_SWITCH_SITE_PAGE, target: at('c.dita') });
+      p.focus(undefined);
+      p.switchEditor('b.dita');
+      await sleep(SETTLE_MS);
+      assert.deepStrictEqual(p.moves(), ['b.dita', 'b.dita']);
+    });
+  });
+
+  it('does not move on the way back to an editor that was there before the extension or the map', async () => {
+    for (const when of ['atStart', 'beforeMap'] as const) {
+      const editor = { document: { uri: uriOf(at('b.dita')) } };
+      await withPanel({ sync: true, editor: { editor, when } }, async (p) => {
+        p.focus(undefined);
+        p.focus(editor);
+        await sleep(SETTLE_MS);
+        assert.deepStrictEqual(p.moves(), [], when);
+      });
+    }
+  });
+
   // The preview's own ways of opening another topic's source.
   const opensFromPreview: Array<[string, () => Msg]> = [
     ['a conref jump', () => ({ type: MSG_OPEN_CONREF_TARGET, file: at('b.dita'), line: 0, col: 0 })],
@@ -225,8 +272,14 @@ describe('preview follows source: provider wiring (vscode faked)', function () {
         p.send(message());
         await sleep(20);
         assert.deepStrictEqual(p.opens().map((o) => o.path), [at('b.dita')]);
-        p.switchEditor('b.dita'); // the opened editor takes the focus
+        const editor = p.switchEditor('b.dita'); // the opened editor takes the focus
         p.opens()[0].finish();
+        await sleep(SETTLE_MS);
+        assert.deepStrictEqual(p.moves(), []);
+        // Long after the echo window, coming back to it is still no switch.
+        await sleep(FOLLOW_ECHO_MS);
+        p.focus(undefined);
+        p.focus(editor);
         await sleep(SETTLE_MS);
         assert.deepStrictEqual(p.moves(), []);
       });

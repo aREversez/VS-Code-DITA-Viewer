@@ -111,7 +111,11 @@ export class MapViewerProvider implements vscode.CustomTextEditorProvider {
   // Counts up each time a panel becomes the active editor: the "most recently
   // active" rule of plan 9.5 when several visible panels contain a topic.
   private activeStamp = 0;
-  private readonly followEditor = trailingDebounce<string>((path) => this.moveVisiblePanel(path), REVERSE_SYNC_DEBOUNCE_MS);
+  private readonly followEditor = trailingDebounce<vscode.TextEditor>((editor) => this.moveVisiblePanel(editor), REVERSE_SYNC_DEBOUNCE_MS);
+  // The topic editor last acted on. Focus coming back to it (from a preview,
+  // say) is not a switch to another topic. The object, not the path: a tab
+  // brought up again is a new editor, and does count.
+  private settledEditor: vscode.TextEditor | undefined = vscode.window.activeTextEditor;
 
   constructor(private readonly context: vscode.ExtensionContext) {
     context.subscriptions.push(
@@ -137,21 +141,28 @@ export class MapViewerProvider implements vscode.CustomTextEditorProvider {
 
   /**
    * "Preview follows source" (plan section 9): the text editor went to another
-   * topic. Only a topic file counts, and only when a map panel is open at all;
-   * anything else (no editor, the preview itself taking the focus, a map file)
-   * drops a move that was still waiting on the debounce.
+   * topic. Only a topic file counts; anything else (no editor, the preview
+   * itself taking the focus, a map file, the editor already acted on) drops a
+   * move that was still waiting on the debounce.
    */
   private onActiveEditorChanged(editor: vscode.TextEditor | undefined): void {
-    if (!editor || editor.document.uri.scheme !== 'file' || !isTopicSourcePath(editor.document.uri.fsPath) || this.openPanels.size === 0) {
+    if (!editor || editor.document.uri.scheme !== 'file' || !isTopicSourcePath(editor.document.uri.fsPath) || editor === this.settledEditor) {
       this.followEditor.cancel();
       return;
     }
-    this.followEditor(editor.document.uri.fsPath);
+    if (this.openPanels.size === 0) {
+      this.followEditor.cancel();
+      this.settledEditor = editor;
+      return;
+    }
+    this.followEditor(editor);
   }
 
-  private moveVisiblePanel(path: string): void {
+  private moveVisiblePanel(editor: vscode.TextEditor): void {
+    const path = editor.document.uri.fsPath;
     // The debounce is over: the editor may have moved on, or be one a preview opened.
     if (vscode.window.activeTextEditor?.document.uri.fsPath !== path) return;
+    this.settledEditor = editor;
     if (this.followEcho.isEcho(hostPathKey(path))) return;
     const panels: SyncPanel[] = [...this.openPanels.entries()].map(([id, open]) => ({
       id,
