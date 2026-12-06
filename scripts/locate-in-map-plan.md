@@ -1,6 +1,6 @@
 # VS Code DITA Viewer — "Locate in Map": design record and plan
 
-Status: first version implemented (section 10); E2E cases of section 6 written and passing in a real VS Code host (`npm run test:e2e`, 45 passing); hands-on checks of section 8 done in a real host (author + scripted run, no tuning needed) · drafted 2026-12-02, reviewed 2026-12-05 against `dev` @ `7d9af45` (core 1.0.0).
+Status: first version and the second version (source → preview reverse sync, section 9) implemented and reviewed (section 10); E2E cases pass in a real VS Code host (`npm run test:e2e`, 2026-12-06); hands-on checks of section 8 and of 9.10 done in a real host · drafted 2026-12-02, first version reviewed 2026-12-05 against `dev` @ `7d9af45` (core 1.0.0), reverse sync reviewed 2026-12-06 against `dev` @ `e5a5af9`.
 This is a design record, not user documentation. Keep it current as the patches land (section 10); section numbers are
 stable so that commit messages and code comments can cite them.
 
@@ -216,6 +216,14 @@ E2E cases (same harness and scratch folder as section 6): with the switch on, ac
 3. Several visible panels: the active one, else the most recently active.
 4. Later, not in this version: book view (scroll to the part's anchor; book already has the anchors), and line-level scroll or cursor sync (the topic view's `highlightLine` is the reference; the site view has no equivalent yet).
 
+### 9.10 Review and hands-on check (2026-12-06)
+
+Review of the three reverse-sync commits found and fixed: a stale manifest when switching to a topic added within the edit debounce (and the leftover debounce render that fix then needed to disarm); a preview's own opens (conref jump, "Open source", the Source button) moving the preview; and focus returning to the same editor pulling the preview back. The guard's wiring, the stored switch and the webview handler are covered by `src/test/editor/reverseSyncWiring.test.ts` (real provider, `vscode` faked).
+
+Hands-on in a real host, with the switch on: switching between topic tabs moves the preview; browsing on in the preview and clicking back into the same editor leaves it alone (source follow off); a conref jump leaves it alone. All as intended.
+
+Found afterwards, in a workspace of 174 ditamaps: Locate in Map froze for about 42 s because the map-membership index built the folder-wide key space once per map directory. It now shares one key map per key context map or workspace folder, for the length of one load (`mapMembershipHost.ts`, `mapKeyScope.ts`); a shared hit passes on the files the map was read from, so an edit to a keydef still re-reads the maps that use it. The shared map is built from a document directly inside the folder, since `buildKeyMap` walks up from a document's directory and the folder itself would start the walk above the root and find no maps.
+
 ## 10. Progress
 
 Update this table in the same patch that lands each step.
@@ -226,4 +234,6 @@ Update this table in the same patch that lands each step.
 | 2 | Button and locate (command, panel registry, fallback) | done |
 | 3 | Source follow and its switch | done |
 | 4 | E2E cases of section 6 (open on topic, panel reuse, submap root, orphan, several roots + notification) | done; passing in a real VS Code host (`npm run test:e2e`) |
-| 5 | Reverse sync, source → preview (section 9): pure pieces, controller + webview, host wiring + E2E | done; E2E in `src/test-e2e/reverseSync.test.ts`, run with `npm run test:e2e` |
+| 5 | Reverse sync, source → preview (section 9): pure pieces, controller + webview, host wiring + E2E | done; E2E in `src/test-e2e/reverseSync.test.ts`, run with `npm run test:e2e`; reviewed and hands-on checked 2026-12-06 (9.10) |
+| 6 | Review fixes: owed refresh, the preview's own opens, same-editor focus, wiring tests | done (9.10) |
+| 7 | Locate on large workspaces: one shared key map per key space per load | done (9.10) |

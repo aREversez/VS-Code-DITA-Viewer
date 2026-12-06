@@ -4,6 +4,7 @@
 import * as vscode from 'vscode';
 import { formatLocalizedRole } from '../language/bookRoleL10n';
 import { hostPathKey } from '../hostPath';
+import { noteSourceDependencies, trackSourceReads } from '@dita-viewer/core/internal';
 import { buildKeyMap } from './keyMap';
 import { getKeyContextMap, onKeyContextChanged } from './keyContext';
 import { acquireDitaFileWatcher, isWatchedDitaPath } from './ditaFileWatcher';
@@ -16,19 +17,28 @@ import { keySpaceDocument } from './mapKeyScope';
  * over (once for every map directory), blocking the extension host long
  * enough that "Locate in Map" looked frozen.
  */
-const keyMapsByScope = new Map<string, Map<string, string>>();
+const keyMapsByScope = new Map<string, { keys: Map<string, string>; files: ReadonlySet<string> }>();
 
 function resolveKeyFor(mapPath: string): (key: string) => string | undefined {
   const context = getKeyContextMap();
   const folder = vscode.workspace.getWorkspaceFolder(vscode.Uri.file(mapPath));
   const source = keySpaceDocument(mapPath, context, folder?.uri.fsPath);
   const scope = hostPathKey(source);
-  let keyMap = keyMapsByScope.get(scope);
-  if (keyMap === undefined) {
-    keyMap = buildKeyMap(vscode.Uri.file(source));
-    keyMapsByScope.set(scope, keyMap);
+  const known = keyMapsByScope.get(scope);
+  let shared: { keys: Map<string, string>; files: ReadonlySet<string> };
+  if (known === undefined) {
+    const built = trackSourceReads(() => buildKeyMap(vscode.Uri.file(source)));
+    shared = { keys: built.result, files: built.files };
+    keyMapsByScope.set(scope, shared);
+  } else {
+    shared = known;
+    // The index records what each map's names were read from, so that an edit
+    // to a keydef re-reads the maps using it. A shared hit reads nothing, so
+    // it must hand the same files on.
+    noteSourceDependencies(shared.files);
   }
-  return (key) => keyMap!.get(key);
+  const keys = shared.keys;
+  return (key) => keys.get(key);
 }
 
 export const mapMembershipIndex = new MapMembershipIndex({
@@ -62,6 +72,9 @@ function watchWorkspaceFolders(): void {
  */
 export async function loadWorkspaceMaps(): Promise<IndexedMap[]> {
   watchWorkspaceFolders();
+  // The shared key maps live for one load: sources change between loads, and
+  // within one they do not.
+  keyMapsByScope.clear();
   // A source the folder watcher cannot hear about (the shared glob has no
   // .xml, for one) leaves every map built from it without a staleness signal,
   // so those maps are read afresh on each load -- the same treatment the
