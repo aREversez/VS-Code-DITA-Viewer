@@ -105,8 +105,8 @@ export class MapViewerProvider implements vscode.CustomTextEditorProvider {
   // The open map panels by the map's path, so "Locate in Map" can drive one
   // that already exists (a custom editor is one panel per document).
   private readonly openPanels = new Map<string, { document: vscode.TextDocument; webviewPanel: vscode.WebviewPanel; panel: MapPanelController; lastActive: number }>();
-  // Source follow opens (preview -> source), so "preview follows source" can
-  // tell its own echo from a real tab switch (reverseSync.ts, plan 9.3).
+  // Sources the preview itself opens, so "preview follows source" can tell
+  // them from a tab switch of the reader's (reverseSync.ts, plan 9.3).
   private readonly followEcho = createFollowEchoGuard();
   // Counts up each time a panel becomes the active editor: the "most recently
   // active" rule of plan 9.5 when several visible panels contain a topic.
@@ -118,6 +118,21 @@ export class MapViewerProvider implements vscode.CustomTextEditorProvider {
       vscode.window.onDidChangeActiveTextEditor((editor) => this.onActiveEditorChanged(editor)),
       { dispose: () => this.followEditor.cancel() },
     );
+  }
+
+  /**
+   * Every source a preview opens goes through here (source follow, the Source
+   * button, the sidebar's "Open source", a conref jump): the editor it brings up
+   * is the preview's own doing and must not move a preview.
+   */
+  private async openFromPreview(fsPath: string, open: () => Promise<void>): Promise<void> {
+    const echoKey = hostPathKey(fsPath);
+    this.followEcho.begin(echoKey);
+    try {
+      await open();
+    } finally {
+      this.followEcho.end(echoKey);
+    }
   }
 
   /**
@@ -135,7 +150,7 @@ export class MapViewerProvider implements vscode.CustomTextEditorProvider {
   }
 
   private moveVisiblePanel(path: string): void {
-    // The debounce is over: the editor may have moved on, or be a follow's own echo.
+    // The debounce is over: the editor may have moved on, or be one a preview opened.
     if (vscode.window.activeTextEditor?.document.uri.fsPath !== path) return;
     if (this.followEcho.isEcho(hostPathKey(path))) return;
     const panels: SyncPanel[] = [...this.openPanels.entries()].map(([id, open]) => ({
@@ -271,17 +286,8 @@ export class MapViewerProvider implements vscode.CustomTextEditorProvider {
   /** What a panel's controller needs from the editor: rendering, the webview and the stored view. */
   private panelHost(document: vscode.TextDocument, webviewPanel: vscode.WebviewPanel): { host: MapPanelHost; cancelFollow(): void } {
     const webview = webviewPanel.webview;
-    const follow = latestOnly(async (absPath: string) => {
-      // The editor this opens may become the active one; reverse sync must
-      // know that it is this open's echo and not a tab switch of the reader's.
-      const echoKey = hostPathKey(absPath);
-      this.followEcho.begin(echoKey);
-      try {
-        await openSourceBesidePreview(vscode.Uri.file(absPath), webviewPanel.viewColumn, undefined, { preserveFocus: true, preview: true });
-      } finally {
-        this.followEcho.end(echoKey);
-      }
-    });
+    const follow = latestOnly((absPath: string) => this.openFromPreview(absPath, () =>
+      openSourceBesidePreview(vscode.Uri.file(absPath), webviewPanel.viewColumn, undefined, { preserveFocus: true, preview: true })));
     return {
       host: {
         isVisible: () => webviewPanel.visible,
@@ -335,7 +341,7 @@ export class MapViewerProvider implements vscode.CustomTextEditorProvider {
         // site views alike: the target file travels in the message, so no
         // lookup against the manifest is needed -- it is validated instead.
         const target = parseConrefJumpMessage(message);
-        if (target) void openConrefTarget(target, webviewPanel.viewColumn);
+        if (target) void this.openFromPreview(target.file, () => openConrefTarget(target, webviewPanel.viewColumn));
         return;
       }
       case 'switchMode': {
@@ -440,7 +446,7 @@ export class MapViewerProvider implements vscode.CustomTextEditorProvider {
     const target = message.target;
     if (typeof target !== 'string' || !panel.siteManifest) return;
     if (!siteNavigableEntries(panel.siteManifest.manifest).some((entry) => entry.absPath === target)) return;
-    void openSourceBesidePreview(vscode.Uri.file(target), webviewPanel.viewColumn);
+    void this.openFromPreview(target, () => openSourceBesidePreview(vscode.Uri.file(target), webviewPanel.viewColumn));
   }
 
   private handleNavContext(message: { [key: string]: unknown }, document: vscode.TextDocument, webviewPanel: vscode.WebviewPanel): void {
@@ -469,7 +475,7 @@ export class MapViewerProvider implements vscode.CustomTextEditorProvider {
     const uri = vscode.Uri.file(entry.absPath);
     switch (action) {
       case 'openSource':
-        void openSourceBesidePreview(uri, webviewPanel.viewColumn);
+        void this.openFromPreview(entry.absPath, () => openSourceBesidePreview(uri, webviewPanel.viewColumn));
         break;
       case 'openWithOxygen':
         void vscode.commands.executeCommand('ditaViewer.openWithOxygen', uri);

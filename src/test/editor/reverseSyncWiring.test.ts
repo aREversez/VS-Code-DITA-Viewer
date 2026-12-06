@@ -4,7 +4,7 @@ import { mkdtempSync, rmSync, writeFileSync } from 'fs';
 import Module = require('module');
 import { tmpdir } from 'os';
 import { join, resolve } from 'path';
-import { MSG_SET_ACTIVE_SITE_PAGE, MSG_SET_REVERSE_SYNC, MSG_SWITCH_SITE_PAGE } from '../../editor/mapMessages';
+import { MSG_NAV_CONTEXT, MSG_OPEN_CONREF_TARGET, MSG_OPEN_TOPIC_SOURCE, MSG_SET_ACTIVE_SITE_PAGE, MSG_SET_REVERSE_SYNC, MSG_SWITCH_SITE_PAGE } from '../../editor/mapMessages';
 import { REVERSE_SYNC_KEY } from '../../editor/reverseSync';
 
 // "Preview follows source" as wired: the real MapViewerProvider, bundled with
@@ -212,6 +212,26 @@ describe('preview follows source: provider wiring (vscode faked)', function () {
       p.opens()[0].finish();
     });
   });
+
+  // The preview's own ways of opening another topic's source.
+  const opensFromPreview: Array<[string, () => Msg]> = [
+    ['a conref jump', () => ({ type: MSG_OPEN_CONREF_TARGET, file: at('b.dita'), line: 0, col: 0 })],
+    ['"Open source" on another sidebar row', () => ({ type: MSG_NAV_CONTEXT, action: 'openSource', target: at('b.dita') })],
+    ['the Source button', () => ({ type: MSG_OPEN_TOPIC_SOURCE, target: at('b.dita') })],
+  ];
+  for (const [name, message] of opensFromPreview) {
+    it(`${name} opens the source without moving the preview`, async () => {
+      await withPanel({ sync: true }, async (p) => {
+        p.send(message());
+        await sleep(20);
+        assert.deepStrictEqual(p.opens().map((o) => o.path), [at('b.dita')]);
+        p.switchEditor('b.dita'); // the opened editor takes the focus
+        p.opens()[0].finish();
+        await sleep(SETTLE_MS);
+        assert.deepStrictEqual(p.moves(), []);
+      });
+    });
+  }
 });
 
 describe('preview follows source: the webview handler', () => {
