@@ -292,11 +292,20 @@ export class MapPanelController {
    *
    * Quietly does nothing where a render owns the situation instead: not site
    * mode, a hidden or disposed panel, the page already shown, an error page on
-   * screen (a normal render recovers that).
+   * screen (a normal render recovers that), a target the manifest does not
+   * have. A full refresh still owed is rendered before the move.
    */
   showPageFromSource(target: string): void {
     if (this.disposed || this.currentMode !== 'site' || !this.host.isVisible()) return;
     if (!target || target === SITE_HOME_TARGET || target === this.currentSitePage || this.pageIsError) return;
+    // The caller read the map as it stands, but the cached manifest and the
+    // sidebar on screen may predate an edit still waiting on the debounce.
+    // Render that first, or a topic just added would be answered with the
+    // first one, and has no sidebar row to activate.
+    if (this.siteRefresh === 'full') this.postContentUpdate();
+    if (target === this.currentSitePage || this.pageIsError) return;
+    const site = this.siteManifestCache ?? this.host.loadSiteManifest();
+    if (!site || !siteNavigableEntries(site.manifest).some((m) => m.absPath === target)) return;
     this.currentSitePage = target;
     this.host.post({ type: MSG_SET_ACTIVE_SITE_PAGE, target });
     this.postSitePageUpdate();

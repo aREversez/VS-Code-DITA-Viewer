@@ -464,6 +464,32 @@ describe('MapPanelController: site mode', () => {
       assert.deepStrictEqual(f.html, ['<full site>']);
       assert.deepStrictEqual(f.followed, []);
     });
+
+    /** The map as an owed refresh would now render it, on the page it is asked for. */
+    const refreshed = (...pages: string[]) => (_mode: string, page?: string): RenderedMapContent => ({
+      html: `<page ${page}>`, sidebarHtml: '', sidebarTreeHtml: '<tree>', resolvedSitePage: page,
+      siteManifest: manifest(...pages).manifest, siteKeyMap: new Map(), siteBookMembers: new Set(pages), files: new Set(), pageFiles: new Set(),
+    } as unknown as RenderedMapContent);
+
+    it('renders an owed map edit before moving to a topic that edit added', async () => {
+      const f = fake({ stored: { mode: 'site' }, full: siteFull(), content: refreshed('/m/a.dita', '/m/b.dita', '/m/new.dita') });
+      const c = make(f);
+      await c.start();
+      c.onDocumentChanged(); // the refresh is still waiting on its debounce
+      c.showPageFromSource('/m/new.dita');
+      assert.strictEqual(c.sitePage, '/m/new.dita');
+      assert.deepStrictEqual(f.posted.map((m) => m.type), [MSG_UPDATE_SIDEBAR, MSG_UPDATE_CONTENT, MSG_SET_ACTIVE_SITE_PAGE, MSG_UPDATE_CONTENT], 'the new sidebar row exists before it is activated');
+      assert.strictEqual(f.posted[3].html, '<topic /m/new.dita>');
+    });
+
+    it('stays put for a target the manifest does not have', async () => {
+      const f = fake({ stored: { mode: 'site' }, full: siteFull('/m/b.dita') });
+      const c = make(f);
+      await c.start();
+      c.showPageFromSource('/m/gone.dita');
+      assert.strictEqual(c.sitePage, '/m/b.dita');
+      assert.deepStrictEqual(f.posted, []);
+    });
   });
 });
 
