@@ -87,6 +87,8 @@ export interface FollowEchoGuard {
   begin(path: string): void;
   end(path: string): void;
   isEcho(path: string): boolean;
+  /** How many files the guard still holds (running or inside their window); for tests and diagnostics. */
+  remembered(): number;
 }
 
 export const FOLLOW_ECHO_MS = 1000;
@@ -102,7 +104,13 @@ export function createFollowEchoGuard(now: () => number = Date.now): FollowEchoG
       const n = (running.get(path) ?? 0) - 1;
       if (n > 0) running.set(path, n);
       else running.delete(path);
-      settledUntil.set(path, now() + FOLLOW_ECHO_MS);
+      const t = now();
+      // A file nobody asks about again would otherwise stay for the whole session.
+      for (const [file, until] of settledUntil) if (until <= t) settledUntil.delete(file);
+      settledUntil.set(path, t + FOLLOW_ECHO_MS);
+    },
+    remembered() {
+      return new Set([...running.keys(), ...settledUntil.keys()]).size;
     },
     isEcho(path) {
       if (running.has(path)) return true;

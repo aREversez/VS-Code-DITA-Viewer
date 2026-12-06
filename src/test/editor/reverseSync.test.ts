@@ -145,6 +145,20 @@ describe('follow echo guard', () => {
     assert.strictEqual(g.isEcho('/w/b.dita'), true);
   });
 
+  it('forgets a file whose window has passed without being asked about it again', () => {
+    const g = guard();
+    for (const f of ['a', 'b', 'c']) {
+      g.begin(`/w/${f}.dita`);
+      g.end(`/w/${f}.dita`);
+    }
+    assert.strictEqual(g.remembered(), 3);
+    t += FOLLOW_ECHO_MS + 1;
+    // Nobody ever asks about a, b or c again; the next follow to end sweeps them.
+    g.begin('/w/d.dita');
+    g.end('/w/d.dita');
+    assert.strictEqual(g.remembered(), 1, 'only the file that just ended is still inside its window');
+  });
+
   it('stops being an echo once the window has passed', () => {
     const g = guard();
     g.begin('/w/a.dita');
