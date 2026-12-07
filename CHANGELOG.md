@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## 1.0.12 (2026-12-07)
+
 ### Features
 
 - **The source follows the page in Docsite view.** Switching pages opens that topic's source beside the preview, in a preview tab and without taking the focus. It is on by default; **Source Follows Page**, in the right-click menu of the **Source** button or a sidebar topic, turns it off per map.
