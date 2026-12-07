@@ -267,7 +267,8 @@ export function getSiteNavClickHandlerScript(opts: { switchSitePageMsgType: stri
     var navItem = link.closest ? link.closest('.site-nav-item') : null;
     if (navItem && navItem.classList.contains('topicref')) navItem.classList.add('active');
     if (navItem && typeof expandSiteNavAncestorsOf === 'function') expandSiteNavAncestorsOf(navItem);
-    if (link.scrollIntoView) link.scrollIntoView({ block: 'nearest' });
+    if (typeof revealSiteNavRow === 'function') revealSiteNavRow(link);
+    else if (link.scrollIntoView) link.scrollIntoView({ block: 'nearest' });
     updatePrevNextButtons();
     pendingSiteAnchor = anchor || null;
     if (historyStep) {
@@ -454,6 +455,17 @@ export function getSiteNavClickHandlerScript(opts: { switchSitePageMsgType: stri
       persistSiteHistory();
     }
     updateHistoryButtons();
+    // Bring the active row into view: a page that OPENS (Locate in Map, a
+    // reopened panel, a mode switch) used to leave the sidebar scrolled to the
+    // top. Deferred once more because the search box that sticks to the top of
+    // the sidebar is built by another script on this same event, and its height
+    // decides which rows are covered.
+    if (activeLink && typeof revealSiteNavRow === 'function') {
+      setTimeout(function() {
+        var current = document.querySelector('.site-nav-link.active');
+        if (current) revealSiteNavRow(current);
+      }, 0);
+    }
   }
   setTimeout(initSiteNavDeferred, 0);
   if (typeof window !== 'undefined' && typeof window.addEventListener === 'function') {

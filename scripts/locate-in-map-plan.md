@@ -237,3 +237,4 @@ Update this table in the same patch that lands each step.
 | 5 | Reverse sync, source → preview (section 9): pure pieces, controller + webview, host wiring + E2E | done; E2E in `src/test-e2e/reverseSync.test.ts`, run with `npm run test:e2e`; reviewed and hands-on checked 2026-12-06 (9.10) |
 | 6 | Review fixes: owed refresh, the preview's own opens, same-editor focus, wiring tests | done (9.10) |
 | 7 | Locate on large workspaces: one shared key map per key space per load | done (9.10) |
+| 8 | Sidebar scrolls to the located row (`getSiteNavRevealScript`): first open, locate and page switch; cover-aware, centred | done |
