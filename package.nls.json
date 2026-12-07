@@ -31,6 +31,8 @@
   "command.openWithOxygen.title": "DITA: Open with Oxygen XML Editor",
   "command.findReferencingMaps.title": "DITA: Find Maps Referencing This File…",
   "command.revealInMapExplorer.title": "DITA: Reveal in Map Navigator",
+  "command.locateInMap.title": "DITA: Locate in Map",
+  "command.locateInAnotherMap.title": "DITA: Locate in Another Map…",
   "command.mapExplorerOpenWithOxygen.title": "Open with Oxygen XML Editor",
   "command.mapExplorerRevealInExplorer.title": "Reveal in Explorer",
   "command.mapExplorerExportHtml.title": "Export as HTML…",

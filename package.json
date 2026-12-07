@@ -192,6 +192,16 @@
         "icon": "$(target)"
       },
       {
+        "command": "ditaViewer.locateInMap",
+        "title": "%command.locateInMap.title%",
+        "icon": "$(compass)"
+      },
+      {
+        "command": "ditaViewer.locateInAnotherMap",
+        "title": "%command.locateInAnotherMap.title%",
+        "icon": "$(compass)"
+      },
+      {
         "command": "ditaViewer.mapExplorer.openWithOxygen",
         "title": "%command.mapExplorerOpenWithOxygen.title%",
         "icon": "$(link-external)"
@@ -494,6 +504,16 @@
           "group": "2_nav@2"
         },
         {
+          "command": "ditaViewer.locateInMap",
+          "when": "resourceExtname == .dita",
+          "group": "2_nav@3"
+        },
+        {
+          "command": "ditaViewer.locateInAnotherMap",
+          "when": "resourceExtname == .dita",
+          "group": "2_nav@4"
+        },
+        {
           "command": "ditaViewer.openWithOxygen",
           "when": "resourceExtname == .dita || resourceExtname == .ditamap",
           "group": "3_external@1"
@@ -528,6 +548,16 @@
         {
           "command": "ditaViewer.revealInMapExplorer",
           "when": "resourceExtname == .dita || resourceExtname == .ditamap",
+          "group": "1_nav"
+        },
+        {
+          "command": "ditaViewer.locateInMap",
+          "when": "resourceExtname == .dita",
+          "group": "1_nav"
+        },
+        {
+          "command": "ditaViewer.locateInAnotherMap",
+          "when": "resourceExtname == .dita",
           "group": "1_nav"
         },
         {
@@ -591,6 +621,14 @@
         {
           "command": "ditaViewer.revealInMapExplorer",
           "when": "resourceExtname == .dita || resourceExtname == .ditamap"
+        },
+        {
+          "command": "ditaViewer.locateInMap",
+          "when": "resourceExtname == .dita || activeCustomEditorId == ditaViewer.preview"
+        },
+        {
+          "command": "ditaViewer.locateInAnotherMap",
+          "when": "resourceExtname == .dita || activeCustomEditorId == ditaViewer.preview"
         },
         {
           "command": "ditaViewer.mapExplorer.refresh",

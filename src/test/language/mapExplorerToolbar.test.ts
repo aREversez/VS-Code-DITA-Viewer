@@ -141,6 +141,40 @@ describe('map explorer toolbar', () => {
     );
   });
 
+  it('scopes the title-bar buttons to the whole map, not the selection', () => {
+    // The division of labor: the toolbar buttons always act on the main map
+    // row (the whole map), while a row's context menu offers the same pair
+    // scoped to that row. A toolbar that silently re-targets onto whatever
+    // row the selection last touched reads as a misfire.
+    const start = providerSource.indexOf('private expansionTarget(');
+    assert.ok(start >= 0, 'expansionTarget is there to test');
+    const end = providerSource.indexOf('private collectBranchIds(', start);
+    const body = providerSource.slice(start, end);
+    assert.ok(
+      body.includes('this.getChildren(undefined)[0]'),
+      'the toolbar falls back to the main map row',
+    );
+    assert.ok(
+      !body.includes('treeView?.selection'),
+      'the toolbar no longer re-targets onto the selection',
+    );
+  });
+
+  it('remembers the last map (and its pin) across sessions', () => {
+    assert.ok(
+      providerSource.includes("LAST_MAP_STORAGE_KEY = 'ditaViewer.mapExplorer.lastMap'"),
+      'the last map is persisted under its own workspaceState key',
+    );
+    assert.ok(
+      providerSource.includes('restoreLastMap()'),
+      'startup restores the persisted map',
+    );
+    assert.ok(
+      providerSource.includes('if (!provider.restoreLastMap()) provider.setActiveDocument'),
+      'the active editor only decides when nothing valid is stored',
+    );
+  });
+
   it('records chevron toggles so expansion survives reloads', () => {
     assert.ok(
       providerSource.includes('treeView.onDidExpandElement((e) => provider.noteExpanded(e.element))'),

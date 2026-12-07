@@ -58,8 +58,8 @@ function setup(opts: { targets: string[]; active: string; savedState?: unknown; 
   const api = new Function(
     'document', 'window', 'vscode', 'setTimeout',
     `${script}
-     return { pendingScroll: function() { return pendingSiteScroll; }, go: function(d) { siteHistoryGo(d); } };`,
-  )(document, window, vscode, (fn: () => void) => { timers.push(fn); return 0; }) as { pendingScroll(): number | null; go(d: -1 | 1): void };
+     return { pendingScroll: function() { return pendingSiteScroll; }, go: function(d) { siteHistoryGo(d); }, fromHost: function(t) { showSitePageFromHost(t); } };`,
+  )(document, window, vscode, (fn: () => void) => { timers.push(fn); return 0; }) as { pendingScroll(): number | null; go(d: -1 | 1): void; fromHost(target: string): void };
   const init = () => { for (const t of timers.splice(0)) t(); };
   // Dispatches like a browser bubbling from the target: the document's
   // listeners first, then the window's, with one shared event whose
@@ -308,5 +308,51 @@ describe('getSiteHistoryButtonsScript', () => {
   it('cannot be broken by a title with quotes in it (translations are free text)', () => {
     const script = getSiteHistoryButtonsScript({ backLabel: 'x', backTitle: 'a"b\'c', forwardLabel: 'y', forwardTitle: '</script>' });
     assert.doesNotThrow(() => new Function(script));
+  });
+});
+
+describe('docsite page moved by the host (preview follows source)', () => {
+  it('flips the active row like a click but posts nothing back', () => {
+    const s = setup({ targets: T, active: '/a' });
+    s.init();
+    s.api.fromHost('/c');
+    assert.strictEqual(s.active(), '/c');
+    assert.deepStrictEqual(s.posted, [], 'the host moved the page; it must not be told about its own move');
+  });
+
+  it('starts the new page at its top, like a click', () => {
+    const s = setup({ targets: T, active: '/a', scrollTop: 480 });
+    s.init();
+    s.api.fromHost('/b');
+    assert.strictEqual(s.api.pendingScroll(), 0);
+  });
+
+  it('is a step in the history: back returns to the page it left', () => {
+    const s = setup({ targets: T, active: '/a' });
+    s.init();
+    s.api.fromHost('/b');
+    assert.strictEqual(s.back.disabled, false);
+    s.back.onclick!();
+    assert.strictEqual(s.active(), '/a');
+    assert.deepStrictEqual(s.posted.map((m) => m.target), ['/a'], 'only the back step reports to the host');
+  });
+
+  it('does nothing for the page already shown or one the sidebar has no row for', () => {
+    const s = setup({ targets: T, active: '/a' });
+    s.init();
+    s.api.fromHost('/a');
+    s.api.fromHost('/nope');
+    assert.strictEqual(s.active(), '/a');
+    assert.strictEqual(s.back.disabled, true, 'no history entry was made');
+    assert.strictEqual(s.api.pendingScroll(), null);
+    assert.deepStrictEqual(s.posted, []);
+  });
+
+  it('a click after a host move still reports to the host', () => {
+    const s = setup({ targets: T, active: '/a' });
+    s.init();
+    s.api.fromHost('/b');
+    s.click(s.linkOf('/c'));
+    assert.deepStrictEqual(s.posted.map((m) => m.target), ['/c']);
   });
 });

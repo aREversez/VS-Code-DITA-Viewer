@@ -75,6 +75,16 @@ The preview opens in a new column beside your source editor.
 
 > The same two-way toggle applies: inside the map reading view, the title button becomes **Back to DITA Map Source**.
 
+#### Locate in Map
+
+The **In Map** button on a topic's reading view (also **DITA: Locate in Map** in the Command Palette and the context menus) opens a ditamap the topic belongs to in Docsite view, on that topic, so you can see where it sits and what is next to it. An already open map preview is reused.
+
+The map is chosen in this order: the key context map if it contains the topic, the map you last used for this topic, the only map there is. Otherwise you are asked. Submaps are followed up to their root maps. When a map was chosen for you and others also contain the topic, a notification offers **Switch…**; **DITA: Locate in Another Map…** always asks.
+
+In Docsite view the source editor then follows the page: switching to a topic opens its source beside the preview, in a preview tab, while the focus stays in the preview. **Source Follows Page** turns this off and on; it is in the right-click menu of the toolbar's **Source** button and of a sidebar topic, is remembered per map and is on by default. (With VS Code's `workbench.editor.enablePreview` off, each followed topic keeps its own tab.)
+
+The other direction is **Preview Follows Source**, next to it in the same menus and **off by default**: with it on, switching to another topic in the text editor moves the visible Docsite preview of its map to that page (clicking back into the editor you were already in does not). Only a visible preview in Docsite view that contains the topic moves; of several, the one you used last. A hidden preview is left where it is, a topic that is not in the map changes nothing, and it does not follow the cursor, only the tab. Source that the preview opens itself (a conref jump, **Open source**, the **Source** button) does not move it. The two switches are independent and are remembered per map.
+
 #### Outline Mode vs Book Mode vs Docsite Mode
 
 The map preview opens in **Outline (tree) mode** by default, showing the map's hierarchical structure. A single toolbar toggle cycles Outline → Docsite → Book → Outline; its label always names the mode you're currently in. Reopening a map brings back the view it was left in and, in Docsite mode, the topic that was open. A **reload button** (↻) in the toolbar re-renders the preview from scratch. Edits show up in the preview as you type, without saving: that includes referenced files (conref targets, key-definition maps, mapref'd maps, the topics of the book) that are open and modified in another tab.
@@ -116,6 +126,7 @@ Right-click entries the extension adds or powers, by where you right-click.
 | **DITA** submenu → DITA-OT: Transform Map… | `.ditamap` | |
 | **DITA** submenu → Find Maps Referencing This File… | both | |
 | **DITA** submenu → Reveal in Map Navigator | both | |
+| **DITA** submenu → Locate in Map / Locate in Another Map… | `.dita` | See [Locate in Map](#locate-in-map) |
 | **DITA** submenu → Open with Oxygen XML Editor | both | |
 | **DITA** submenu → Compare with Git Version… | `.dita` | |
 
@@ -127,6 +138,7 @@ The editor menu also shows **Go to Definition**, **Go to References**, **Peek** 
 - Fix Broken References… — also on a folder, which scans just that folder
 - Find Maps Referencing This File…
 - Reveal in Map Navigator
+- Locate in Map / Locate in Another Map… (`.dita`)
 - Export as HTML…
 
 **In the DITA Map sidebar tree** (right-click a row)
@@ -139,7 +151,7 @@ The editor menu also shows **Go to Definition**, **Go to References**, **Peek** 
 
 **In the reading views (webview)**
 
-- Right-click a topic in the Book/Docsite sidebar: Open Map in Editor, Open source, Open with Oxygen XML Editor, Reveal in File Explorer, Find Unreferenced Resources…, Export as HTML…, Copy Title, Copy Href, Expand All, Collapse All.
+- Right-click a topic in the Book/Docsite sidebar: Open Map in Editor, Open source, Source Follows Page and Preview Follows Source (Docsite), Open with Oxygen XML Editor, Reveal in File Explorer, Find Unreferenced Resources…, Export as HTML…, Copy Title, Copy Href, Expand All, Collapse All.
 - Right-click an image (inline or in the enlarged view), in either the topic or the map reading view: Copy Image.
 
 ## Custom CSS
@@ -503,6 +515,11 @@ location for verification.
   `k` in document order. Write the qualified name (`a.k`) where two scopes
   define the same key and that surface matters.
   (`@dita-viewer/core`, `editor/keySpace.ts`, `KeyScopeIndex`)
+
+### Locate in Map
+
+- **Only the first occurrence is shown.** A topic that a map references more than once, or in different key scopes, is located at its first occurrence: the Docsite view identifies a page by its file path alone. (`src/editor/mapViewState.ts`, `sitePage`)
+- **Only maps in the open workspace are searched** (up to 1000, `node_modules` excluded), plus the key context map. A reference that is resource-only (such as a `keydef`) does not make a map a candidate.
 
 ### Custom DTDs and specialization
 

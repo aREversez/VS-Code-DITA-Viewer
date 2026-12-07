@@ -470,5 +470,15 @@
   "Show Output": "显示输出",
   "Change to {0}": "改为 {0}",
   "Not opened: \"{0}\" is outside the workspace.": "未打开：“{0}”在工作区之外。",
-  "target file is outside the workspace": "目标文件在工作区之外"
+  "target file is outside the workspace": "目标文件在工作区之外",
+  "{0} is only referenced as a resource (for example by a key definition), so no map shows it as a page.": "{0} 仅作为资源被引用（例如由键定义引用），没有 Map 将它显示为页面。",
+  "Select the map to show {0} in": "选择用于显示 {0} 的 Map",
+  "Located in {0} (1 other map references this document).": "已在 {0} 中定位（另有 1 个 Map 引用此文档）。",
+  "Located in {0} ({1} other maps reference this document).": "已在 {0} 中定位（另有 {1} 个 Map 引用此文档）。",
+  "Switch…": "切换…",
+  "via {0}": "经由 {0}",
+  "In Map": "定位",
+  "Show this topic in its map": "在所属 Map 中显示此主题",
+  "Source Follows Page": "源文件跟随页面",
+  "Preview Follows Source": "预览跟随源文件"
 }

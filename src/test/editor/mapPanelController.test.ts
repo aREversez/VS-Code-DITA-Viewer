@@ -3,7 +3,7 @@ import { MapPanelController, MapPanelHost, PanelScheduler } from '../../editor/m
 import type { GeneratedMapHtml, RenderedMapContent, SiteManifestCache } from '../../editor/mapRenderTypes';
 import type { MapViewState } from '../../editor/mapViewState';
 import type { BookPart } from '../../editor/bookPatch';
-import { MSG_PATCH_CONTENT, MSG_SWITCH_MODE, MSG_UPDATE_CONTENT, MSG_UPDATE_SIDEBAR } from '../../editor/mapMessages';
+import { MSG_PATCH_CONTENT, MSG_SET_ACTIVE_SITE_PAGE, MSG_SWITCH_MODE, MSG_UPDATE_CONTENT, MSG_UPDATE_SIDEBAR } from '../../editor/mapMessages';
 import { SITE_HOME_TARGET } from '../../editor/webview/toolbarScripts';
 
 /**
@@ -24,14 +24,15 @@ interface Fake {
   stored: MapViewState[];
   rendered: string[];
   calls: string[];
+  followed: string[];
   timers: Array<() => void>;
-  state: { visible: boolean; stored: MapViewState | undefined; full: (mode: string, page: string | undefined) => GeneratedMapHtml; content: (mode: string, page?: string) => RenderedMapContent; manifest: SiteManifestCache | undefined; topic: (page: string) => { html?: string; error?: string } };
+  state: { visible: boolean; stored: MapViewState | undefined; full: (mode: string, page: string | undefined) => GeneratedMapHtml; content: (mode: string, page?: string) => RenderedMapContent; manifest: SiteManifestCache | undefined; topic: (page: string) => { html?: string; error?: string }; follow: boolean };
   scheduler: PanelScheduler;
 }
 
 function fake(init: Partial<Fake['state']> = {}): Fake {
   const f: Fake = {
-    html: [], posted: [], stored: [], rendered: [], calls: [], timers: [],
+    html: [], posted: [], stored: [], rendered: [], calls: [], followed: [], timers: [],
     state: {
       visible: true,
       stored: undefined,
@@ -39,6 +40,7 @@ function fake(init: Partial<Fake['state']> = {}): Fake {
       content: (mode) => ({ html: `<content ${mode}>` }),
       manifest: undefined,
       topic: (page) => ({ html: `<topic ${page}>` }),
+      follow: true,
       ...init,
     },
     host: undefined as unknown as MapPanelHost,
@@ -55,6 +57,8 @@ function fake(init: Partial<Fake['state']> = {}): Fake {
     loadSiteManifest: () => f.state.manifest,
     renderSiteHome: () => '<home>',
     renderSiteTopic: (page) => f.state.topic(page) as { html: string },
+    sourceFollowEnabled: () => f.state.follow,
+    followSource: (p) => { f.followed.push(p); },
     readViewState: () => f.state.stored,
     writeViewState: (s) => { f.stored.push(s); f.state.stored = s; },
     recordRenderedHtml: (h) => { f.rendered.push(h); },
@@ -400,6 +404,106 @@ describe('MapPanelController: site mode', () => {
       assert.deepStrictEqual(f.html, ['<full site>']);
     });
   });
+
+  describe('the page moved by the text editor', () => {
+    it('tells the webview which row is active, then posts the content, and never follows the source', async () => {
+      const f = fake({ stored: { mode: 'site' }, full: siteFull(), follow: true });
+      const c = make(f);
+      await c.start();
+      c.showPageFromSource('/m/b.dita');
+      assert.strictEqual(c.sitePage, '/m/b.dita');
+      assert.deepStrictEqual(f.posted, [
+        { type: MSG_SET_ACTIVE_SITE_PAGE, target: '/m/b.dita' },
+        { type: MSG_UPDATE_CONTENT, html: '<topic /m/b.dita>' },
+      ]);
+      assert.deepStrictEqual(f.followed, [], 'the editor is already on this topic');
+      assert.deepStrictEqual(f.stored[f.stored.length - 1], { mode: 'site', sitePage: '/m/b.dita' });
+    });
+
+    it('does nothing for the page already shown', async () => {
+      const f = fake({ stored: { mode: 'site' }, full: siteFull() });
+      const c = make(f);
+      await c.start();
+      c.showPageFromSource('/m/a.dita');
+      assert.deepStrictEqual(f.posted, []);
+    });
+
+    it('does nothing outside site mode', async () => {
+      const f = fake({ stored: { mode: 'book' } });
+      const c = make(f);
+      await c.start();
+      f.posted.length = 0;
+      c.showPageFromSource('/m/b.dita');
+      assert.deepStrictEqual(f.posted, []);
+    });
+
+    it('does nothing in a hidden panel, and leaves the page it shows alone', async () => {
+      const f = fake({ stored: { mode: 'site' }, full: siteFull() });
+      const c = make(f);
+      await c.start();
+      f.state.visible = false;
+      c.showPageFromSource('/m/b.dita');
+      assert.deepStrictEqual(f.posted, []);
+      assert.strictEqual(c.sitePage, '/m/a.dita');
+    });
+
+    it('does not go to the home page', async () => {
+      const f = fake({ stored: { mode: 'site' }, full: siteFull('/m/b.dita') });
+      const c = make(f);
+      await c.start();
+      c.showPageFromSource(SITE_HOME_TARGET);
+      assert.deepStrictEqual(f.posted, []);
+    });
+
+    it('a topic that fails to render reloads to show the error, as a click does', async () => {
+      const f = fake({ stored: { mode: 'site' }, full: siteFull(), topic: () => ({ error: 'boom' }) });
+      const c = make(f);
+      await c.start();
+      f.html.length = 0;
+      c.showPageFromSource('/m/b.dita');
+      assert.deepStrictEqual(f.html, ['<full site>']);
+      assert.deepStrictEqual(f.followed, []);
+    });
+
+    /** The map as an owed refresh would now render it, on the page it is asked for. */
+    const refreshed = (...pages: string[]) => (_mode: string, page?: string): RenderedMapContent => ({
+      html: `<page ${page}>`, sidebarHtml: '', sidebarTreeHtml: '<tree>', resolvedSitePage: page,
+      siteManifest: manifest(...pages).manifest, siteKeyMap: new Map(), siteBookMembers: new Set(pages), files: new Set(), pageFiles: new Set(),
+    } as unknown as RenderedMapContent);
+
+    it('renders an owed map edit before moving to a topic that edit added', async () => {
+      const f = fake({ stored: { mode: 'site' }, full: siteFull(), content: refreshed('/m/a.dita', '/m/b.dita', '/m/new.dita') });
+      const c = make(f);
+      await c.start();
+      c.onDocumentChanged(); // the refresh is still waiting on its debounce
+      c.showPageFromSource('/m/new.dita');
+      assert.strictEqual(c.sitePage, '/m/new.dita');
+      assert.deepStrictEqual(f.posted.map((m) => m.type), [MSG_UPDATE_SIDEBAR, MSG_UPDATE_CONTENT, MSG_SET_ACTIVE_SITE_PAGE, MSG_UPDATE_CONTENT], 'the new sidebar row exists before it is activated');
+      assert.strictEqual(f.posted[3].html, '<topic /m/new.dita>');
+    });
+
+    it('settling the owed refresh by hand disarms the edit debounce, which then renders nothing', async () => {
+      const f = fake({ stored: { mode: 'site' }, full: siteFull(), content: refreshed('/m/a.dita', '/m/b.dita', '/m/new.dita') });
+      const c = make(f);
+      await c.start();
+      c.onDocumentChanged(); // arms the 300 ms render debounce
+      c.showPageFromSource('/m/new.dita'); // settles the same debt by hand
+      const renders = f.calls.filter((call) => call === 'content:site').length;
+      assert.strictEqual(renders, 1, 'the hand settle rendered the owed refresh');
+      for (const timer of f.timers) timer(); // the debounced render, firing after its debt was settled
+      assert.strictEqual(f.calls.filter((call) => call === 'content:site').length, renders, 'the disarmed debounce must not render again');
+      assert.deepStrictEqual(f.posted.map((m) => m.type), [MSG_UPDATE_SIDEBAR, MSG_UPDATE_CONTENT, MSG_SET_ACTIVE_SITE_PAGE, MSG_UPDATE_CONTENT], 'no second render may post a sidebar or content message either');
+    });
+
+    it('stays put for a target the manifest does not have', async () => {
+      const f = fake({ stored: { mode: 'site' }, full: siteFull('/m/b.dita') });
+      const c = make(f);
+      await c.start();
+      c.showPageFromSource('/m/gone.dita');
+      assert.strictEqual(c.sitePage, '/m/b.dita');
+      assert.deepStrictEqual(f.posted, []);
+    });
+  });
 });
 
 describe('MapPanelController: a hidden panel', () => {
@@ -529,5 +633,83 @@ describe('MapPanelController: what concerns this panel', () => {
     c.onReferencedFileEvent({ kind: 'create' }, '/m/a.dita');
     assert.deepStrictEqual(f.calls, []);
     assert.deepStrictEqual(f.posted, []);
+  });
+});
+
+describe('MapPanelController: a page the host asks for (Locate in Map)', () => {
+  const siteRender = (page: string | undefined): GeneratedMapHtml => ({ html: `<site ${page}>`, resolvedSitePage: page, stage: { page } as unknown as GeneratedMapHtml['stage'] });
+  const opened = async (stored: MapViewState): Promise<[Fake, MapPanelController]> => {
+    const f = fake({ stored, full: (_mode, page) => siteRender(page) });
+    const c = make(f);
+    await c.start();
+    return [f, c];
+  };
+
+  it('renders the whole site stage for the new page, so the sidebar highlight moves too', async () => {
+    const [f, c] = await opened({ mode: 'site', sitePage: '/m/a.dita' });
+    c.showSitePage('/m/b.dita');
+    assert.deepStrictEqual(f.posted, [{ type: MSG_SWITCH_MODE, stage: { page: '/m/b.dita' } }]);
+    assert.strictEqual(c.sitePage, '/m/b.dita');
+    assert.deepStrictEqual(f.state.stored, { mode: 'site', sitePage: '/m/b.dita' });
+  });
+
+  it('switches a panel in another mode to site view, even onto the remembered page', async () => {
+    const [f, c] = await opened({ mode: 'tree', sitePage: '/m/a.dita' });
+    c.showSitePage('/m/a.dita');
+    assert.strictEqual(c.mode, 'site');
+    assert.strictEqual(f.posted.length, 1);
+  });
+
+  it('does nothing when that page is already on screen', async () => {
+    const [f, c] = await opened({ mode: 'site', sitePage: '/m/a.dita' });
+    c.showSitePage('/m/a.dita');
+    assert.deepStrictEqual(f.posted, []);
+  });
+});
+
+describe('MapPanelController: the source follows a page switch', () => {
+  const pages = ['/m/a.dita', '/m/b.dita', '/m/c.md'];
+  const opened = async (init: Partial<Fake['state']> = {}): Promise<[Fake, MapPanelController]> => {
+    const f = fake({
+      stored: { mode: 'site', sitePage: pages[0] },
+      full: () => ({ html: '<site>', resolvedSitePage: pages[0], siteManifest: manifest(...pages).manifest, siteKeyMap: new Map(), siteBookMembers: new Set(pages) }),
+      ...init,
+    });
+    const c = make(f);
+    await c.start();
+    return [f, c];
+  };
+
+  it('fires for a topic of the manifest, not on the first render', async () => {
+    const [f, c] = await opened();
+    assert.deepStrictEqual(f.followed, []);
+    c.switchSitePage(pages[1]);
+    assert.deepStrictEqual(f.followed, [pages[1]]);
+  });
+
+  it('does not fire when the switch is off', async () => {
+    const [f, c] = await opened({ follow: false });
+    c.switchSitePage(pages[1]);
+    assert.deepStrictEqual(f.followed, []);
+  });
+
+  it('does not fire for the home page, a target outside the manifest or a non-DITA one', async () => {
+    const [f, c] = await opened();
+    c.switchSitePage(SITE_HOME_TARGET);
+    c.switchSitePage('/m/outside.dita');
+    c.switchSitePage(pages[2]);
+    assert.deepStrictEqual(f.followed, []);
+  });
+
+  it('does not fire for a page that failed to render', async () => {
+    const [f, c] = await opened({ topic: () => ({ error: 'broken' }) });
+    c.switchSitePage(pages[1]);
+    assert.deepStrictEqual(f.followed, []);
+  });
+
+  it('does not fire for a page the host moved to (Locate in Map)', async () => {
+    const [f, c] = await opened();
+    c.showSitePage(pages[1]);
+    assert.deepStrictEqual(f.followed, []);
   });
 });

@@ -6,7 +6,7 @@ import { MapMode, MapViewState, nextMapViewState } from './mapViewState';
 import { diffSiteRender, SiteRender } from './siteRender';
 import { dependsOn, trackSourceReads } from '@dita-viewer/core/internal';
 import { affectsPanel } from './sourceOverlaySync';
-import { MSG_PATCH_CONTENT, MSG_SWITCH_MODE, MSG_UPDATE_CONTENT, MSG_UPDATE_SIDEBAR } from './mapMessages';
+import { MSG_PATCH_CONTENT, MSG_SET_ACTIVE_SITE_PAGE, MSG_SWITCH_MODE, MSG_UPDATE_CONTENT, MSG_UPDATE_SIDEBAR } from './mapMessages';
 import type { GeneratedMapHtml, RenderedMapContent, SiteManifestCache } from './mapRenderTypes';
 
 // The per-panel state of one map preview, and the rules for what a render, an
@@ -43,6 +43,10 @@ export interface MapPanelHost {
     /** The key scopes the page's entry sits in (sitePageKeyScope). */
     keyScope?: string[][],
   ): { html: string; error?: undefined } | { html?: undefined; error: string };
+  /** Whether the source editor is to follow this panel's page switches. */
+  sourceFollowEnabled(): boolean;
+  /** Brings a topic's source up beside the preview, leaving the focus here. */
+  followSource(absPath: string): void;
   readViewState(): MapViewState | undefined;
   writeViewState(state: MapViewState): void;
   /** What the panel last put on screen, kept for tests and diagnostics. */
@@ -146,9 +150,18 @@ export class MapPanelController {
     return this.currentSitePage;
   }
 
-  /** The manifest of the last whole-map site render; only warm in site mode. */
+  /**
+   * The manifest of the last whole-map site render; only warm in site mode,
+   * and only while current. A still-owed 'full' site refresh (the map was
+   * edited, the key context changed, a referenced file moved) means the cache
+   * no longer describes what a fresh render would build, so consumers that
+   * cannot settle that debt first (Locate in Map on a hidden panel) get
+   * undefined and read fresh. A 'page' refresh leaves the manifest itself
+   * untouched -- the sidebar is deliberately held until save -- so the cache
+   * still answers there.
+   */
   get siteManifest(): SiteManifestCache | undefined {
-    return this.siteManifestCache;
+    return this.siteRefresh !== 'full' ? this.siteManifestCache : undefined;
   }
 
   /** First render of the panel. */
@@ -158,7 +171,18 @@ export class MapPanelController {
 
   dispose(): void {
     this.disposed = true;
+    this.cancelScheduledContentUpdate();
+  }
+
+  /**
+   * The edit debounce is one debt for one refresh. Whoever renders that
+   * refresh another way must disarm the timer, or it fires later and pays a
+   * second full site render that diffs against an unchanged baseline and
+   * sends nothing (showPageFromSource settles it by hand).
+   */
+  private cancelScheduledContentUpdate(): void {
     if (this.renderDebounceTimer !== undefined) this.scheduler.clear(this.renderDebounceTimer);
+    this.renderDebounceTimer = undefined;
   }
 
   // ── events from the host ───────────────────────────────────────────────
@@ -240,9 +264,65 @@ export class MapPanelController {
     this.host.post({ type: MSG_SWITCH_MODE, stage: rendered.stage });
   }
 
+  /**
+   * The host asked for a page ("Locate in Map" on a panel already open). Unlike
+   * switchSitePage, the webview has not moved its sidebar highlight and may be
+   * in another mode, so the whole site stage is rendered and handed over.
+   */
+  showSitePage(target: string): void {
+    if (this.disposed) return;
+    this.keepRememberedView = false;
+    if (this.currentMode === 'site' && this.currentSitePage === target && !this.pageIsError) return;
+    this.currentSitePage = target;
+    this.switchMode('site');
+  }
+
   switchSitePage(target: string): void {
     if (!target || target === this.currentSitePage) return;
     this.currentSitePage = target;
+    const shown = this.postSitePageUpdate();
+    // Only a topic of the manifest that actually came up: not the home page,
+    // not a target the render replaced with another page or with an error.
+    if (shown !== target || target === SITE_HOME_TARGET || !/\.(dita|xml)$/i.test(target)) return;
+    if (this.host.sourceFollowEnabled()) this.host.followSource(target);
+  }
+
+  /**
+   * The text editor moved to another topic of this map ("preview follows
+   * source", reverseSync.ts). The light path of `switchSitePage` for a page the
+   * webview has not been clicked to: the webview is told which sidebar row
+   * becomes active (it has not flipped it itself), then the page's content is
+   * posted -- in that order, because the message sets up the scroll reset the
+   * content swap consumes. Unlike `showSitePage` it keeps the sidebar scroll,
+   * the sidebar search and the history, which is what makes a passive link
+   * bearable.
+   *
+   * Never calls `followSource`: the editor is already on this topic, and
+   * keeping this direction out of that one is what makes a loop between the
+   * two impossible by construction (plan 9.3).
+   *
+   * Quietly does nothing where a render owns the situation instead: not site
+   * mode, a hidden or disposed panel, the page already shown, an error page on
+   * screen (a normal render recovers that), a target the manifest does not
+   * have. A full refresh still owed is rendered before the move.
+   */
+  showPageFromSource(target: string): void {
+    if (this.disposed || this.currentMode !== 'site' || !this.host.isVisible()) return;
+    if (!target || target === SITE_HOME_TARGET || target === this.currentSitePage || this.pageIsError) return;
+    // The caller read the map as it stands, but the cached manifest and the
+    // sidebar on screen may predate an edit still waiting on the debounce.
+    // Render that first, or a topic just added would be answered with the
+    // first one, and has no sidebar row to activate. Rendering here settles
+    // that edit's debt, so the debounced render it scheduled must be disarmed.
+    if (this.siteRefresh === 'full') {
+      this.cancelScheduledContentUpdate();
+      this.postContentUpdate();
+    }
+    if (target === this.currentSitePage || this.pageIsError) return;
+    const site = this.siteManifestCache ?? this.host.loadSiteManifest();
+    if (!site || !siteNavigableEntries(site.manifest).some((m) => m.absPath === target)) return;
+    this.currentSitePage = target;
+    this.host.post({ type: MSG_SET_ACTIVE_SITE_PAGE, target });
     this.postSitePageUpdate();
   }
 
@@ -361,8 +441,10 @@ export class MapPanelController {
    * loadSiteManifest is still here as a defensive fallback for the case this
    * fires with no prior full render (shouldn't happen: entering site mode
    * always goes through updateWebview first), not the normal path.
+   *
+   * Returns the page it put on screen, or undefined when it did not post one.
    */
-  private postSitePageUpdate(): void {
+  private postSitePageUpdate(): string | undefined {
     if (this.disposed) return;
     const site = this.siteManifestCache ?? this.host.loadSiteManifest();
     if (!site || site.manifest.length === 0) {
@@ -392,7 +474,7 @@ export class MapPanelController {
       // No topic file was read for the home page itself.
       this.pageDependencies = new Set();
       this.rememberView();
-      return;
+      return resolvedSitePage;
     }
     const tracked = trackSourceReads(() => this.host.renderSiteTopic(resolvedSitePage, site.keyMap, site.bookMembers, sitePageKeyScope(site.manifest, resolvedSitePage)));
     const topic = tracked.result;
@@ -411,6 +493,7 @@ export class MapPanelController {
     this.pageDependencies = tracked.files;
     this.dependencies = new Set([...(this.dependencies ?? []), ...tracked.files]);
     this.rememberView();
+    return resolvedSitePage;
   }
 
   /**

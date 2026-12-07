@@ -34,3 +34,5 @@ node_modules/
 REQUIREMENTS.md
 ROADMAP.md
 output/
+# Generated docs site (typedoc); present on a dev checkout after check:docs-site.
+site/**

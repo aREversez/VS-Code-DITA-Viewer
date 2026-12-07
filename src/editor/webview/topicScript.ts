@@ -10,7 +10,7 @@ import * as vscode from 'vscode';
 import { getContentSwapRefreshScript } from './contentSwapScript';
 import { getHighlightRunScript } from './highlightRunScript';
 import { getConrefJumpScript } from './conrefJumpScript';
-import { MSG_CHOOSE_DITAVAL, MSG_CLEAR_DITAVAL, MSG_OPEN_CONREF_TARGET, MSG_OPEN_XREF_TARGET, MSG_SET_DITAVAL } from '../mapMessages';
+import { MSG_CHOOSE_DITAVAL, MSG_CLEAR_DITAVAL, MSG_LOCATE_IN_MAP, MSG_OPEN_CONREF_TARGET, MSG_OPEN_XREF_TARGET, MSG_SET_DITAVAL } from '../mapMessages';
 import { getProfilingToggleScript } from './profilingToggleScript';
 import { getSearchOverlayScript, getProfilingFilterScript, getImageLightboxScript, getCodeCopyScript, getImageMapSupportScript, getToolbarScaffoldScript, getFontPrefsScript, getToolbarFontWidthTagTooltipsButtonsScript, getRefreshButtonScript } from '../ditaRenderUtils';
 import { sharedWebviewStrings } from '../webviewL10n';
@@ -25,6 +25,8 @@ export function getWebviewScript(): string {
     ...sharedWebviewStrings(),
     selectThemeCss: JSON.stringify(vscode.l10n.t('Select theme CSS')),
     resetFont: vscode.l10n.t('Reset font size and family to default'),
+    locateInMap: JSON.stringify(vscode.l10n.t('In Map')),
+    locateInMapTitle: JSON.stringify(vscode.l10n.t('Show this topic in its map')),
     // Only the per-image zoom toolbar's own tooltips stay local now: the map
     // preview deliberately has no −/+/maximize controls (its images stay at
     // natural rendered size), so there is nothing there to label. The
@@ -788,6 +790,16 @@ export function getWebviewScript(): string {
   })}
 
   toolbar.appendChild(wSel);
+
+  // "Locate in Map": the host picks the map and opens it on this topic.
+  var locateBtn = document.createElement('button');
+  locateBtn.id = '__locate-in-map-btn';
+  locateBtn.textContent = ${L.locateInMap};
+  locateBtn.title = ${L.locateInMapTitle};
+  locateBtn.setAttribute('aria-label', ${L.locateInMapTitle});
+  locateBtn.style.cssText = btnStyle;
+  locateBtn.addEventListener('click', function() { vscode.postMessage({ type: '${MSG_LOCATE_IN_MAP}' }); });
+  toolbar.appendChild(locateBtn);
 
   ${getRefreshButtonScript({ title: L.reloadContent })}
   toolbar.appendChild(refreshBtn);

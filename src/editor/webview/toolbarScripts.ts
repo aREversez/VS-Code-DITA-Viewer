@@ -331,6 +331,10 @@ export function getModeToggleScript(opts: {
 export function getSiteOpenSourceScript(opts: {
   openSourceMsgType: string;
   navContextMsgType: string;
+  followMsgType: string;
+  followLabel: string;
+  syncMsgType: string;
+  syncLabel: string;
   menuLabel: string;
   openMapLabel: string;
   oxygenLabel: string;
@@ -348,6 +352,10 @@ export function getSiteOpenSourceScript(opts: {
   const navMsgType = JSON.stringify(opts.navContextMsgType);
   const buttonLabel = JSON.stringify(opts.buttonLabel);
   const buttonTitle = JSON.stringify(opts.buttonTitle);
+  const followMsgType = JSON.stringify(opts.followMsgType);
+  const syncMsgType = JSON.stringify(opts.syncMsgType);
+  const followItem = { local: 'toggleFollow', label: opts.followLabel };
+  const syncItem = { local: 'toggleSync', label: opts.syncLabel };
   // Groups are serialized as plain data (labels are host-supplied, trusted
   // l10n text), so building the menu in the webview never interpolates an
   // untrusted string into executable script. `action` is posted to the host;
@@ -356,6 +364,8 @@ export function getSiteOpenSourceScript(opts: {
     [
       { action: 'openMapSource', label: opts.openMapLabel },
       { action: 'openSource', label: opts.menuLabel },
+      followItem,
+      syncItem,
       { action: 'openWithOxygen', label: opts.oxygenLabel },
     ],
     [
@@ -395,30 +405,51 @@ export function getSiteOpenSourceScript(opts: {
     srcCtxMenu.remove();
     srcCtxMenu = null;
   }
+  // "Source follows page": whether switching pages brings the topic's source up
+  // (the host does it; window.__sourceFollow is this map's stored choice). A
+  // site view switch only, so book view's copy of the menu leaves it out.
+  var sourceFollowOn = window.__sourceFollow !== false;
+  // "Preview follows source": the other direction, off until turned on
+  // (window.__reverseSync is this map's stored choice).
+  var reverseSyncOn = window.__reverseSync === true;
+  function inSiteMode() { return typeof currentMode === 'undefined' || currentMode === 'site'; }
   function runNavItem(entry, target) {
+    if (entry.local === 'toggleFollow') {
+      sourceFollowOn = !sourceFollowOn;
+      vscode.postMessage({ type: ${followMsgType}, value: sourceFollowOn });
+      return;
+    }
+    if (entry.local === 'toggleSync') {
+      reverseSyncOn = !reverseSyncOn;
+      vscode.postMessage({ type: ${syncMsgType}, value: reverseSyncOn });
+      return;
+    }
     if (entry.local === 'expandAll') { setAllSiteNavCollapsed(false); return; }
     if (entry.local === 'collapseAll') { setAllSiteNavCollapsed(true); return; }
     vscode.postMessage({ type: ${navMsgType}, action: entry.action, target: target });
   }
-  document.addEventListener('contextmenu', function(e) {
-    var link = e.target && e.target.closest ? e.target.closest('.site-nav-link[data-site-target]') : null;
-    if (!link) { closeSrcCtxMenu(); return; }
-    e.preventDefault();
+  function openSrcCtxMenu(groups, target, x, y) {
     closeSrcCtxMenu();
-    var target = link.getAttribute('data-site-target');
     var menu = document.createElement('div');
     menu.className = 'dita-img-ctxmenu';
-    NAV_CTX_GROUPS.forEach(function(group, gi) {
+    groups.forEach(function(group, gi) {
       if (gi > 0) {
         var sep = document.createElement('div');
         sep.className = 'dita-img-ctxmenu-sep';
         menu.appendChild(sep);
       }
       group.forEach(function(entry) {
+        var checkable = entry.local === 'toggleFollow' || entry.local === 'toggleSync';
+        var checked = entry.local === 'toggleSync' ? reverseSyncOn : sourceFollowOn;
+        if (checkable && !inSiteMode()) return;
         var item = document.createElement('button');
         item.type = 'button';
         item.className = 'dita-img-ctxmenu-item';
-        item.textContent = entry.label;
+        item.textContent = (checkable && checked ? '\\u2713 ' : '') + entry.label;
+        if (checkable) {
+          item.setAttribute('role', 'menuitemcheckbox');
+          item.setAttribute('aria-checked', String(checked));
+        }
         item.addEventListener('click', function(ev) {
           ev.stopPropagation();
           closeSrcCtxMenu();
@@ -429,9 +460,23 @@ export function getSiteOpenSourceScript(opts: {
     });
     document.body.appendChild(menu);
     // Clamped to the viewport once its real size is known, like the image menu.
-    menu.style.left = Math.min(e.clientX, window.innerWidth - menu.offsetWidth - 4) + 'px';
-    menu.style.top = Math.min(e.clientY, window.innerHeight - menu.offsetHeight - 4) + 'px';
+    menu.style.left = Math.min(x, window.innerWidth - menu.offsetWidth - 4) + 'px';
+    menu.style.top = Math.min(y, window.innerHeight - menu.offsetHeight - 4) + 'px';
     srcCtxMenu = menu;
+  }
+  // The toolbar's Source button offers the switch on its own, so it can be
+  // found without a sidebar row. Kept off the document handler below, which
+  // would close the menu again.
+  siteOpenSourceBtn.addEventListener('contextmenu', function(e) {
+    e.preventDefault();
+    e.stopPropagation();
+    openSrcCtxMenu([[${JSON.stringify(followItem)}, ${JSON.stringify(syncItem)}]], null, e.clientX, e.clientY);
+  });
+  document.addEventListener('contextmenu', function(e) {
+    var link = e.target && e.target.closest ? e.target.closest('.site-nav-link[data-site-target]') : null;
+    if (!link) { closeSrcCtxMenu(); return; }
+    e.preventDefault();
+    openSrcCtxMenu(NAV_CTX_GROUPS, link.getAttribute('data-site-target'), e.clientX, e.clientY);
   });
   document.addEventListener('click', function(e) {
     if (srcCtxMenu && !srcCtxMenu.contains(e.target)) closeSrcCtxMenu();

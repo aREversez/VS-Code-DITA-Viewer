@@ -96,3 +96,17 @@ export const MSG_SET_DITAVAL = 'setDitaval';
 // topic webview script from this one constant for the same typo-safety the
 // MSG_OPEN_CONREF_TARGET pair gets.
 export const MSG_OPEN_XREF_TARGET = 'openXrefTarget';
+// webview -> host, topic preview only: the toolbar button that shows this topic
+// in its map's docsite view (the ditaViewer.locateInMap command).
+export const MSG_LOCATE_IN_MAP = 'locateInMap';
+// webview -> host, map preview only: the "source follows page" switch in the
+// site view's source menu, stored per map (sourceFollow.ts).
+export const MSG_SET_SOURCE_FOLLOW = 'setSourceFollow';
+// webview -> host, map preview only: the "preview follows source" switch next to
+// it, stored per map and off by default (reverseSync.ts).
+export const MSG_SET_REVERSE_SYNC = 'setReverseSync';
+// host -> webview, site view only: the text editor moved to another topic of this
+// map ("preview follows source", reverseSync.ts). Flips the sidebar's active row
+// and the history exactly as a click would, but posts nothing back; the page's
+// content follows in the MSG_UPDATE_CONTENT the host sends right after.
+export const MSG_SET_ACTIVE_SITE_PAGE = 'setActiveSitePage';

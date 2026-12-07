@@ -1,5 +1,5 @@
 import * as assert from 'assert';
-import { chooseSourcePlacement, touchRecent } from '../../editor/sourceEditorPlacement';
+import { chooseSourcePlacement, touchRecent, sourceOpenOptions } from '../../editor/sourceEditorPlacement';
 
 const g = (key: string, ...textUris: string[]) => ({ key, textUris });
 
@@ -41,5 +41,17 @@ describe('touchRecent', () => {
     assert.deepStrictEqual(touchRecent(before, 'c'), ['c', 'a', 'b']);
     assert.deepStrictEqual(before, ['a', 'b', 'c']);
     assert.deepStrictEqual(touchRecent([], 'x'), ['x']);
+  });
+});
+
+describe('sourceOpenOptions', () => {
+  it('is unchanged without a behavior: a kept tab that takes the focus', () => {
+    assert.deepStrictEqual(sourceOpenOptions(2, undefined), { viewColumn: 2, preview: false, selection: undefined });
+  });
+
+  it('opens a preview tab without taking the focus when following a page', () => {
+    assert.deepStrictEqual(sourceOpenOptions(2, undefined, { preserveFocus: true, preview: true }), {
+      viewColumn: 2, preview: true, selection: undefined, preserveFocus: true,
+    });
   });
 });

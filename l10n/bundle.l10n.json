@@ -470,5 +470,15 @@
   "Show Output": "Show Output",
   "Change to {0}": "Change to {0}",
   "Not opened: \"{0}\" is outside the workspace.": "Not opened: \"{0}\" is outside the workspace.",
-  "target file is outside the workspace": "target file is outside the workspace"
+  "target file is outside the workspace": "target file is outside the workspace",
+  "{0} is only referenced as a resource (for example by a key definition), so no map shows it as a page.": "{0} is only referenced as a resource (for example by a key definition), so no map shows it as a page.",
+  "Select the map to show {0} in": "Select the map to show {0} in",
+  "Located in {0} (1 other map references this document).": "Located in {0} (1 other map references this document).",
+  "Located in {0} ({1} other maps reference this document).": "Located in {0} ({1} other maps reference this document).",
+  "Switch…": "Switch…",
+  "via {0}": "via {0}",
+  "In Map": "In Map",
+  "Show this topic in its map": "Show this topic in its map",
+  "Source Follows Page": "Source Follows Page",
+  "Preview Follows Source": "Preview Follows Source"
 }
