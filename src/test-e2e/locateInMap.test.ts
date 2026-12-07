@@ -102,6 +102,15 @@ describe('Locate in Map', () => {
 
   afterEach(async () => {
     await vscode.commands.executeCommand('workbench.action.closeAllEditors');
+    // Every locate writes globalState (the remembered map, the map's stored
+    // view, the panel's own view write), and each write is echoed back some
+    // tens of milliseconds later with the store as it was then. An echo that
+    // arrives after the NEXT test's first write replaces the whole local copy
+    // and takes that write with it for good -- the "chosen map to be
+    // remembered" timeout, which no wait can recover from. Settling here, as
+    // updateAndSettle.ts asks for the restore in a `finally`, lets this
+    // test's echoes land before the next one starts writing.
+    await updateAndSettle(ext.exports._test.globalState, LOCATE_MAP_KEY, undefined);
   });
 
   after(async () => {
