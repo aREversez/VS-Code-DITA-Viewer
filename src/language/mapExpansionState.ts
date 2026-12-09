@@ -84,6 +84,26 @@ export function collapseAllIds(
 }
 
 /**
+ * Which row of a selection's ancestor chain a collapse-all should leave
+ * selected. `chain` runs root-first and ends with the selected row itself.
+ *
+ * Normally that is the selected row. When an ancestor is folded the row is
+ * no longer on screen, and revealing it would re-open the very fold the
+ * command just made -- so the selection lands on the outermost folded
+ * ancestor, the row that now stands where the selection used to be. The
+ * selected row's own state does not matter: a folded branch is still shown.
+ */
+export function visibleAnchorIndex(
+  chain: readonly string[],
+  deviations: ExpansionDeviations,
+): number {
+  for (let i = 0; i < chain.length - 1; i++) {
+    if (expansionFor(deviations, chain[i]) === 'c') return i;
+  }
+  return chain.length - 1;
+}
+
+/**
  * workspaceState can be hand-edited and survives extension upgrades, so a
  * stored record is only trusted as far as it checks out: an object whose
  * values are exactly 'e' or 'c', everything else dropped key by key.
