@@ -230,10 +230,9 @@ export function collectMapKeys(
     const chains = nestScopes(scopeChains, scopeNames(keyscope));
     // What sits below a map reference also answers to the names on the referenced map's root.
     const below = nestScopes(scopeChains, scopeNames(keyscope, node.attributes?.[SUBMAP_KEYSCOPE_ATTR]));
-    // A mapref may define keys for the map it references, the same as any
-    // topicref; the completeness crawl counts them, so the preview's key
-    // space has to as well or a keyref to one looks undefined there.
-    if ((baseType === 'map/topicref' || baseType === 'map/keydef' || baseType === 'map/mapref') && node.attributes?.keys) {
+    // Any element, as the completeness crawl does: <mapref>, <topichead>, <topicgroup> and the bookmap
+    // lists may define keys too, and each has a base type of its own.
+    if (node.attributes?.keys) {
       const value = getKeyValueFromRef(node);
       // keys is a space-separated list: one keydef defines every name in it
       // with the same resource. First definition of each name wins (DITA

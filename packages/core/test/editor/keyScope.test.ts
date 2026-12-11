@@ -244,6 +244,23 @@ describe('the key scope index a key space keeps', () => {
     assert.strictEqual(flat.get('own'), 'own text');
   });
 
+  it('records the keys of every map element that has a keys attribute', () => {
+    writeMap('sub.ditamap', '');
+    const text = (v: string): string => `<topicmeta><keywords><keyword>${v}</keyword></keywords></topicmeta>`;
+    const m = writeMap(
+      'a.ditamap',
+      `<mapref keys="viaMapref" href="sub.ditamap">${text('M')}</mapref>` +
+        `<topichead keys="viaHead">${text('H')}</topichead>` +
+        `<topicgroup keys="viaGroup">${text('G')}</topicgroup>` +
+        `<glossarylist keys="viaList">${text('L')}</glossarylist>`,
+    );
+    const { flat, scopes } = scopedIndex(m);
+    for (const [key, value] of [['viaMapref', 'M'], ['viaHead', 'H'], ['viaGroup', 'G'], ['viaList', 'L']]) {
+      assert.strictEqual(flat.get(key), value, key);
+      assert.strictEqual(resolveKeyInScope(key, [[]], scopes.values), value, key);
+    }
+  });
+
   it('is what buildKeySpace returns, and is found from the values map it was built with', () => {
     const m = writeMap('a.ditamap', `<topicgroup keyscope="s1">${keydef('k', 'one')}</topicgroup>`);
     const space = buildKeySpace(m, [], read);

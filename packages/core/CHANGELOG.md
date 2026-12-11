@@ -15,6 +15,9 @@ Releases before 0.6.0 are recorded in the git history and the tags `core-0.2.1` 
 
 ### Output
 
+- Keys on `<mapref>`, `<topichead>`, `<topicgroup>` and the bookmap list elements are defined in rendered pages and key
+  maps. Only `<topicref>`, its specializations such as `<chapter>`, and `<keydef>` were read, while `runChecks`
+  already accepted the rest.
 - A key defined on a reference to a map, with no text of its own, shows its name. It took the keyword, link text or
   navigation title from the referenced map's own `<topicmeta>`.
 - A `keyscope` on the root element of a referenced map is read, as DITA 1.3 says: it was ignored, so a reference such as
