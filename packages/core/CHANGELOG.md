@@ -11,6 +11,15 @@ minor release.
 
 Releases before 0.6.0 are recorded in the git history and the tags `core-0.2.1` to `core-0.5.0`.
 
+## Unreleased
+
+### Output
+
+- A `keyscope` on the root element of a referenced map is read, as DITA 1.3 says: it was ignored, so a reference such as
+  `p.name` was reported by `runChecks` as an undefined key and stayed unresolved in a rendered page. Names on the map
+  reference and on that root element name one scope. The other side of it: a key of such a submap is no longer found by
+  its bare name from outside the submap, so a check can now report a `keyref` it used to accept.
+
 ## 1.1.0 - 2026-12-11
 
 ### Added

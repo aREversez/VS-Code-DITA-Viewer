@@ -1,6 +1,7 @@
 import { isAbsolute } from '../runtime/path';
 import { DitaNode } from '../parser/domTypes';
 import { mergeProfilingAttrs, profilingKeysAttr, profilingChipsHtml } from './renderer';
+import { nestScopes, scopeNames, SUBMAP_KEYSCOPE_ATTR } from '../keyScopeNames';
 
 function escapeAttr(s: string): string {
   return s.replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/'/g, '&#39;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
@@ -648,9 +649,7 @@ function collectEntriesRecursive(
   const baseType = node.baseType;
   // A keyscope names a scope for the element carrying it and everything below.
   const keyscope = getAttr(node, 'keyscope');
-  const scopeChains = keyscope
-    ? outerScopes.flatMap((chain) => keyscope.trim().split(/\s+/).filter(Boolean).map((name) => chain.concat(name)))
-    : outerScopes;
+  const scopeChains = nestScopes(outerScopes, scopeNames(keyscope));
 
   // Skip reltable and its children
   if (baseType === 'map/reltable') return;
@@ -670,8 +669,9 @@ function collectEntriesRecursive(
     // counters, below) rather than restarting from "Chapter 1" one nesting
     // level deeper just because expandDitamapRefs happened to splice them
     // in as DOM children of this wrapper node.
+    const below = nestScopes(outerScopes, scopeNames(keyscope, getAttr(node, SUBMAP_KEYSCOPE_ATTR)));
     for (const child of node.children || []) {
-      collectEntriesRecursive(child, depth, result, resolveKey, roleLabel, inheritedProcessingRole, scopeChains);
+      collectEntriesRecursive(child, depth, result, resolveKey, roleLabel, inheritedProcessingRole, below);
     }
     return;
   }

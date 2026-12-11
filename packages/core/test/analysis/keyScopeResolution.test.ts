@@ -142,6 +142,56 @@ describe('key scope resolution (R066)', () => {
     assert.deepStrictEqual(undefinedOf(c), ['a.dita:k']);
   });
 
+  // DITA 1.3, "Key scopes": @keyscope may sit on the root element of a referenced map.
+  it('a keyscope on the root element of a submap scopes its keys', async () => {
+    const c = await crawl({
+      'root.ditamap': root('<mapref href="sub.ditamap"/><topicref href="out.dita"/>'),
+      'sub.ditamap': '<map keyscope="p"><keydef keys="k" href="t.dita"/><topicref href="in.dita"/></map>',
+      't.dita': topic('t'),
+      'in.dita': topic('in', '<p><xref keyref="k"/></p>'),
+      'out.dita': topic('out', '<p><xref keyref="p.k"/><xref keyref="k"/></p>'),
+    });
+    assert.deepStrictEqual(undefinedOf(c), ['out.dita:k']);
+  });
+
+  it('names on the mapref and on the submap root are names of one scope, not two levels', async () => {
+    const c = await crawl({
+      'root.ditamap': root('<mapref href="sub.ditamap" keyscope="a"/><topicref href="out.dita"/>'),
+      'sub.ditamap': '<map keyscope="b"><keydef keys="k" href="t.dita"/></map>',
+      't.dita': topic('t'),
+      'out.dita': topic('out', '<p><xref keyref="a.k"/><xref keyref="b.k"/><xref keyref="a.b.k"/></p>'),
+    });
+    assert.deepStrictEqual(undefinedOf(c), ['out.dita:a.b.k']);
+  });
+
+  it("tells an enclosing scope from the mapref's own when one submap is reached both ways", async () => {
+    const c = await crawl({
+      'root.ditamap': root('<topicgroup keyscope="a"><mapref href="sub.ditamap"/></topicgroup><mapref href="sub.ditamap" keyscope="a"/><topicref href="out.dita"/>'),
+      'sub.ditamap': '<map keyscope="b"><keydef keys="k" href="t.dita"/></map>',
+      't.dita': topic('t'),
+      'out.dita': topic('out', '<p><xref keyref="a.b.k"/><xref keyref="a.k"/><xref keyref="b.k"/></p>'),
+    });
+    assert.deepStrictEqual(undefinedOf(c), []);
+  });
+
+  it("a key on the mapref itself stays outside the submap root's scope", async () => {
+    const c = await crawl({
+      'root.ditamap': root('<mapref keys="m" href="sub.ditamap"/><topicref href="out.dita"/>'),
+      'sub.ditamap': '<map keyscope="p"/>',
+      'out.dita': topic('out', '<p><xref keyref="m"/></p>'),
+    });
+    assert.deepStrictEqual(undefinedOf(c), []);
+  });
+
+  it('leaves the keys of a root map that has a keyscope of its own bare', async () => {
+    const c = await crawl({
+      'root.ditamap': '<map keyscope="r"><keydef keys="k" href="t.dita"/><topicref href="out.dita"/></map>',
+      't.dita': topic('t'),
+      'out.dita': topic('out', '<p><xref keyref="k"/></p>'),
+    });
+    assert.deepStrictEqual(undefinedOf(c), []);
+  });
+
   it('keys at the root and unscoped maps behave as before', async () => {
     const c = await crawl({
       'root.ditamap': root('<keydef keys="k" href="t.dita"/><topicref href="a.dita"/>'),

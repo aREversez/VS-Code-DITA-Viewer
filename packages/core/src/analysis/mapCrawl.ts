@@ -23,6 +23,7 @@ import { chainHas, classElementTag, ClassSide, classSyntaxProblem, declaresGramm
 import type { AnalysisHost } from './host';
 import { CrawlOptions, CrawlResult, KeyDef, KeyUse, Location, RefKind, Reference } from './mapCrawlTypes';
 import { PROFILING_ATTRS, TOPICREF_TAGS, URL_RE, XNode, classOf, hasNavTitle, isDitaHref, isMapTag, keyrefSyntax, profileValueOf, pruneExcludedXNodes, scanXml, walk } from './mapXmlScan';
+import { nestScopes, scopeNames } from '../keyScopeNames';
 
 export type { ClassIssue, ConkeyrefTarget, ConrefShape, ConrefTargetValue, ConrefUse, CrawlOptions, CrawlResult, DomainsIssue, EmptyProfilingValue, ExcludedElement, FileIssue, FileRoot, IdUse, IgnoredMaprefContent, KeyDef, KeyElementPath, KeyLinkWithoutTarget, KeyUse, LinkWithoutTarget, Location, MapEntry, ProfilingConflict, ProfilingValueUse, RecursiveRef, RefKind, Reference, ReusableCandidate, SectionIssue, SubjectEnumeration, TableInfo, TopicId, UndefinedKey } from './mapCrawlTypes';
 
@@ -175,13 +176,15 @@ export async function crawlMaps(rootMaps: string[], host: AnalysisHost, opts: Cr
   }
 
   // ── Maps ──
-  async function crawlMap(mapPath: string, chain: string[], from?: Location, scopeChains: string[][] = [[]], replay = false): Promise<void> {
+  async function crawlMap(mapPath: string, chain: string[], from?: Location, outerScopes: string[][] = [[]], refScopes: string[] = [], replay = false): Promise<void> {
     const key = norm(mapPath);
     // A map reached again through a different key scope is a second instance of it: its
     // key definitions are in effect in both scopes, since a qualified name resolves through
     // either (corpus 6's q-twice). The file is scanned once; a second scope only re-registers
     // its keys, so nothing is collected twice.
-    const scopeSig = scopeChains.map((c) => c.join('/')).sort().join('|');
+    // The scope the reference sits in and the names it adds are compared apart, and a root map apart
+    // from a referenced one: the names on the map's own root element join the latter two differently.
+    const scopeSig = `${from ? 'ref' : 'root'} ${outerScopes.map((c) => c.join('/')).sort().join('|')} ${[...refScopes].sort().join('|')}`;
     const seenScopes = seenMaps.get(key);
     if (seenScopes) {
       if (seenScopes.has(scopeSig)) return;
@@ -191,6 +194,8 @@ export async function crawlMaps(rootMaps: string[], host: AnalysisHost, opts: Cr
     const loaded = await load(mapPath, from);
     if (!loaded) return;
     const root = loaded.root;
+    // The root map's own @keyscope names no scope anything can be addressed from; a referenced map's does.
+    const scopeChains = nestScopes(outerScopes, from ? scopeNames(refScopes.join(' '), root.attrs['keyscope']) : refScopes);
     if (!replay) {
       result.maps.add(mapPath);
       const side = sideOfRoot(root.tag, root.attrs['class']);
@@ -254,12 +259,7 @@ export async function crawlMaps(rootMaps: string[], host: AnalysisHost, opts: Cr
     }
 
     // Key scopes
-    let scopeChains = ctx.scopeChains;
-    const keyscope = n.attrs['keyscope'];
-    if (keyscope) {
-      const names = keyscope.trim().split(/\s+/).filter(Boolean);
-      if (names.length) scopeChains = scopeChains.flatMap((chain) => names.map((nm) => chain.concat(nm)));
-    }
+    const scopeChains = nestScopes(ctx.scopeChains, scopeNames(n.attrs['keyscope']));
     const localCtx: MapCtx = { ...ctx, scopeChains };
 
     if (tag === 'reltable') localCtx.inReltable = true;
@@ -365,7 +365,7 @@ export async function crawlMaps(rootMaps: string[], host: AnalysisHost, opts: Cr
           if (kind === 'mapref' && target && n.attrs['scope'] !== 'external' && !URL_RE.test(href)) {
             const resolved = resolve(dirname(ctx.file), decodeHrefPart(target));
             if (!chain.includes(norm(resolved))) {
-              await crawlMap(resolved, chain, { file: ctx.file, line: n.line }, scopeChains, true);
+              await crawlMap(resolved, chain, { file: ctx.file, line: n.line }, ctx.scopeChains, scopeNames(n.attrs['keyscope']), true);
             }
           }
           if (kind === 'mapref') followedMap = true;
@@ -380,7 +380,7 @@ export async function crawlMaps(rootMaps: string[], host: AnalysisHost, opts: Cr
               // A target already on the crawl path closes a cycle: report it where it
               // closes (Oxygen names the map that points back, not every member).
               if (chain.includes(tkey)) result.recursiveRefs.push({ file: ctx.file, line: n.line, href });
-              else await crawlMap(ref.target, chain, ref, scopeChains);
+              else await crawlMap(ref.target, chain, ref, ctx.scopeChains, scopeNames(n.attrs['keyscope']));
               followedMap = true;
             } else if (ref.dita && n.attrs['format'] !== 'ditamap') {
               if (kind === 'topicref') noteTopicScope(ref.target, scopeChains);

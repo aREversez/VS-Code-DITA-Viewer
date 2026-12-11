@@ -11,6 +11,7 @@ import { parseDitamap, preprocessEntities } from '../parser/ditaParser';
 import { isDitamapRef } from '../render/mapTypeMap';
 import { decodeHrefPart, expandDitamapRefs, FileReader } from './refResolvers';
 import { sourceStamp } from './sourceText';
+import { nestScopes, scopeNames, SUBMAP_KEYSCOPE_ATTR } from '../keyScopeNames';
 
 function extractTextFromNode(node: DitaNode): string {
   if (node.type === 'text') return node.text || '';
@@ -225,12 +226,10 @@ export function collectMapKeys(
   function walk(node: DitaNode, scopeChains: string[][]) {
     if (node.type !== 'element') return;
     const baseType = node.baseType;
-    let chains = scopeChains;
     const keyscope = node.attributes?.keyscope;
-    if (keyscope) {
-      const scopes = splitKeyNames(keyscope);
-      if (scopes.length) chains = chains.flatMap((chain) => scopes.map((s) => chain.concat(s)));
-    }
+    const chains = nestScopes(scopeChains, scopeNames(keyscope));
+    // What sits below a map reference also answers to the names on the referenced map's root.
+    const below = nestScopes(scopeChains, scopeNames(keyscope, node.attributes?.[SUBMAP_KEYSCOPE_ATTR]));
     if ((baseType === 'map/topicref' || baseType === 'map/keydef') && node.attributes?.keys) {
       const value = getKeyValueFromRef(node);
       // keys is a space-separated list: one keydef defines every name in it
@@ -262,7 +261,7 @@ export function collectMapKeys(
       const path = localTopicPath(node.attributes?.href, node.attributes?.scope);
       if (path) noteTopicScope(scopes, resolve(mapDir, decodeHrefPart(path)), chains);
     }
-    for (const child of node.children || []) walk(child, chains);
+    for (const child of node.children || []) walk(child, below);
   }
   for (const child of mapRoot.children || []) walk(child, [[]]);
 }

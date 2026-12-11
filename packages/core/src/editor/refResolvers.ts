@@ -19,6 +19,7 @@ import { extractText, getMapTitleText, isDitamapRef } from '../render/mapTypeMap
 import { DEFAULT_REF_ERROR_TEXTS, RefErrorTexts } from '../render/refErrorTexts';
 import { URL_SCHEME_RE, isNonDitaTarget } from '../render/refTargets';
 import { readSourceText } from './sourceText';
+import { SUBMAP_KEYSCOPE_ATTR } from '../keyScopeNames';
 // ── Image dimensions (for reserving layout space before the image loads) ──
 //
 // <img loading="lazy"> with no width/height reserves zero space until the
@@ -740,6 +741,9 @@ export function expandDitamapRefs(
         const refChildren = (doc.root.children || []).filter(
           (c) => c.type === 'element',
         );
+        // The root element is dropped here, so its @keyscope has to travel on the reference.
+        const rootScope = doc.root.attributes?.keyscope;
+        if (rootScope) node.attributes![SUBMAP_KEYSCOPE_ATTR] = rootScope;
         if (refChildren.length > 0) {
           const refDir = dirname(targetPath);
           if (refDir !== resolve(docDir)) {

@@ -11,6 +11,9 @@ import {
   resolveKeyInScope,
   scopeKeyIndexKey,
 } from '../../src/editor/keySpace';
+import { expandDitamapRefs } from '../../src/editor/refResolvers';
+import { parseDitamap, preprocessEntities } from '../../src/parser/ditaParser';
+import { collectMapEntries } from '../../src/render/mapTypeMap';
 
 // An index the way a crawl or a key space builds it: one entry per (scope, name).
 function indexOf(defs: Array<[scope: string[], name: string, value: string]>): Map<string, string> {
@@ -188,6 +191,45 @@ describe('the key scope index a key space keeps', () => {
     const m = writeMap('a.ditamap', '<mapref href="sub/inner.ditamap" keyscope="s1"/>');
     const { scopes } = scopedIndex(m);
     assert.deepStrictEqual(getTopicScopeChains(scopes, resolve(root, 'sub', 'in-sub.dita')), [[['s1']]]);
+  });
+
+  function writeSubmap(name: string, keyscope: string, body: string): void {
+    writeFileSync(join(root, name), `<?xml version="1.0"?><map keyscope="${keyscope}">${body}</map>`);
+  }
+
+  it('reads the keyscope on the root element of a submap', () => {
+    writeSubmap('sub.ditamap', 'p', `${keydef('k', 'from sub')}<topicref href="t.dita"/>`);
+    const m = writeMap('a.ditamap', '<mapref href="sub.ditamap"/>');
+    const { flat, scopes } = scopedIndex(m);
+    assert.strictEqual(flat.get('p.k'), 'from sub');
+    assert.strictEqual(resolveKeyInScope('p.k', [[]], scopes.values), 'from sub');
+    assert.strictEqual(resolveKeyInScope('k', [['p']], scopes.values), 'from sub');
+    assert.strictEqual(resolveKeyInScope('k', [[]], scopes.values), undefined);
+    assert.deepStrictEqual(getTopicScopeChains(scopes, resolve(root, 't.dita')), [[['p']]]);
+  });
+
+  it("names one scope with the mapref's keyscope and the submap root's", () => {
+    writeSubmap('sub.ditamap', 'b a', keydef('k', 'v'));
+    const m = writeMap('a.ditamap', '<mapref href="sub.ditamap" keyscope="a"/>');
+    const { scopes } = scopedIndex(m);
+    assert.strictEqual(resolveKeyInScope('a.k', [[]], scopes.values), 'v');
+    assert.strictEqual(resolveKeyInScope('b.k', [[]], scopes.values), 'v');
+    assert.strictEqual(resolveKeyInScope('a.b.k', [[]], scopes.values), undefined);
+  });
+
+  it("keeps a key on the referencing element itself outside the submap root's scope", () => {
+    writeSubmap('sub.ditamap', 'p', '');
+    const m = writeMap('a.ditamap', '<topicref keys="m" href="sub.ditamap" format="ditamap"/>');
+    assert.strictEqual(resolveKeyInScope('m', [[]], scopedIndex(m).scopes.values), 'm');
+  });
+
+  it('gives a book entry from such a submap the scope the keys are filed under', () => {
+    writeSubmap('sub.ditamap', 'p', '<topicref href="t.dita"/>');
+    const m = writeMap('a.ditamap', '<mapref href="sub.ditamap"/>');
+    const doc = parseDitamap(preprocessEntities(readFileSync(m, 'utf-8')));
+    expandDitamapRefs(doc.root, root, read);
+    const entries = collectMapEntries(doc.root);
+    assert.deepStrictEqual(entries.map((e) => e.scopeChains), [[['p']]]);
   });
 
   it('is what buildKeySpace returns, and is found from the values map it was built with', () => {

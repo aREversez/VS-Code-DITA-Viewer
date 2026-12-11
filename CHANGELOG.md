@@ -4,6 +4,7 @@
 
 ### Fixes
 
+- **A `keyscope` on a submap's root element is read.** `<map keyscope="p">` in a referenced map was ignored, so `keyref="p.name"` showed as unresolved in the preview and as an undefined key in the completeness check. Names on the `mapref` and on that root element now name one scope. A key of such a submap is also no longer found by its bare name from outside it, as DITA 1.3 says, so a reference that used to pass can now be reported.
 - **The Docsite sidebar scrolls to the page you are on.** In a map with many topics, **In Map** (Locate in Map), reopening a map and switching to Docsite view opened the right page but left the sidebar at the top, the highlighted row far below the visible part; with the page switch, stepping to a row near the top could leave it under the sidebar's search box. The sidebar now scrolls the active row into view whenever a page opens or changes, centred in the part the search box does not cover, and opens the folded branches above it. Nothing moves when the row is already visible, and only the sidebar scrolls, not the page.
 - **A branch you folded stays folded in the saved state when you open a page inside it.** The branch is shown open so the page is visible, but the saved fold state used to be rewritten as open the next time you clicked any chevron. It is now marked as opened for the page and keeps its saved choice.
 
