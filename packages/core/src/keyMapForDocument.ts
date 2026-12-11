@@ -1,4 +1,4 @@
-// Host-neutral key map lookup for one document.
+// Host-neutral key map lookup, for one document or from one root map.
 //
 // The VS Code host builds this in editor/keyMap.ts, which also talks to the
 // workspace (context map picker, caches, warnings) and so imports `vscode`.
@@ -51,4 +51,16 @@ export function buildKeySpaceForDocument(docFile: string, options: KeyMapOptions
  */
 export function buildKeyMapForDocument(docFile: string, options: KeyMapOptions): Map<string, string> {
   return buildKeySpaceForDocument(docFile, options).keys;
+}
+
+/**
+ * Key name to value as one root map defines them, its submaps included: for a host that knows which map a topic
+ * is read in. No folder is searched and no other map is consulted. Throws when the root map cannot be read or
+ * parsed; a submap that cannot is skipped and its keys are absent. `mapPath` is absolute, and the host's to
+ * check: `setReadRoots` does not limit this read. Pass the returned Map itself to a renderer, not a copy.
+ */
+export function buildKeyMapFromMap(mapPath: string): Map<string, string> {
+  return buildKeySpace(undefined, [mapPath], readSourceText, (_map, error) => {
+    throw error;
+  }).keys;
 }

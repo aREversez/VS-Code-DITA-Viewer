@@ -57,9 +57,9 @@ describe('the 0.7.0 removal', function () {
     assert.deepStrictEqual([...exportsOf('portable.ts')].filter((n) => !portableStable.has(n)), []);
   });
 
-  it('Engine has the stable methods and the platform; InternalEngine has all 50', () => {
+  it('Engine has the stable methods and the platform; InternalEngine has all 51', () => {
     const stableMethods = RUNTIME_DEPENDENT.filter((n) => stable.has(n));
-    assert.strictEqual(stableMethods.length, 11);
+    assert.strictEqual(stableMethods.length, 12);
     assert.deepStrictEqual(membersOf('Engine'), ['platform', ...stableMethods].sort());
     assert.deepStrictEqual(membersOf('InternalEngine'), ['platform', ...RUNTIME_DEPENDENT].sort());
   });

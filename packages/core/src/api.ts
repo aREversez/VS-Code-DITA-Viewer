@@ -13,7 +13,7 @@ export { getKeyDefs, createKeyScopeIndex } from './editor/keySpace';
 export type { KeyContextStatus, KeyHrefDef, KeyScopeIndex, KeySpace } from './editor/keySpace';
 export { decodeHrefPart } from './editor/refResolvers';
 export { isPathInside, setReadRoots } from './pathContainment';
-export { buildKeyMapForDocument, buildKeySpaceForDocument } from './keyMapForDocument';
+export { buildKeyMapForDocument, buildKeyMapFromMap, buildKeySpaceForDocument } from './keyMapForDocument';
 export { complete } from './completion';
 export { collectDiagnostics } from './diagnostics';
 export type { DitaDiagnostic, DiagnosticSeverity, DiagnosticsInput } from './diagnostics';

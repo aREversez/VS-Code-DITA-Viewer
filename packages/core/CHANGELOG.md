@@ -15,6 +15,8 @@ Releases before 0.6.0 are recorded in the git history and the tags `core-0.2.1` 
 
 ### Added
 
+- `buildKeyMapFromMap(mapPath)`, on the root, `/portable` engines and `/node`: the keys one root map defines, its
+  submaps included, for a host that chooses the map itself.
 - `TopicXmlRenderInput.toResourceUrl`: maps an image's absolute path to a URL, as the field of the same name does for
   `renderBookXml` and `renderSiteXml`.
 

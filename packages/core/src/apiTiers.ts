@@ -25,6 +25,7 @@ export const STABLE_RUNTIME = [
   'analysisHostFromFileSystem',
   'buildFileIndex',
   'buildKeyMapForDocument',
+  'buildKeyMapFromMap',
   'buildKeySpaceForDocument',
   'buildReferenceGraph',
   'collectDiagnostics',

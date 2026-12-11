@@ -182,6 +182,37 @@ if (!edits.some((e) => e.path === '/ws/guide.ditamap')) throw new Error('expecte
 console.log(edits.map((e) => `${e.path}: ${e.edits.length} edit(s)`).join('; '));
 ```
 
+**Resolve a topic against a chosen map.** `buildKeyMapForDocument` looks for maps in the folders above a topic. A host
+that already knows the map (a CMS, a build for one product) passes it to `buildKeyMapFromMap`, and gives the renderer
+that very Map: a copy of it loses the targets of `conkeyref` and `keyref`.
+
+```ts run
+import { mkdtempSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { buildKeyMapFromMap, renderTopicXml } from '@dita-viewer/core';
+
+const dir = mkdtempSync(join(tmpdir(), 'dita-'));
+const mapPath = join(dir, 'pro.ditamap');
+writeFileSync(mapPath, '<map class="- map/map "><keydef class="+ map/topicref mapgroup-d/keydef " keys="notice" href="pro.dita"/></map>');
+writeFileSync(
+  join(dir, 'pro.dita'),
+  '<topic class="- topic/topic " id="n"><title class="- topic/title ">N</title>' +
+    '<body class="- topic/body "><p class="- topic/p " id="p1">Pro edition.</p></body></topic>',
+);
+
+const { html } = renderTopicXml({
+  xml: '<topic class="- topic/topic " id="a"><title class="- topic/title ">A</title>' +
+    '<body class="- topic/body "><p class="- topic/p " conkeyref="notice/p1"/>' +
+    '<image class="- topic/image " href="logo.png"/></body></topic>',
+  docDir: dir,
+  keyMap: buildKeyMapFromMap(mapPath),
+  headingLevel: 1,
+  toResourceUrl: (absPath) => '/files/' + encodeURIComponent(absPath),
+});
+if (!html.includes('Pro edition.') || !html.includes('src="/files/')) throw new Error(html);
+```
+
 **Ask a DITAVAL.** `parseDitaval` reads the file; `isExcluded`, `ditavalAction` and `ditavalFlagFor` answer for the
 values an element carries, and `createNodeEngine()` from `/node` is the engine on Node's file system for a host that
 wants the engine's methods (and a state of its own) rather than the functions.

@@ -161,6 +161,7 @@ export const PORTABLE_PURE = [
  */
 export const RUNTIME_DEPENDENT = [
   'buildKeyMapForDocument',
+  'buildKeyMapFromMap',
   'buildKeySpace',
   'buildKeySpaceForDocument',
   'buildRenderContext',

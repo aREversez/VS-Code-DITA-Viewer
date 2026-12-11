@@ -13,7 +13,7 @@ import { RUNTIME_DEPENDENT, type RuntimeDependentName } from './exportKinds';
 import type { Platform } from './platform';
 import { createRuntime, withRuntime } from './runtime';
 
-// At run time an engine has all 50 methods. `Engine` is typed with the 11 stable ones (apiTiers.ts);
+// At run time an engine has all 51 methods. `Engine` is typed with the 12 stable ones (apiTiers.ts);
 // asInternal(engine) returns the same object typed with all of them (DESIGN.md 5.5).
 type StableName = (typeof STABLE_RUNTIME)[number];
 type StableEngineName = Extract<RuntimeDependentName, StableName>;
@@ -28,6 +28,8 @@ type InternalEngineFunctions = { [K in InternalEngineName]: (typeof api)[K] };
 export interface EngineFunctions {
   /** The keys visible to one document and their text, read from the ditamaps found above it (up to `options.root`). */
   buildKeyMapForDocument: (typeof api)['buildKeyMapForDocument'];
+  /** Key name to value as one root map defines them, its submaps included. Throws when that map cannot be read or parsed. */
+  buildKeyMapFromMap: (typeof api)['buildKeyMapFromMap'];
   /** The whole key space for one document: the key values, each key's resource target, and the map files they were read from. */
   buildKeySpaceForDocument: (typeof api)['buildKeySpaceForDocument'];
   /** What is wrong with a source, sorted by position. An empty array means it is well formed and every reference it makes resolves. */
