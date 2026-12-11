@@ -31,15 +31,19 @@ export function isInsideAny(roots: readonly string[], target: string): boolean {
   return roots.some((r) => isPathInside(r, target));
 }
 
-// A process-wide read boundary for the reference resolvers (conref, conkeyref,
-// title lookups all read through one file cache). The host sets it from its
+// A read boundary for what a document points at: the reference resolvers
+// (conref, conkeyref, title lookups all read through one file cache), and the
+// topics and submaps a map lists in the map, book and site renderers and the
+// key lookups. A path the host names itself is not checked, nor are the
+// low-level walks (expandDitamapRefs, buildKeySpace) the VS Code host calls,
+// which follow a shared key map wherever it is. The host sets it from its
 // workspace folders; a `conref="../../../elsewhere/x.dita#id"` that leaves them
 // is then treated as a missing file instead of being parsed. Unset (the
 // default, and what a host with no folder open uses) means unrestricted -- the
 // same global-hook shape as setSourceOverlay in ./editor/sourceText.
 const readRootsState = stateSlot<{ roots: readonly string[] | undefined }>(() => ({ roots: undefined }));
 
-/** Restrict resolver reads to `roots`; pass undefined or an empty list to lift the limit. */
+/** Restrict the reads a document asks for to `roots`; pass undefined or an empty list to lift the limit. */
 export function setReadRoots(roots: readonly string[] | undefined): void {
   readRootsState().roots = roots && roots.length > 0 ? [...roots] : undefined;
 }
@@ -48,4 +52,9 @@ export function setReadRoots(roots: readonly string[] | undefined): void {
 export function isReadAllowed(absPath: string): boolean {
   const roots = readRootsState().roots;
   return roots === undefined || isInsideAny(roots, absPath);
+}
+
+/** For a reader that treats a refused file like one it cannot read: throws where isReadAllowed is false. */
+export function assertReadAllowed(absPath: string): void {
+  if (!isReadAllowed(absPath)) throw new Error(`Outside the read roots: ${absPath}`);
 }

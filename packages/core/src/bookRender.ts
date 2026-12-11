@@ -22,6 +22,8 @@ import { collectMapEntries, getMapTitleText } from './render/mapTypeMap';
 import type { MapEntry, RoleLabelFormatter } from './render/mapTypeMap';
 import type { RefErrorTexts } from './render/refErrorTexts';
 import { ditavalProfileAttrs, pruneExcluded } from './profiling';
+import { assertReadAllowed, isReadAllowed } from './pathContainment';
+import { DEFAULT_REF_ERROR_TEXTS } from './render/refErrorTexts';
 import type { ProfileFilter } from './profiling';
 
 /**
@@ -143,6 +145,7 @@ export function renderBookXml(input: BookXmlRenderInput): BookXmlRenderResult {
   const readFile = input.readFile ?? ((path: string) => readSourceText(path, 'utf-8'));
   const read = (path: string, _enc: 'utf-8'): string => {
     dependencies.add(resolve(path));
+    assertReadAllowed(path);
     return readFile(path);
   };
   expandDitamapRefs(doc.root, input.docDir, read);
@@ -190,6 +193,13 @@ export function renderBookXml(input: BookXmlRenderInput): BookXmlRenderResult {
     // The file is a dependency whether it exists or not: creating a missing
     // topic should make the book re-render, just like editing an existing one.
     dependencies.add(absPath);
+    if (!isReadAllowed(absPath)) {
+      const reason = input.refErrorTexts?.outsideWorkspace ?? DEFAULT_REF_ERROR_TEXTS.outsideWorkspace!;
+      sections.push(
+        `<p class="dita-book-missing">${escapeHtml(reason)}: <code>${escapeHtml(entry.href ?? absPath)}</code></p>`,
+      );
+      continue;
+    }
     let xml: string;
     try {
       xml = readFile(absPath);

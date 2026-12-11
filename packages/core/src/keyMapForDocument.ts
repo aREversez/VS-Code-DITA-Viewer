@@ -6,10 +6,12 @@
 // near the document and resolve their key definitions, the same way the VS
 // Code preview does when no context map is set.
 
-import { dirname } from './runtime/path';
+import { dirname, resolve } from './runtime/path';
 import { collectDitamapFilesUpward } from './editor/topicRender';
 import { KeySpace, buildKeySpace } from './editor/keySpace';
 import { readSourceText } from './editor/sourceText';
+import type { FileReader } from './editor/refResolvers';
+import { assertReadAllowed } from './pathContainment';
 import type { WarningSink } from './warnings';
 
 /**
@@ -35,6 +37,15 @@ export interface KeyMapOptions {
   onWarning?: WarningSink;
 }
 
+/** Reads the maps the host chose, or found by its own search, as they are; a submap they name only inside the read roots. */
+function mapReader(chosen: readonly string[]): FileReader {
+  const own = new Set(chosen.map((path) => resolve(path)));
+  return (path, encoding) => {
+    if (!own.has(resolve(path))) assertReadAllowed(path);
+    return readSourceText(path, encoding);
+  };
+}
+
 /**
  * The whole key space for one document: the key values, each key's resource
  * target, and the map files they were read from. Diagnostics want the values
@@ -42,7 +53,7 @@ export interface KeyMapOptions {
  */
 export function buildKeySpaceForDocument(docFile: string, options: KeyMapOptions): KeySpace {
   const maps = collectDitamapFilesUpward(dirname(docFile), options.root, options.nearestOnly ?? true, options.onWarning);
-  return buildKeySpace(undefined, maps, readSourceText, options.onError);
+  return buildKeySpace(undefined, maps, mapReader(maps), options.onError);
 }
 
 /**
@@ -56,11 +67,11 @@ export function buildKeyMapForDocument(docFile: string, options: KeyMapOptions):
 /**
  * Key name to value as one root map defines them, its submaps included: for a host that knows which map a topic
  * is read in. No folder is searched and no other map is consulted. Throws when the root map cannot be read or
- * parsed; a submap that cannot is skipped and its keys are absent. `mapPath` is absolute, and the host's to
- * check: `setReadRoots` does not limit this read. Pass the returned Map itself to a renderer, not a copy.
+ * parsed; a submap that cannot, or that is outside the folders of `setReadRoots`, is skipped and its keys are
+ * absent. `mapPath` is absolute, and the host's to check: `setReadRoots` does not limit that one read. Pass the returned Map itself to a renderer, not a copy.
  */
 export function buildKeyMapFromMap(mapPath: string): Map<string, string> {
-  return buildKeySpace(undefined, [mapPath], readSourceText, (_map, error) => {
+  return buildKeySpace(undefined, [mapPath], mapReader([mapPath]), (_map, error) => {
     throw error;
   }).keys;
 }

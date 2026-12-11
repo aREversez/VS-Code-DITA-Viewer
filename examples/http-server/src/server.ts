@@ -11,8 +11,8 @@
 //
 // A server like this is the place where an author's text meets a filesystem, so there are two guards and
 // both are needed. `isPathInside` decides what THIS file may open: every `path` and `map` from a request.
-// `setReadRoots` decides what the ENGINE may open on a document's behalf: a `conref` or `conkeyref` written
-// as "../../elsewhere/x.dita" is otherwise read and inlined into the page. Neither covers the other.
+// `setReadRoots` decides what the ENGINE may open on a document's behalf: a `conref`, `conkeyref` or map
+// `topicref` written as "../../elsewhere/x.dita" is otherwise read and put in the page. Neither covers the other.
 
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from 'node:http';
 import { readFileSync, readdirSync, statSync } from 'node:fs';

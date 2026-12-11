@@ -25,6 +25,14 @@ Releases before 0.6.0 are recorded in the git history and the tags `core-0.2.1` 
 - `TopicXmlRenderInput.asWebviewUri` is optional. A call that passes it renders as before. TypeScript code that reads
   the field back from a `TopicXmlRenderInput` and calls it now has to allow for `undefined`.
 
+### Fixed
+
+- `setReadRoots` now also covers what a map points at. `renderMapXml`, `renderBookXml`, `renderSiteXml`,
+  `buildKeyMapForDocument`, `buildKeySpaceForDocument` and `buildKeyMapFromMap` read a topic or submap outside the roots
+  no longer; they covered only `conref`-like references. Book and site rendering show the `outsideWorkspace` text of
+  `refErrorTexts` in the topic's place. A host that sets no read roots sees no change. A host that sets them and shares
+  topics or key maps from another folder has to add that folder to them.
+
 ### Output
 
 - `renderBookXml` and `renderSiteXml` keep an `http(s):`, `data:` or `//host` image URL as written. It was resolved as
