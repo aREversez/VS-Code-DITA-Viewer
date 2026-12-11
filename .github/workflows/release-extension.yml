@@ -29,7 +29,9 @@ permissions:
 
 jobs:
   release:
-    runs-on: ubuntu-latest
+    # Pinned while the ubuntu-latest (26.04) image can boot with an empty Ubuntu apt source, which fails
+    # `playwright install --with-deps` (actions/runner-images#15501). Back to ubuntu-latest once that is fixed.
+    runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
 
