@@ -16,6 +16,7 @@ const files = {
   '/ws/maps/alpha.ditamap': `<map>${keydef('product', 'Alpha')}<mapref href="common.ditamap" format="ditamap"/></map>`,
   '/ws/maps/beta.ditamap': `<map>${keydef('product', 'Beta')}</map>`,
   '/ws/maps/common.ditamap': '<map><keydef keys="vendor"><topicmeta><keywords><keyword>Acme</keyword></keywords></topicmeta></keydef></map>',
+  '/ws/maps/mapref-keys.ditamap': '<map><mapref href="common.ditamap" format="ditamap" keys="commonmap"><topicmeta><navtitle>Common map</navtitle></topicmeta></mapref></map>',
   '/ws/maps/lib/Alpha.dita': lib('Alpha'),
   '/ws/maps/lib/Beta.dita': lib('Beta'),
   '/ws/maps/broken.ditamap': '<map><topicref></map>',
@@ -43,6 +44,20 @@ describe('buildKeyMapFromMap', () => {
       assert.ok(html.includes(`from ${name}`), html);
       assert.ok(html.includes(`>${name}<`), html);
     }
+  });
+
+  it('resolves a key written on a mapref, which the completeness check already counts', () => {
+    const html = inWorkspace(() => {
+      const keyMap = buildKeyMapFromMap('/ws/maps/mapref-keys.ditamap');
+      assert.equal(keyMap.get('commonmap'), 'Common map');
+      return renderTopicXml({
+        xml: '<topic id="t"><title>T</title><body><p><ph keyref="commonmap"/></p></body></topic>',
+        docDir: '/ws/topics',
+        keyMap,
+        headingLevel: 1,
+      }).html;
+    });
+    assert.ok(html.includes('Common map'), html);
   });
 
   it('is a method of an engine', () => {

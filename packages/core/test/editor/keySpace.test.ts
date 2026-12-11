@@ -2,7 +2,7 @@ import * as assert from 'assert';
 import { mkdtempSync, mkdirSync, writeFileSync, rmSync, readFileSync } from 'fs';
 import { tmpdir } from 'os';
 import { join } from 'path';
-import { collectMapKeys, KeyHrefDef } from '../../src/editor/keySpace';
+import { collectMapKeys, createKeyScopeIndex, KeyHrefDef, scopeKeyIndexKey } from '../../src/editor/keySpace';
 
 const read = (p: string, enc: 'utf-8') => readFileSync(p, enc);
 
@@ -94,6 +94,29 @@ describe('collectMapKeys', () => {
     collectMapKeys(m, into, read);
     assert.strictEqual(into.get('logo'), 'Acme');
     assert.strictEqual(into.get('alt'), 'Acme');
+  });
+
+  it('defines the keys written on a mapref, as the completeness crawl counts them', () => {
+    mkdirSync(join(root, 'sub'));
+    writeFileSync(join(root, 'sub', 'brand.ditamap'), '<map keyscope="p"/>');
+    const m = writeMap(
+      'all.ditamap',
+      '<mapref href="sub/brand.ditamap" format="ditamap" keys="brandmap"><topicmeta><navtitle>Brand map</navtitle></topicmeta></mapref>',
+    );
+    const into = new Map<string, string>();
+    collectMapKeys(m, into, read);
+    assert.strictEqual(into.get('brandmap'), 'Brand map');
+  });
+
+  it("files a mapref's own key under the mapref's scope, not the referenced map's", () => {
+    mkdirSync(join(root, 'sub'));
+    writeFileSync(join(root, 'sub', 'brand.ditamap'), '<map keyscope="p"/>');
+    const m = writeMap('all.ditamap', '<mapref href="sub/brand.ditamap" format="ditamap" keys="brandmap" keyscope="a"/>');
+    const scopes = createKeyScopeIndex();
+    collectMapKeys(m, new Map<string, string>(), read, undefined, scopes);
+    assert.ok(scopes.values.has(scopeKeyIndexKey('a', 'brandmap')));
+    assert.ok(!scopes.values.has(scopeKeyIndexKey('a/p', 'brandmap')));
+    assert.ok(!scopes.values.has(scopeKeyIndexKey('p', 'brandmap')));
   });
 });
 
