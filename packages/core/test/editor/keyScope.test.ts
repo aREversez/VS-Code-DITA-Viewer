@@ -232,6 +232,18 @@ describe('the key scope index a key space keeps', () => {
     assert.deepStrictEqual(entries.map((e) => e.scopeChains), [[['p']]]);
   });
 
+  it("does not give a key the metadata of the map it refers to as its text", () => {
+    writeMap('sub.ditamap', '<topicmeta><keywords><keyword>about the submap</keyword></keywords></topicmeta>');
+    const m = writeMap(
+      'a.ditamap',
+      '<topicref keys="bare" href="sub.ditamap" format="ditamap"/>' +
+        '<topicref keys="own" href="sub.ditamap" format="ditamap"><topicmeta><keywords><keyword>own text</keyword></keywords></topicmeta></topicref>',
+    );
+    const { flat } = scopedIndex(m);
+    assert.strictEqual(flat.get('bare'), 'bare');
+    assert.strictEqual(flat.get('own'), 'own text');
+  });
+
   it('is what buildKeySpace returns, and is found from the values map it was built with', () => {
     const m = writeMap('a.ditamap', `<topicgroup keyscope="s1">${keydef('k', 'one')}</topicgroup>`);
     const space = buildKeySpace(m, [], read);

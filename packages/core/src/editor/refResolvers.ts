@@ -644,6 +644,12 @@ export function detectDraftCommentMetaLabels(root: DitaNode, uiLanguage?: string
 
 export type FileReader = (path: string, encoding: 'utf-8') => string;
 
+/**
+ * Set on a <topicmeta> that expandDitamapRefs took from the root of a referenced map. It sits among the
+ * reference's children but describes that map, not the reference.
+ */
+export const SUBMAP_META_ATTR = 'data-dvr-submap-meta';
+
 export { URL_SCHEME_RE };
 
 /**
@@ -744,6 +750,9 @@ export function expandDitamapRefs(
         // The root element is dropped here, so its @keyscope has to travel on the reference.
         const rootScope = doc.root.attributes?.keyscope;
         if (rootScope) node.attributes![SUBMAP_KEYSCOPE_ATTR] = rootScope;
+        for (const rc of refChildren) {
+          if (rc.baseType === 'map/topicmeta') (rc.attributes ??= {})[SUBMAP_META_ATTR] = 'yes';
+        }
         if (refChildren.length > 0) {
           const refDir = dirname(targetPath);
           if (refDir !== resolve(docDir)) {

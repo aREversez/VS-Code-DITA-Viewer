@@ -9,7 +9,7 @@ import { dirname, isCaseSensitive, resolve } from '../runtime/path';
 import { DitaNode } from '../parser/domTypes';
 import { parseDitamap, preprocessEntities } from '../parser/ditaParser';
 import { isDitamapRef } from '../render/mapTypeMap';
-import { decodeHrefPart, expandDitamapRefs, FileReader } from './refResolvers';
+import { decodeHrefPart, expandDitamapRefs, FileReader, SUBMAP_META_ATTR } from './refResolvers';
 import { sourceStamp } from './sourceText';
 import { nestScopes, scopeNames, SUBMAP_KEYSCOPE_ATTR } from '../keyScopeNames';
 
@@ -47,7 +47,7 @@ function getNodeValue(node: DitaNode, childBaseTypes: string[]): string | undefi
 function getKeyValueFromRef(node: DitaNode): string | undefined {
   // Priority: keyword > linktext > navtitle > shortdesc > indexterm
   const topicmeta = (node.children || []).find(
-    (c) => c.type === 'element' && (c.baseType === 'map/topicmeta'),
+    (c) => c.type === 'element' && c.baseType === 'map/topicmeta' && !c.attributes?.[SUBMAP_META_ATTR],
   );
   if (!topicmeta) return undefined; // No topicmeta, no value
   return getNodeValue(topicmeta, [
