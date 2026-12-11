@@ -201,15 +201,11 @@ export function renderBookXml(input: BookXmlRenderInput): BookXmlRenderResult {
     }
 
     const docDir = dirname(absPath);
-    const asWebviewUri = (relPath: string): string => {
-      if (!input.toResourceUrl) return '';
-      return input.toResourceUrl(resolve(docDir, decodeHrefPart(relPath)));
-    };
     const result = renderTopicXml({
       xml,
       docDir,
       keyMap,
-      asWebviewUri,
+      toResourceUrl: input.toResourceUrl,
       headingLevel: headingLevelFor(entry, baseLevel),
       uiLanguage: input.uiLanguage,
       collectDependencies: dependencies,

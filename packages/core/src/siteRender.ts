@@ -18,7 +18,7 @@ import { stat } from './runtime/fs';
 import { dirname, resolve } from './runtime/path';
 import { DitaDocument } from './parser/domTypes';
 import { parseDitamap, preprocessEntities } from './parser/ditaParser';
-import { decodeHrefPart, expandDitamapRefs } from './editor/refResolvers';
+import { expandDitamapRefs } from './editor/refResolvers';
 import { readSourceText } from './editor/sourceText';
 import { renderTopicXml } from './editor/topicRender';
 import { collectMapEntries, getMapTitleText } from './render/mapTypeMap';
@@ -303,15 +303,11 @@ export function renderSiteXml(input: SiteXmlRenderInput): SiteXmlRenderResult {
   }
 
   const topicDir = dirname(current);
-  const asWebviewUri = (relPath: string): string => {
-    if (!input.toResourceUrl) return '';
-    return input.toResourceUrl(resolve(topicDir, decodeHrefPart(relPath)));
-  };
   const result = renderTopicXml({
     xml,
     docDir: topicDir,
     keyMap,
-    asWebviewUri,
+    toResourceUrl: input.toResourceUrl,
     // One topic per page: every topic is a top-level heading here, whatever
     // its nesting depth in the map (that depth is the sidebar's business).
     headingLevel: 1,

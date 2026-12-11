@@ -11,6 +11,18 @@ minor release.
 
 Releases before 0.6.0 are recorded in the git history and the tags `core-0.2.1` to `core-0.5.0`.
 
+## Unreleased
+
+### Added
+
+- `TopicXmlRenderInput.toResourceUrl`: maps an image's absolute path to a URL, as the field of the same name does for
+  `renderBookXml` and `renderSiteXml`.
+
+### Changed
+
+- `TopicXmlRenderInput.asWebviewUri` is optional. A call that passes it renders as before. TypeScript code that reads
+  the field back from a `TopicXmlRenderInput` and calls it now has to allow for `undefined`.
+
 ## 1.0.0 - 2026-12-04
 
 The stable names of 0.8.0 are the 1.0 API. No code, stable signature, API report or rendered output changed since

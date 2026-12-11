@@ -4,7 +4,7 @@
 // imports its dependencies from sibling modules so no cycle through the barrel.
 
 import { directoryUnreadable, type WarningSink } from '../warnings';
-import { dirname, join } from '../runtime/path';
+import { dirname, join, resolve } from '../runtime/path';
 import { exists, readDir } from '../runtime/fs';
 import { utf8ByteLength } from '../utf8';
 import { stateSlot } from '../runtime';
@@ -14,6 +14,7 @@ import { parseDita, preprocessEntities } from '../parser/ditaParser';
 import { renderDocument } from '../render/renderer';
 import type { RefErrorTexts } from '../render/refErrorTexts';
 import { buildRenderContext } from './renderContext';
+import { decodeHrefPart } from './refResolvers';
 import { sourceStamp, readSourceText, noteSourceDependencies } from './sourceText';
 
 // ── Text extraction ──
@@ -120,7 +121,16 @@ export interface TopicXmlRenderInput {
   xml: string;
   docDir: string;
   keyMap: Map<string, string>;
-  asWebviewUri: (relPath: string) => string;
+  /**
+   * Maps an image's href, as written in the topic, to a URL. For a host that wants the raw href; most hosts
+   * want `toResourceUrl`. When both are given, this one is used and `toResourceUrl` is not called.
+   */
+  asWebviewUri?: (relPath: string) => string;
+  /**
+   * Maps an image file's absolute path (resolved against `docDir`, percent-escapes decoded) to a URL the page
+   * can load, as in `renderBookXml`. With neither this nor `asWebviewUri`, local images get an empty `src`.
+   */
+  toResourceUrl?: (absPath: string) => string;
   headingLevel: number;
   uiLanguage?: string;
   /** See TopicRenderInput.suppressIndexterm above. */
@@ -181,12 +191,18 @@ export interface ParsedTopicResult {
 }
 
 
+/** The renderer's image callback (raw href in, URL out) made from a host's `toResourceUrl` (absolute path in). */
+function resourceUrlResolver(docDir: string, toResourceUrl: ((absPath: string) => string) | undefined): (href: string) => string {
+  return (href) => (toResourceUrl ? toResourceUrl(resolve(docDir, decodeHrefPart(href))) : '');
+}
+
 /**
  * Renders the XML of one topic to HTML, resolving keys, conrefs and images against `docDir`. Returns the HTML,
  * the title and the parsed document, or an `error`.
  */
 export function renderTopicXml(input: TopicXmlRenderInput): ParsedTopicResult {
-  const { xml, docDir, keyMap, asWebviewUri, headingLevel, uiLanguage, suppressIndexterm, suppressDraftComment, collectDependencies, bookMembers, clickableExternalXrefs, docFile, markConrefs, refErrors, refErrorTexts, keyScope, extraProfilingAttrs } = input;
+  const { xml, docDir, keyMap, headingLevel, uiLanguage, suppressIndexterm, suppressDraftComment, collectDependencies, bookMembers, clickableExternalXrefs, docFile, markConrefs, refErrors, refErrorTexts, keyScope, extraProfilingAttrs } = input;
+  const asWebviewUri = input.asWebviewUri ?? resourceUrlResolver(docDir, input.toResourceUrl);
   try {
     const preprocessedXml = preprocessEntities(xml);
     const ditaDoc = parseDita(preprocessedXml);
