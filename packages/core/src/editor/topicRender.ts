@@ -128,7 +128,8 @@ export interface TopicXmlRenderInput {
   asWebviewUri?: (relPath: string) => string;
   /**
    * Maps an image file's absolute path (resolved against `docDir`, percent-escapes decoded) to a URL the page
-   * can load, as in `renderBookXml`. With neither this nor `asWebviewUri`, local images get an empty `src`.
+   * can load, as in `renderBookXml`. An `http(s):`, `data:` or `//host` image is kept as written and not passed
+   * here. With neither this nor `asWebviewUri`, local images get an empty `src`.
    */
   toResourceUrl?: (absPath: string) => string;
   headingLevel: number;
@@ -191,9 +192,15 @@ export interface ParsedTopicResult {
 }
 
 
+/** An image href a page loads by itself. It names no file, so it is neither resolved nor shown to the host. */
+const EXTERNAL_IMAGE_URL_RE = /^(https?:|data:|\/\/)/i;
+
 /** The renderer's image callback (raw href in, URL out) made from a host's `toResourceUrl` (absolute path in). */
 function resourceUrlResolver(docDir: string, toResourceUrl: ((absPath: string) => string) | undefined): (href: string) => string {
-  return (href) => (toResourceUrl ? toResourceUrl(resolve(docDir, decodeHrefPart(href))) : '');
+  return (href) => {
+    if (EXTERNAL_IMAGE_URL_RE.test(href)) return href;
+    return toResourceUrl ? toResourceUrl(resolve(docDir, decodeHrefPart(href))) : '';
+  };
 }
 
 /**
