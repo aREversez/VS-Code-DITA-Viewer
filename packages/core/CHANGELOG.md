@@ -11,7 +11,7 @@ minor release.
 
 Releases before 0.6.0 are recorded in the git history and the tags `core-0.2.1` to `core-0.5.0`.
 
-## Unreleased
+## 1.1.0 - 2026-12-11
 
 ### Added
 
