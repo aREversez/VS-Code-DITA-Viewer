@@ -1804,4 +1804,33 @@ describe('completeness: xref and link fragments (test-dita-docs corpus)', () => 
     );
     assert.deepStrictEqual(bad(issues), []);
   });
+
+  it('reports a fragment inside the same file that names no topic or element', async () => {
+    const issues = await check(
+      {
+        'root.ditamap': '<map><topicref href="a.dita"/></map>',
+        'a.dita': topic('a', '<p id="pa">x</p>\n<p><xref href="#a/nowhere"/></p>\n<p><xref href="#nowhere"/></p>'),
+      },
+      { batchValidate: true, checkNonDita: true },
+    );
+    assert.deepStrictEqual(
+      issues.filter((i) => i.category === 'invalid-id-reference' || i.category === 'invalid-ref-topic-id').map((i) => [i.line, i.message]).sort((x, y) => Number(x[0]) - Number(y[0])),
+      [[2, 'Referenced ID path "a/nowhere" not found'], [3, 'Referenced topic id "nowhere" not found']],
+    );
+  });
+
+  it('accepts the forms of a same-file fragment that do resolve', async () => {
+    const issues = await check(
+      {
+        'root.ditamap': '<map><topicref href="a.dita"/><topicset id="ts"><topicref href="b.dita"/></topicset><topicsetref href="#ts"/></map>',
+        'a.dita': topic('a', '<p id="pa">x</p><p><xref href="#a"/><xref href="#pa"/><xref href="#a/pa"/><xref href="#./pa"/><xref href="#."/></p>'),
+        'b.dita': topic('b'),
+      },
+      { batchValidate: true, checkNonDita: true },
+    );
+    assert.deepStrictEqual(
+      issues.filter((i) => i.category === 'invalid-id-reference' || i.category === 'invalid-ref-topic-id'),
+      [],
+    );
+  });
 });

@@ -43,15 +43,16 @@ export function invalidRefTopicIds(crawl: CrawlResult, norm: (p: string) => stri
   // The same rule for an xref or link: its fragment starts with the topic id.
   const elementIds = elementIdsByFile(crawl, norm);
   for (const ref of crawl.refs) {
-    if (ref.viaKeyref || ref.remote || !ref.target || !ref.dita) continue;
+    const target = fragmentTargetFile(ref);
+    if (!target) continue;
     if (ref.kind !== 'xref' && ref.kind !== 'link') continue;
     const segs = fragmentSegments(ref.href);
     const topicId = segs?.[0];
     if (!segs || !topicId || topicId === '.') continue;
-    const known = byFile.get(norm(ref.target));
+    const known = byFile.get(norm(target));
     if (!known || known.has(topicId)) continue;
     // `file#id` with no slash may name an element: only an id the file lacks entirely is wrong.
-    if (segs.length === 1 && elementIds.get(norm(ref.target))?.has(topicId)) continue;
+    if (segs.length === 1 && elementIds.get(norm(target))?.has(topicId)) continue;
     out.push({
       category: 'invalid-ref-topic-id', severity: 'error', file: ref.file, line: ref.line,
       msg: msg('ref.invalidTopicId', topicId),
@@ -70,6 +71,17 @@ function elementIdsByFile(crawl: CrawlResult, norm: (p: string) => string): Map<
     s.add(u.id);
   }
   return byFile;
+}
+
+/**
+ * The file an xref or link's fragment is looked up in: its target, or the file it is written in when the
+ * href is only a fragment (`#topic/element`). A fragment written in a map names a topicset, not a topic.
+ */
+function fragmentTargetFile(ref: CrawlResult['refs'][number]): string | undefined {
+  if (ref.viaKeyref || ref.remote) return undefined;
+  if (ref.target) return ref.dita ? ref.target : undefined;
+  const local = (ref.kind === 'xref' || ref.kind === 'link') && !ref.inMap && ref.href.startsWith('#');
+  return local ? ref.file : undefined;
 }
 
 /** Fragment segments of an href, or undefined when it has no `#` part. */
@@ -190,7 +202,8 @@ export function idReferenceIssues(crawl: CrawlResult, norm: (p: string) => strin
     }
   };
   for (const ref of crawl.refs) {
-    if (ref.viaKeyref || ref.remote || !ref.target || !ref.dita) continue;
+    const target = fragmentTargetFile(ref);
+    if (!target) continue;
     if (ref.kind !== 'conref' && ref.kind !== 'xref' && ref.kind !== 'link') continue;
     const segs = fragmentSegments(ref.href);
     if (!segs || segs.length < 2) continue;
@@ -203,7 +216,7 @@ export function idReferenceIssues(crawl: CrawlResult, norm: (p: string) => strin
       });
       continue;
     }
-    check(ref.file, ref.line, ref.target, topicId, segs.slice(1).join('/'));
+    check(ref.file, ref.line, target, topicId, segs.slice(1).join('/'));
   }
   // `key/element` appends an element id to whatever topic the key resolves to.
   for (const k of crawl.keyElementPaths) {
