@@ -1780,3 +1780,28 @@ describe('completeness: valid DITA that was reported as a problem (test-dita-doc
     );
   });
 });
+
+describe('completeness: xref and link fragments (test-dita-docs corpus)', () => {
+  const files = (xrefs: string): Record<string, string> => ({
+    'root.ditamap': '<map><topicref href="a.dita"/><topicref href="b.dita"/></map>',
+    'a.dita': topic('a', `<p>${xrefs}</p>`),
+    'b.dita': topic('b', '<p id="pb">y</p>'),
+  });
+  const bad = (issues: Issue[]) => issues.filter((i) => i.category === 'invalid-ref-topic-id').map((i) => i.message);
+
+  it('reports an xref or link to a topic id the other file does not have', async () => {
+    const issues = await check(
+      files('<xref href="b.dita#nope"/>\n<xref href="b.dita#nope/x"/>'),
+      { batchValidate: true },
+    );
+    assert.deepStrictEqual(bad(issues), ['Referenced topic id "nope" not found', 'Referenced topic id "nope" not found']);
+  });
+
+  it('accepts a fragment that names a topic, an element, or the topic and an element', async () => {
+    const issues = await check(
+      files('<xref href="b.dita#b"/><xref href="b.dita#b/pb"/><xref href="b.dita#pb"/><xref href="b.dita"/>'),
+      { batchValidate: true },
+    );
+    assert.deepStrictEqual(bad(issues), []);
+  });
+});

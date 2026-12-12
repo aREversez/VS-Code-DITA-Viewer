@@ -22,8 +22,8 @@ function topicIdsByFile(crawl: CrawlResult, norm: (p: string) => string): Map<st
 }
 
 /**
- * A `@conref` whose target file was found but whose topic-id segment (the part after
- * `#`) names no topic element in that file. The DITA addressing rule is
+ * A `@conref`, or an xref or link, whose target file was found but whose topic-id segment
+ * (the part after `#`) names no topic element in that file. The DITA addressing rule is
  * `file#topicID/elemID`: the topic-id segment must resolve. Oxygen reports this as
  * `dmv.invalid.ref.topic.id`. Files we never crawled are skipped (their reference
  * problem is already reported elsewhere), so this only fires on a confirmed mismatch.
@@ -40,7 +40,36 @@ export function invalidRefTopicIds(crawl: CrawlResult, norm: (p: string) => stri
       msg: msg('ref.invalidTopicId', use.topicId),
     });
   }
+  // The same rule for an xref or link: its fragment starts with the topic id.
+  const elementIds = elementIdsByFile(crawl, norm);
+  for (const ref of crawl.refs) {
+    if (ref.viaKeyref || ref.remote || !ref.target || !ref.dita) continue;
+    if (ref.kind !== 'xref' && ref.kind !== 'link') continue;
+    const segs = fragmentSegments(ref.href);
+    const topicId = segs?.[0];
+    if (!segs || !topicId || topicId === '.') continue;
+    const known = byFile.get(norm(ref.target));
+    if (!known || known.has(topicId)) continue;
+    // `file#id` with no slash may name an element: only an id the file lacks entirely is wrong.
+    if (segs.length === 1 && elementIds.get(norm(ref.target))?.has(topicId)) continue;
+    out.push({
+      category: 'invalid-ref-topic-id', severity: 'error', file: ref.file, line: ref.line,
+      msg: msg('ref.invalidTopicId', topicId),
+    });
+  }
   return out;
+}
+
+/** Normalized file -> every `@id` written in it (topics and elements alike). */
+function elementIdsByFile(crawl: CrawlResult, norm: (p: string) => string): Map<string, Set<string>> {
+  const byFile = new Map<string, Set<string>>();
+  for (const u of crawl.ids) {
+    const k = norm(u.file);
+    let s = byFile.get(k);
+    if (!s) byFile.set(k, (s = new Set()));
+    s.add(u.id);
+  }
+  return byFile;
 }
 
 /** Fragment segments of an href, or undefined when it has no `#` part. */

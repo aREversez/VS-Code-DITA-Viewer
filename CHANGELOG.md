@@ -4,6 +4,7 @@
 
 ### Fixes
 
+- **A cross-reference to a topic that is not there is reported.** An `<xref>` or `<link>` such as `other.dita#no-such-topic` passed the completeness check when the file existed; only a `conref` was compared with the file's topic ids. It is now reported as `invalid-ref-topic-id`, unless the id names an element of that file.
 - **`<schemeref>`, `<learningObjectMapRef>` and `<learningGroupMapRef>` need no `@format`.** Like `<mapref>`, they exist to reference a map, so a missing `@format` on a `.ditamap` target is not reported. A plain `<topicref>` to a map still is.
 - **A `<ditavalref>` is not asked for a `@format`.** It points at a DITAVAL file, which was reported as a non-DITA resource referenced as a topic.
 - **A glossary entry is not reported as having no title.** The `<glossterm>` of a `<glossentry>` is its title. The check now reads the class the DTD supplies, as the other class-aware checks do.
