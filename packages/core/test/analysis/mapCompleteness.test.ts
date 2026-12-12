@@ -1749,4 +1749,16 @@ describe('completeness: valid DITA that was reported as a problem (test-dita-doc
     // The entry is fine; a topic with neither <title> nor a specialization of it is still reported.
     assert.deepStrictEqual(issues.filter((i) => i.message.includes('has no <title>')).map((i) => i.file), ['/proj/bare.dita']);
   });
+
+  it('does not ask a ditavalref for a @format', async () => {
+    const issues = await check(
+      {
+        'root.ditamap': '<map><ditavalref href="filter.ditaval"/><topicref href="a.dita"/></map>',
+        'filter.ditaval': '<val><prop att="audience" val="x" action="exclude"/></val>',
+        'a.dita': topic('a'),
+      },
+      { checkNonDita: true },
+    );
+    assert.deepStrictEqual(issues.filter((i) => i.category === 'format-mismatch' || i.category === 'format-missing').map((i) => i.message), []);
+  });
 });

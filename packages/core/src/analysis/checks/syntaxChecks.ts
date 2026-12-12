@@ -207,6 +207,8 @@ export function formatIssues(crawl: CrawlResult): Array<Omit<Issue, 'message'>> 
   for (const ref of crawl.refs) {
     if (ref.viaKeyref || ref.remote) continue;
     if (ref.kind !== 'topicref' && ref.kind !== 'mapref' && ref.kind !== 'xref' && ref.kind !== 'link') continue;
+    // A ditavalref names a DITAVAL file: it is neither a topic nor a map, so no @format fits it.
+    if (ref.tag === 'ditavalref') continue;
     // An explicit external scope is the external-reference check's business.
     if (ref.scope === 'external' || ref.scope === 'peer') continue;
     const p = pathPartOf(ref.href);
