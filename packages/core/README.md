@@ -276,7 +276,7 @@ exported from `@dita-viewer/core/internal` and `@dita-viewer/core/portable/inter
 - A deprecation is a `@deprecated` tag, which TypeScript shows in the editor, and a CHANGELOG entry. Core never logs, so a consumer that does not use TypeScript sees nothing; read the CHANGELOG before moving a minor version.
 - A deprecation lasts at least one minor release.
 - The output rules above (rendered HTML, what a check reports) and the lists that grow are minor-release matters, not major: they are not breaking changes, so a small fix to a rendered text or a finding does not need a new major version.
-- Import from `/internal` only with an exact version pin (`"@dita-viewer/core": "1.1.0"`), or accept that a minor release can break you.
+- Import from `/internal` only with an exact version pin (`"@dita-viewer/core": "1.2.0"`), or accept that a minor release can break you.
 
 Since 0.7.0 the internal names are exported by the internal entries only; CHANGELOG.md lists each one under "Breaking".
 
