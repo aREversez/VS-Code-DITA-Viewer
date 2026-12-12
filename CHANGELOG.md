@@ -4,6 +4,7 @@
 
 ### Fixes
 
+- **A ditabase file is no longer reported as not DITA.** A file whose root is `<dita>` was warned "Root element <dita> is not a DITA topic", and a reference to it as "the target is not a DITA document". It is a file of topics.
 - **The preview reads `keys` on every map element.** A key defined on `<mapref>`, `<topichead>`, `<topicgroup>` or a bookmap list such as `<glossarylist>` showed as unresolved in the preview although the completeness check accepted it.
 - **A key on a map reference no longer borrows the submap's metadata.** With no text of its own, such a key showed the keyword or title from the referenced map's `<topicmeta>`; it now shows the key name.
 - **A `keyscope` on a submap's root element is read.** `<map keyscope="p">` in a referenced map was ignored, so `keyref="p.name"` showed as unresolved in the preview and as an undefined key in the completeness check. Names on the `mapref` and on that root element now name one scope. A key of such a submap is also no longer found by its bare name from outside it, as DITA 1.3 says, so a reference that used to pass can now be reported.

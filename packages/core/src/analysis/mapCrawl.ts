@@ -442,13 +442,13 @@ export async function crawlMaps(rootMaps: string[], host: AnalysisHost, opts: Cr
     result.fileRoots.push({
       file: path, line: root.line, tag: root.tag, side,
       classValue: effectiveClassOf(root.tag, root.attrs['class'], side),
-      dita: isTopic || isMapRootNode(root),
+      dita: isTopic || isMapRootNode(root) || isTopicBundleRoot(root),
     });
     scanClasses(root, path, loaded.doctype, loaded.grammar);
     scanDomains(root, path);
     scanSections(root, path, side);
     // A map read as a topic (a @format mismatch) is reported by the reference check.
-    if (!isTopic && !isMapRootNode(root)) {
+    if (!isTopic && !isMapRootNode(root) && !isTopicBundleRoot(root)) {
       result.fileIssues.push({
         file: path, line: root.line, severity: 'warning',
         msg: msg('val.notTopic', root.tag), structural: true,
@@ -589,6 +589,11 @@ export async function crawlMaps(rootMaps: string[], host: AnalysisHost, opts: Cr
   function isTopicElement(n: XNode): boolean {
     if (/\btopic\/topic\b/.test(classOf(n))) return true;
     return TOPIC_ROOTS.has(n.tag);
+  }
+
+  /** The `<dita>` root of a ditabase document: no topic itself, but a file of topics. */
+  function isTopicBundleRoot(n: XNode): boolean {
+    return n.tag === 'dita';
   }
 
   function isMapRootNode(n: XNode): boolean {

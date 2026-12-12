@@ -1719,3 +1719,21 @@ describe('completeness: subject schemes (corpus 4, J group)', () => {
     assert.deepStrictEqual(issues.filter((i) => i.category === 'subject-scheme-violation').map((i) => i.line), [1]);
   });
 });
+
+describe('completeness: valid DITA that was reported as a problem (test-dita-docs corpus)', () => {
+  it('accepts a ditabase file whose root is <dita>', async () => {
+    const issues = await check(
+      {
+        'root.ditamap': '<map><topicref href="bundle.dita"/></map>',
+        'bundle.dita':
+          '<dita><topic id="a"><title>A</title><body><p>x</p></body></topic>' +
+          '<topic id="b"><title>B</title><body><p>y</p></body></topic></dita>',
+      },
+      { batchValidate: true },
+    );
+    assert.deepStrictEqual(
+      issues.filter((i) => i.category === 'format-mismatch' || i.category === 'validation').map((i) => i.message),
+      [],
+    );
+  });
+});

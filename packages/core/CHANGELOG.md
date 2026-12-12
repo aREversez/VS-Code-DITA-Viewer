@@ -11,6 +11,12 @@ minor release.
 
 Releases before 0.6.0 are recorded in the git history and the tags `core-0.2.1` to `core-0.5.0`.
 
+## Unreleased
+
+### Output
+
+- A ditabase file whose root is `<dita>` is a DITA file: `runChecks` no longer warns that its root is not a topic or reports a reference to it as `format-mismatch`.
+
 ## 1.2.0 - 2026-12-12
 
 ### Output
