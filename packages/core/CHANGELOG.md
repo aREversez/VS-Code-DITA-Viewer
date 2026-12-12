@@ -15,6 +15,7 @@ Releases before 0.6.0 are recorded in the git history and the tags `core-0.2.1` 
 
 ### Output
 
+- An element path (`topic/element`) into a topic that writes no element id is reported as `invalid-id-reference`. The check skipped such a topic, so a conref, xref or link into it passed.
 - An `<xref>` or `<link>` whose href is only a fragment is looked up in its own file: `#topic/missing` is reported as `invalid-id-reference` and `#missing` as `invalid-ref-topic-id`. A fragment written in a map is not checked, since it names a topicset.
 - An `<xref>` or `<link>` whose fragment starts with a topic id that the target file does not have is reported as `invalid-ref-topic-id`, as a `conref` already was. A single id that names an element of the file is accepted. A `topicref` and a reference inside the same file are not covered by this commit.
 - The `@format` check treats `<schemeref>`, `<learningObjectMapRef>` and `<learningGroupMapRef>` as map references, as it does `<mapref>`: a missing `@format` on a `.ditamap` target is no longer a `format-mismatch`.

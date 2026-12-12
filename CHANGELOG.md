@@ -4,6 +4,7 @@
 
 ### Fixes
 
+- **A path into a topic with no element ids is reported.** `<xref href="other.dita#topic/x">` was accepted when `other.dita` wrote no `@id` on any element, because the check skipped such a topic. It now reports the missing id.
 - **A cross-reference inside the same topic file is checked.** `<xref href="#topic/missing">` and `<xref href="#missing">` were never looked up, because a reference with no file part has no target. The completeness check now reports an element or topic id the file does not have.
 - **A cross-reference to a topic that is not there is reported.** An `<xref>` or `<link>` such as `other.dita#no-such-topic` passed the completeness check when the file existed; only a `conref` was compared with the file's topic ids. It is now reported as `invalid-ref-topic-id`, unless the id names an element of that file.
 - **`<schemeref>`, `<learningObjectMapRef>` and `<learningGroupMapRef>` need no `@format`.** Like `<mapref>`, they exist to reference a map, so a missing `@format` on a `.ditamap` target is not reported. A plain `<topicref>` to a map still is.

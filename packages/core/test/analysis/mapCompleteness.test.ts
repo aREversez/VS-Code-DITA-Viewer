@@ -1833,4 +1833,19 @@ describe('completeness: xref and link fragments (test-dita-docs corpus)', () => 
       [],
     );
   });
+
+  it('reports an element path into a topic that has no element ids at all', async () => {
+    const issues = await check(
+      {
+        'root.ditamap': '<map><topicref href="a.dita"/><topicref href="b.dita"/></map>',
+        'a.dita': topic('a', '<p><xref href="b.dita#b/x"/></p>\n<p><xref href="#a/y"/></p>'),
+        'b.dita': topic('b', '<p>no ids here</p>'),
+      },
+      { batchValidate: true, checkNonDita: true },
+    );
+    assert.deepStrictEqual(
+      issues.filter((i) => i.category === 'invalid-id-reference').map((i) => i.message),
+      ['Referenced ID path "b/x" not found', 'Referenced ID path "a/y" not found'],
+    );
+  });
 });

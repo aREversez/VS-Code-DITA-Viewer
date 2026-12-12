@@ -189,8 +189,8 @@ export function idReferenceIssues(crawl: CrawlResult, norm: (p: string) => strin
     if (!target || !topicId) return;
     const known = topicIds.get(norm(target));
     if (!known || !known.has(topicId)) return;
-    const ids = elements.get(`${norm(target)}\u0000${topicId}`);
-    if (!ids) return;
+    // A topic that writes no element id at all has none to find: every path into it is wrong.
+    const ids = elements.get(`${norm(target)}\u0000${topicId}`) ?? new Set<string>();
     // DITA addresses one element: a deeper path is invalid even when each id exists.
     if (path.includes('/') || !ids.has(path)) {
       // An element the filter drops is not a missing one: dmv.ref.filtered reports it.
