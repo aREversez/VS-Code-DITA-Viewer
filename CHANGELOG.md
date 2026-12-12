@@ -4,6 +4,7 @@
 
 ### Fixes
 
+- **`<schemeref>`, `<learningObjectMapRef>` and `<learningGroupMapRef>` need no `@format`.** Like `<mapref>`, they exist to reference a map, so a missing `@format` on a `.ditamap` target is not reported. A plain `<topicref>` to a map still is.
 - **A `<ditavalref>` is not asked for a `@format`.** It points at a DITAVAL file, which was reported as a non-DITA resource referenced as a topic.
 - **A glossary entry is not reported as having no title.** The `<glossterm>` of a `<glossentry>` is its title. The check now reads the class the DTD supplies, as the other class-aware checks do.
 - **A ditabase file is no longer reported as not DITA.** A file whose root is `<dita>` was warned "Root element <dita> is not a DITA topic", and a reference to it as "the target is not a DITA document". It is a file of topics.

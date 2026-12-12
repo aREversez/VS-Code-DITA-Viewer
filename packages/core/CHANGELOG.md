@@ -15,6 +15,7 @@ Releases before 0.6.0 are recorded in the git history and the tags `core-0.2.1` 
 
 ### Output
 
+- The `@format` check treats `<schemeref>`, `<learningObjectMapRef>` and `<learningGroupMapRef>` as map references, as it does `<mapref>`: a missing `@format` on a `.ditamap` target is no longer a `format-mismatch`.
 - A `<ditavalref>` is no longer reported by the `@format` check (`format-mismatch`: "Non-DITA resource is referenced as a DITA topic").
 - The "Topic has no `<title>`" warning reads the effective class, written or from the DTD: a `<glossentry>` with a `<glossterm>` is no longer reported.
 - A ditabase file whose root is `<dita>` is a DITA file: `runChecks` no longer warns that its root is not a topic or reports a reference to it as `format-mismatch`.

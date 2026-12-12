@@ -1761,4 +1761,22 @@ describe('completeness: valid DITA that was reported as a problem (test-dita-doc
     );
     assert.deepStrictEqual(issues.filter((i) => i.category === 'format-mismatch' || i.category === 'format-missing').map((i) => i.message), []);
   });
+
+  it('accepts a map reference without @format on the elements that only reference maps', async () => {
+    const issues = await check(
+      {
+        'root.ditamap':
+          '<map><mapref href="a.ditamap"/><schemeref href="b.ditamap"/>' +
+          '<learningObjectMapRef href="c.ditamap"/><learningGroupMapRef href="d.ditamap"/>' +
+          '<topicref href="e.ditamap"/></map>',
+        'a.ditamap': '<map/>', 'b.ditamap': '<map/>', 'c.ditamap': '<map/>', 'd.ditamap': '<map/>', 'e.ditamap': '<map/>',
+      },
+      { checkNonDita: true },
+    );
+    // A plain topicref to a map still says nothing about the target kind: that one stays reported.
+    assert.deepStrictEqual(
+      issues.filter((i) => i.category === 'format-mismatch').map((i) => i.message),
+      ['Map reference is not declared as format="ditamap": e.ditamap'],
+    );
+  });
 });
