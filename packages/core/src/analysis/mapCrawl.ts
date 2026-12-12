@@ -486,7 +486,7 @@ export async function crawlMaps(rootMaps: string[], host: AnalysisHost, opts: Cr
         const id = n.attrs['id'];
         if (id) result.topicIds.push({ file: path, line: n.line, id, topicFile: path });
         else result.fileIssues.push({ file: path, line: n.line, severity: 'error', msg: msg('val.noId', n.tag), structural: true });
-        if (!n.children.some((c) => c.tag === 'title' || /\btopic\/title\b/.test(classOf(c)))) {
+        if (!n.children.some((c) => c.tag === 'title' || chainHas(effectiveClassOf(c.tag, c.attrs['class'], side), 'topic/title'))) {
           result.fileIssues.push({ file: path, line: n.line, severity: 'warning', msg: msg('val.noTitle', n.tag), structural: true });
         }
       }

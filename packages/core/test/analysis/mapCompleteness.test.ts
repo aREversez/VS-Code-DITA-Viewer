@@ -1736,4 +1736,17 @@ describe('completeness: valid DITA that was reported as a problem (test-dita-doc
       [],
     );
   });
+
+  it('takes <glossterm> as the title of a glossary entry', async () => {
+    const issues = await check(
+      {
+        'root.ditamap': '<map><topicref href="g.dita"/><topicref href="bare.dita"/></map>',
+        'g.dita': '<glossentry id="g"><glossterm>term</glossterm><glossdef>meaning</glossdef></glossentry>',
+        'bare.dita': '<topic id="bare"><body><p>x</p></body></topic>',
+      },
+      { batchValidate: true },
+    );
+    // The entry is fine; a topic with neither <title> nor a specialization of it is still reported.
+    assert.deepStrictEqual(issues.filter((i) => i.message.includes('has no <title>')).map((i) => i.file), ['/proj/bare.dita']);
+  });
 });
