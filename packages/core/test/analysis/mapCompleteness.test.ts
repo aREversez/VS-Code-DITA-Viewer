@@ -1747,7 +1747,7 @@ describe('completeness: valid DITA that was reported as a problem (test-dita-doc
       { batchValidate: true },
     );
     // The entry is fine; a topic with neither <title> nor a specialization of it is still reported.
-    assert.deepStrictEqual(issues.filter((i) => i.message.includes('has no <title>')).map((i) => i.file), ['/proj/bare.dita']);
+    assert.deepStrictEqual(issues.filter((i) => i.message.includes('has no <title>')).map((i) => i.file), [P('bare.dita')]);
   });
 
   it('does not ask a ditavalref for a @format', async () => {
