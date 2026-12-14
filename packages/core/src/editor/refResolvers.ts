@@ -383,10 +383,10 @@ export function makeConrefRangeResolver(
   docDir: string,
   ownRoot?: DitaNode,
   sharedCache?: ReturnType<typeof makeFileCache>,
-): (conref: string, conrefend: string) => DitaNode[] | undefined {
+): (conref: string, conrefend: string, from?: DitaNode) => DitaNode[] | undefined {
   const cache = sharedCache ?? makeFileCache(docDir);
 
-  function resolveRef(ref: string): { root: DitaNode; id: string; file?: string } | undefined {
+  function resolveRef(ref: string, origin: NodeOrigin | undefined): { root: DitaNode; id: string; file?: string } | undefined {
     const hashIdx = ref.indexOf('#');
     if (hashIdx < 0) return undefined;
     const filePath = ref.substring(0, hashIdx);
@@ -407,13 +407,13 @@ export function makeConrefRangeResolver(
     // "not found". Search the document already being rendered instead of
     // touching the filesystem at all.
     if (!filePath) {
-      if (!ownRoot) return undefined;
-      return { root: ownRoot, id };
+      const root = origin ? origin.root : ownRoot;
+      return root ? { root, id, file: origin?.file } : undefined;
     }
 
-    const root = cache.loadFile(filePath);
-    if (!root) return undefined;
-    return { root, id, file: resolve(docDir, decodeHrefPart(filePath)) };
+    const file = resolve(origin?.file ? dirname(origin.file) : docDir, decodeHrefPart(filePath));
+    const root = cache.loadAbsPath(file);
+    return root ? { root, id, file } : undefined;
   }
 
   function findWithParent(node: DitaNode, targetId: string, parent: DitaNode | undefined): { el: DitaNode; parent: DitaNode } | undefined {
@@ -425,9 +425,10 @@ export function makeConrefRangeResolver(
     return undefined;
   }
 
-  return bindRuntime((conref: string, conrefend: string): DitaNode[] | undefined => {
-    const start = resolveRef(conref);
-    const end = resolveRef(conrefend);
+  return bindRuntime((conref: string, conrefend: string, from?: DitaNode): DitaNode[] | undefined => {
+    const origin = from ? cache.originOf(from) : undefined;
+    const start = resolveRef(conref, origin);
+    const end = resolveRef(conrefend, origin);
     if (!start || !end) return undefined;
 
     const startFound = findWithParent(start.root, start.id, undefined);
@@ -483,10 +484,13 @@ export function makeRefErrorResolver(
   ownRoot?: DitaNode,
   sharedCache?: ReturnType<typeof makeFileCache>,
   texts: RefErrorTexts = DEFAULT_REF_ERROR_TEXTS,
-): (ref: string) => string | undefined {
+): (ref: string, from?: DitaNode) => string | undefined {
   const cache = sharedCache ?? makeFileCache(docDir);
 
-  return bindRuntime((ref: string): string | undefined => {
+  return bindRuntime((ref: string, from?: DitaNode): string | undefined => {
+    const origin = from ? cache.originOf(from) : undefined;
+    const selfRoot = origin ? origin.root : ownRoot;
+    const baseDir = origin?.file ? dirname(origin.file) : docDir;
     if (!ref) return undefined;
     const hashIdx = ref.indexOf('#');
     const filePath = hashIdx >= 0 ? ref.substring(0, hashIdx) : ref;
@@ -502,8 +506,8 @@ export function makeRefErrorResolver(
 
     if (!filePath) {
       // Same-document fragment: the id must exist in the document itself.
-      if (!idPart || !elementId || !ownRoot) return undefined;
-      return cache.findElementById(ownRoot, elementId) ? undefined : texts.missingId;
+      if (!idPart || !elementId || !selfRoot) return undefined;
+      return cache.findElementById(selfRoot, elementId) ? undefined : texts.missingId;
     }
 
     // No fragment: only a DITA-shaped file path is a file-level reference
@@ -512,7 +516,7 @@ export function makeRefErrorResolver(
     // targets are .dita/.xml in practice but the resolver loads any path.
     if (hashIdx < 0 && !/\.(dita|xml|ditamap)$/i.test(filePath)) return undefined;
 
-    const abs = resolve(docDir, decodeHrefPart(filePath));
+    const abs = resolve(baseDir, decodeHrefPart(filePath));
     const root = cache.loadAbsPath(abs);
     if (!root) {
       if (!exists(abs)) return texts.missingFile;

@@ -16,6 +16,7 @@ Releases before 0.6.0 are recorded in the git history and the tags `core-0.2.1` 
 ### Output
 
 - The line breaks of a DOCTYPE are kept when it is stripped. `parseDita`, `parseDitamap` and the renderers' `data-line` attributes were too low by the number of lines the declaration wraps over, so a two-line DOCTYPE moved every line up by one.
+- A `conref` or `conrefend` range written inside reused content is read from the file it is written in. It was read from the folder of the topic that reuses the content, so a relative path or a `#id` of the reused file rendered as nothing, or as the wrong element.
 
 ## 1.4.0 - 2026-12-14
 
