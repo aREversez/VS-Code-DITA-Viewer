@@ -492,7 +492,10 @@ export function preprocessEntities(xml: string): string {
   return expand(stripped, 0);
 }
 
-/** Strips the entire <!DOCTYPE ...> declaration, including internal subset [...]. */
+/**
+ * Strips the entire <!DOCTYPE ...> declaration, including internal subset [...]. Its line breaks stay, so the
+ * line of everything after it is still the line in the file.
+ */
 function stripDoctype(xml: string): string {
   const start = xml.indexOf('<!DOCTYPE');
   if (start < 0) return xml;
@@ -505,14 +508,19 @@ function stripDoctype(xml: string): string {
     // Has internal subset — find the closing ]>
     const end = xml.indexOf(']>', bracketStart);
     if (end >= 0) {
-      return xml.substring(0, start) + xml.substring(end + 2);
+      return cut(xml, start, end + 2);
     }
   }
   // No internal subset — just strip up to and including the first >
   if (firstGt >= 0) {
-    return xml.substring(0, start) + xml.substring(firstGt + 1);
+    return cut(xml, start, firstGt + 1);
   }
   return xml;
+}
+
+/** `xml` without `[start, end)`, keeping the line breaks that range held. */
+function cut(xml: string, start: number, end: number): string {
+  return xml.substring(0, start) + xml.substring(start, end).replace(/[^\n]/g, '') + xml.substring(end);
 }
 
 const _parseDita = makeParser(STANDARD_TAG_TO_BASETYPE);

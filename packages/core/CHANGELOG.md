@@ -11,6 +11,12 @@ minor release.
 
 Releases before 0.6.0 are recorded in the git history and the tags `core-0.2.1` to `core-0.5.0`.
 
+## Unreleased
+
+### Output
+
+- The line breaks of a DOCTYPE are kept when it is stripped. `parseDita`, `parseDitamap` and the renderers' `data-line` attributes were too low by the number of lines the declaration wraps over, so a two-line DOCTYPE moved every line up by one.
+
 ## 1.4.0 - 2026-12-14
 
 ### Output

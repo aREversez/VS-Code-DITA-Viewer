@@ -29,9 +29,6 @@ export const PROFILING_ATTRS = ['audience', 'platform', 'product', 'otherprops',
  */
 export function scanXml(raw: string): { root?: XNode; error?: { line: number; message: string } } {
   const pre = preprocessEntities(raw);
-  // stripDoctype can drop newlines (multi-line internal subset); keep line
-  // numbers aligned with the file the user sees.
-  const drift = Math.max(0, countNewlines(raw) - countNewlines(pre));
   const parser = sax.parser(true, { trim: false, normalize: false, position: true });
   let root: XNode | undefined;
   let cur: XNode | undefined;
@@ -42,10 +39,10 @@ export function scanXml(raw: string): { root?: XNode; error?: { line: number; me
   let newlinesBefore = 0;
   const lineOfOffset = (offset: number): number => {
     for (; countedTo < offset; countedTo++) if (pre.charCodeAt(countedTo) === 10) newlinesBefore++;
-    return newlinesBefore + 1 + drift;
+    return newlinesBefore + 1;
   };
   parser.onerror = (err) => {
-    error = { line: parser.line + 1 + drift, message: err.message.split('\n')[0] };
+    error = { line: parser.line + 1, message: err.message.split('\n')[0] };
     // sax keeps going after error() unless we stop feeding it.
     parser.error = null as unknown as Error;
     throw err;
@@ -78,12 +75,6 @@ export function scanXml(raw: string): { root?: XNode; error?: { line: number; me
   }
   if (!root) return { error: { line: 1, message: 'No root element found' } };
   return { root };
-}
-
-function countNewlines(s: string): number {
-  let n = 0;
-  for (let i = 0; i < s.length; i++) if (s.charCodeAt(i) === 10) n++;
-  return n;
 }
 
 /** Removes (in place) every descendant the DITAVAL filter would drop from the output. */
