@@ -126,6 +126,12 @@ export interface BuildRenderContextInput {
    * factory itself stays free of locale logic, like noteLabels.
    */
   refErrorTexts?: Partial<RefErrorTexts>;
+  /**
+   * Content brought in by a reference keeps the source ranges of the file it is written in, and carries
+   * `reusedAt`. Off for rendering, where it takes the referencing element's range so that the preview's
+   * line numbers all belong to the document.
+   */
+  keepSourceRanges?: boolean;
 }
 
 export interface BuiltRenderContext {
@@ -136,14 +142,25 @@ export interface BuiltRenderContext {
 }
 
 /** An element or text that a content reference brought here, with the file it was written in. */
-type PlacedNode = DitaNode & { origin?: NodeOrigin };
+export type PlacedNode = DitaNode & {
+  origin?: NodeOrigin;
+  /** Set when source ranges are kept: the range, in the document, of the element whose reference brought this in. */
+  reusedAt?: DitaNode['sourceRange'];
+};
 
-function place(node: DitaNode, origin: NodeOrigin | undefined, range: DitaNode['sourceRange']): PlacedNode {
+/** A copy of a resolved target: at `range`, or (undefined) with each node's own range and `reusedAt` noted. */
+function place(
+  node: DitaNode,
+  origin: NodeOrigin | undefined,
+  range: DitaNode['sourceRange'] | undefined,
+  reusedAt: DitaNode['sourceRange'] | undefined,
+): PlacedNode {
   return {
     ...node,
     origin,
-    sourceRange: range,
-    children: node.children?.map((child) => place(child, origin, range)),
+    reusedAt,
+    sourceRange: range ?? node.sourceRange,
+    children: node.children?.map((child) => place(child, origin, range, reusedAt)),
   };
 }
 
@@ -193,7 +210,13 @@ export function buildRenderContext(input: BuildRenderContextInput): BuiltRenderC
     },
     adopt: (node: DitaNode, target: DitaNode, referencing: DitaNode) =>
       // A target of the document itself has no origin noted: it keeps reading from the document's folder.
-      place(node, fileCache.originOf(target), referencing.sourceRange),
+      place(
+        node,
+        fileCache.originOf(target),
+        input.keepSourceRanges ? undefined : referencing.sourceRange,
+        // The outermost reference wins: it is the one written in the document.
+        input.keepSourceRanges ? ((referencing as PlacedNode).reusedAt ?? referencing.sourceRange) : undefined,
+      ),
     noteLabels: detectNoteLabels(ownRoot, uiLanguage),
     draftCommentLabel: detectDraftCommentLabel(ownRoot, uiLanguage),
     draftCommentMeta: detectDraftCommentMetaLabels(ownRoot, uiLanguage),

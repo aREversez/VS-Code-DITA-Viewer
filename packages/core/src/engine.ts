@@ -46,6 +46,8 @@ export interface EngineFunctions {
   renderSiteXml: (typeof api)['renderSiteXml'];
   /** Renders the XML of one topic to HTML, resolving keys, conrefs and images against `docDir`. */
   renderTopicXml: (typeof api)['renderTopicXml'];
+  /** Parses one topic and fills in its conref, conkeyref, conrefend and keyref references. */
+  resolveTopicXml: (typeof api)['resolveTopicXml'];
   /** Restricts what the reference resolvers may read to `roots`; an undefined or empty list lifts the limit. */
   setReadRoots: (typeof api)['setReadRoots'];
   /** Turns an absolute path into the forward-slashed, document-relative string that completion inserts. */

@@ -213,6 +213,37 @@ const { html } = renderTopicXml({
 if (!html.includes('Pro edition.') || !html.includes('src="/files/')) throw new Error(html);
 ```
 
+**Read a topic as text.** `resolveTopicXml` gives the content as a tree instead of HTML, with references filled in.
+Every node names the `file` and `sourceRange` it is written in, content that a reference brought in has `reusedAt`,
+and `unresolved` lists what could not be filled in.
+
+```ts run
+import { resolveTopicXml, type ResolvedNode } from '@dita-viewer/core';
+import { mkdtempSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+
+const dir = mkdtempSync(join(tmpdir(), 'dita-'));
+writeFileSync(join(dir, 'lib.dita'), '<topic id="lib"><title>L</title><body><p id="p1">Shared text.</p></body></topic>');
+
+const { root, unresolved } = resolveTopicXml({
+  xml: '<topic id="a"><title>A</title><body><p>Own text.</p><p conref="lib.dita#lib/p1"/></body></topic>',
+  docFile: join(dir, 'a.dita'),
+});
+
+// Text that is written in this topic. Reused text is read where it is written. An element with a conref is written
+// here while its content is not, so test the text nodes: extractText would read the reused content too.
+const ownText = (node: ResolvedNode): string =>
+  node.reusedAt ? '' : node.type === 'text' ? (node.text ?? '') : node.children.map(ownText).join('');
+const paragraphs: string[] = [];
+const walk = (node: ResolvedNode): void => {
+  if (node.tagName === 'p' && ownText(node)) paragraphs.push(ownText(node));
+  node.children.forEach(walk);
+};
+walk(root!);
+if (paragraphs.join('|') !== 'Own text.' || unresolved.length > 0) throw new Error(paragraphs.join('|'));
+```
+
 **Ask a DITAVAL.** `parseDitaval` reads the file; `isExcluded`, `ditavalAction` and `ditavalFlagFor` answer for the
 values an element carries, and `createNodeEngine()` from `/node` is the engine on Node's file system for a host that
 wants the engine's methods (and a state of its own) rather than the functions.

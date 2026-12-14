@@ -493,7 +493,7 @@ function stampSourceRange(node: DitaNode, range: SourceRange): DitaNode {
 // `target` here is already the end of the chain. Conrefs nested *inside* the
 // resolved content are followed as well, since renderNode resolves each child
 // as it walks.
-function mergeConrefTarget(node: DitaNode, target: DitaNode, context: RenderContext): DitaNode {
+export function mergeConrefTarget(node: DitaNode, target: DitaNode, context: RenderContext): DitaNode {
   const adopt = (part: DitaNode): DitaNode =>
     context.adopt ? context.adopt(part, target, node) : stampSourceRange(part, node.sourceRange);
   const restAttrs = Object.fromEntries(
@@ -602,16 +602,19 @@ export const MAX_CONREF_CHAIN_DEPTH = 10;
 // target counts as hop 1. An unresolvable later hop ends the chain at the last
 // element that did resolve; a cycle or a chain deeper than the cap falls back
 // to the first hop, which is what the renderer did before chains were followed.
-function followConrefChain(first: DitaNode, context: RenderContext): DitaNode {
+function followConrefChain(
+  first: DitaNode,
+  context: RenderContext,
+): { end: DitaNode; stopped?: { at: DitaNode; reason: 'cycle' | 'notFound' } } {
   const hop = context.resolveChainHop;
-  if (!hop) return first;
+  if (!hop) return { end: first };
   const seen = new Set<DitaNode>([first]);
   let current = first;
   for (let depth = 1; ; depth++) {
-    if (!current.attributes?.conref && !current.attributes?.conkeyref) return current;
+    if (!current.attributes?.conref && !current.attributes?.conkeyref) return { end: current };
     const next = hop(current);
-    if (!next) return current;
-    if (seen.has(next) || depth >= MAX_CONREF_CHAIN_DEPTH) return first;
+    if (!next) return { end: current, stopped: { at: current, reason: 'notFound' } };
+    if (seen.has(next) || depth >= MAX_CONREF_CHAIN_DEPTH) return { end: first, stopped: { at: current, reason: 'cycle' } };
     seen.add(next);
     current = next;
   }
@@ -622,16 +625,24 @@ function followConrefChain(first: DitaNode, context: RenderContext): DitaNode {
 // rule and DITA-OT's behaviour, where an unresolvable conkeyref falls back to
 // the element's @conref. The returned chainKey is whichever reference actually
 // fired, so the caller adds it to conrefChain for cycle protection.
-function resolveConrefForNode(
+export function resolveConrefForNode(
   node: DitaNode,
   context: RenderContext,
-): { node: DitaNode; chainKey?: string; mark?: ConrefMark; refErrorReason?: string; refErrorRef?: string } {
+): {
+  node: DitaNode;
+  chainKey?: string;
+  mark?: ConrefMark;
+  refErrorReason?: string;
+  refErrorRef?: string;
+  /** A later hop of a chain that could not be followed: the element carrying it, and why. */
+  stopped?: { at: DitaNode; reason: 'cycle' | 'notFound' };
+} {
   const conkeyref = node.attributes?.conkeyref;
   if (conkeyref && context.resolveConkeyref && !context.conrefChain?.has(conkeyref)) {
     const keyTarget = context.resolveConkeyref(conkeyref);
     if (keyTarget) {
-      const end = followConrefChain(keyTarget, context);
-      return { node: mergeConrefTarget(node, end, context), chainKey: conkeyref, mark: conrefMarkFor(end, context) };
+      const { end, stopped } = followConrefChain(keyTarget, context);
+      return { node: mergeConrefTarget(node, end, context), chainKey: conkeyref, mark: conrefMarkFor(end, context), stopped };
     }
   }
   const conref = node.attributes?.conref;
@@ -659,8 +670,8 @@ function resolveConrefForNode(
     const reason = context.refError?.(conref, node);
     return reason !== undefined ? { node, refErrorReason: reason, refErrorRef: conref } : { node };
   }
-  const end = followConrefChain(target, context);
-  return { node: mergeConrefTarget(node, end, context), chainKey: key, mark: conrefMarkFor(end, context) };
+  const { end, stopped } = followConrefChain(target, context);
+  return { node: mergeConrefTarget(node, end, context), chainKey: key, mark: conrefMarkFor(end, context), stopped };
 }
 
 /**
@@ -731,7 +742,7 @@ function withResolvedKeyHref(node: DitaNode, keyref: string, context: RenderCont
   return { ...node, attributes: { ...node.attributes, href: keyHref } };
 }
 
-function resolveKeyrefForNode(node: DitaNode, context: RenderContext): DitaNode {
+export function resolveKeyrefForNode(node: DitaNode, context: RenderContext): DitaNode {
   const keyref = node.attributes?.keyref;
   if (!keyref || !context.resolveKey) return node;
   // An image's children are its alt text, not content to replace: the key

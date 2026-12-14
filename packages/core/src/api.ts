@@ -9,6 +9,8 @@
 
 export { renderTopicXml } from './editor/topicRender';
 export type { TopicXmlRenderInput, ParsedTopicResult } from './editor/topicRender';
+export { resolveTopicXml } from './resolveTopic';
+export type { ResolveTopicInput, ResolvedNode, ResolvedTopic, UnresolvedRef } from './resolveTopic';
 export { getKeyDefs, createKeyScopeIndex } from './editor/keySpace';
 export type { KeyContextStatus, KeyHrefDef, KeyScopeIndex, KeySpace } from './editor/keySpace';
 export { decodeHrefPart } from './editor/refResolvers';

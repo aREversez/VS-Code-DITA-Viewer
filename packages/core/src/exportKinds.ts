@@ -201,6 +201,7 @@ export const RUNTIME_DEPENDENT = [
   'renderTopicCached',
   'renderTopicToHtml',
   'renderTopicXml',
+  'resolveTopicXml',
   'setReadRoots',
   'setSourceOverlay',
   'setTopicRenderCacheBudgetForTesting',

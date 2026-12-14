@@ -25,6 +25,7 @@ that switches it on (none is left).
 | `conref` + `conrefend` (range of siblings) | supported | Same parent only (the restriction is documented in `editor/refResolvers.ts`). | `coverage/referenceResolution` |
 | `conkeyref` | supported | A resolvable `conkeyref` wins over a co-located `conref`; cycles terminate. | `editor/conkeyrefRender.test.ts` |
 | `conref` / `conkeyref` chains | supported | Followed hop by hop, each hop's own file deciding its relative paths; cycles terminate. | `editor/conkeyrefRender.test.ts` ("cycles") |
+| `conref`, `conkeyref`, `conrefend`, `keyref` as a resolved tree (`resolveTopicXml`) | supported | For hosts that read text. Each node keeps its own file and range; unfilled references are listed. Generated text (note labels, link text taken from a target) is not added. | `resolveTopic.test.ts` |
 | Key scopes: qualified and bare names | supported | | `coverage/referenceResolution`, `editor/keyScopeRender.test.ts` |
 | Key scopes: a topic published in several scopes | partial | The preview takes the first scope that publishes the topic; book and site take the scope of the position. | `editor/keyScopeRender.test.ts` ("published in two scopes takes the first", "explicit scope wins") |
 | `mapref` (nested, with rebasing of hrefs) | supported | | `mapRender.test.ts`, `coverage/referenceResolution` |
