@@ -11,6 +11,12 @@ minor release.
 
 Releases before 0.6.0 are recorded in the git history and the tags `core-0.2.1` to `core-0.5.0`.
 
+## Unreleased
+
+### Output
+
+- The line of an element is the line its start tag begins on, not the line the tag ends on. They differ for a start tag that spans lines: a finding, a reference, a key use or a map entry written in such a tag was reported at the line of its closing `>`, while a rename edit was at the line of the attribute it rewrites, so two tools disagreed about the same reference. Every line that comes from the scan of a file (`crawlMaps` results and the findings of `runChecks` that carry them) now names the line of the `<`.
+
 ## 1.3.0 - 2026-12-13
 
 ### Output
