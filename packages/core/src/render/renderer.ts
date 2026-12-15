@@ -746,7 +746,10 @@ function withResolvedKeyHref(node: DitaNode, keyref: string, context: RenderCont
     // gives no hint anything is missing.
     return { ...node, attributes: { ...node.attributes, keyref } };
   }
-  return { ...node, attributes: { ...node.attributes, href: keyHref } };
+  // The key's target is relative to the rendering document's folder (resolveKeyHref's contract), not
+  // to wherever an adopted copy was written (see adopt): the href is not written on the node, so the
+  // origin is shed and rebaseHref reads the path as given. (`origin` is a PlacedNode field.)
+  return { ...node, origin: undefined, attributes: { ...node.attributes, href: keyHref } } as DitaNode;
 }
 
 export function resolveKeyrefForNode(node: DitaNode, context: RenderContext): DitaNode {
@@ -857,7 +860,10 @@ function renderConrefRange(node: DitaNode, range: DitaNode[], context: RenderCon
       const mark = conrefMarkFor(rangeNode, context);
       if (i === 0) {
         const merged = mergeConrefTarget(node, rangeNode, context);
-        return renderEffectiveNode(merged, context, conref, mark);
+        // A keyref on the referencing element (or carried from the target) resolves here exactly as on
+        // a single-target conref: the range path skips resolveConrefForNode, which is where the other
+        // path resolves keys.
+        return renderEffectiveNode(resolveKeyrefForNode(merged, context), context, conref, mark);
       }
       const placed = context.adopt
         ? context.adopt(rangeNode, rangeNode, node)
@@ -922,17 +928,7 @@ export function renderElement(node: DitaNode, context: RenderContext, conrefMark
   if (resolved.refErrorReason !== undefined) {
     return renderRefErrorPlaceholder(node, context, resolved.refErrorRef ?? conref!, resolved.refErrorReason);
   }
-  let effectiveNode = resolveKeyrefForNode(resolved.node, context);
-  // A keyref that names a resource supplies the element's effective @href (withResolvedKeyHref), and
-  // that target is relative to this document's folder (resolveKeyHref's contract) -- not to wherever
-  // an adopted copy was written (see adopt). Dropping the origin keeps rebaseHref from rebasing the
-  // key's target a second time, as if it had been written in the source file.
-  if (
-    effectiveNode.attributes?.href !== undefined &&
-    effectiveNode.attributes.href !== resolved.node.attributes?.href
-  ) {
-    effectiveNode = { ...effectiveNode, origin: undefined } as DitaNode;
-  }
+  const effectiveNode = resolveKeyrefForNode(resolved.node, context);
   // The element's own conref wins over a mark handed down by a range.
   return renderEffectiveNode(effectiveNode, context, resolved.chainKey, resolved.mark ?? conrefMark);
 }

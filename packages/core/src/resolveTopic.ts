@@ -56,8 +56,8 @@ export interface UnresolvedRef extends Location {
   /** The attribute value as written. */
   value: string;
   /**
-   * `cycle`: the reference leads back to itself, or through more than ten hops. `noText`: the key is defined
-   * but gives no text for an empty element.
+   * `cycle`: the reference leads back to itself, or through more than ten hops. `noText`: the key is
+   * defined but gives an empty element no text -- and, for an image, no resource either.
    */
   reason: 'notFound' | 'cycle' | 'undefinedKey' | 'noText';
 }
@@ -133,10 +133,15 @@ export function resolveTopicXml(input: ResolveTopicInput): ResolvedTopic {
       const needsText = node.baseType !== 'topic/image' && !hasContent(node);
       if (node.baseType === 'topic/image') {
         // An image takes its src from the key's resource and its alt from the key's text: a key that is
-        // not defined fills in neither on an empty image, so it is ledgered like the undefined keyref on
-        // any other element. (resolveKeyrefForNode keeps the keyref attribute quietly.)
-        if (ctx.resolveKey!(keyref) === undefined && !hasContent(node)) {
-          report(node, 'keyref', keyref, 'undefinedKey');
+        // not defined fills in neither on an empty image, and one defined without a resource or text
+        // fills in neither either. An element with its own alt wins, as everywhere else.
+        // (resolveKeyrefForNode keeps the keyref attribute quietly.)
+        if (!hasContent(node)) {
+          if (ctx.resolveKey!(keyref) === undefined) {
+            report(node, 'keyref', keyref, 'undefinedKey');
+          } else if (ctx.resolveKeyHref?.(keyref) === undefined && ctx.resolveKeyText?.(keyref) === undefined) {
+            report(node, 'keyref', keyref, 'noText');
+          }
         }
         effective = resolveKeyrefForNode(node, ctx);
       } else if (!needsText) {
@@ -156,7 +161,13 @@ export function resolveTopicXml(input: ResolveTopicInput): ResolvedTopic {
         ? [output({ ...child, origin: (node as PlacedNode).origin, reusedAt: (node as PlacedNode).reusedAt } as PlacedNode, [], fromKey)]
         : walk(child, chain),
     );
-    return output(effective, children);
+    // resolveKeyrefForNode sheds a placed node's origin when the key supplies the href (the path is
+    // not written on the node): the tree keeps provenance by reading it off the element the
+    // resolution started from.
+    return output(
+      { ...effective, origin: (effective as PlacedNode).origin ?? (node as PlacedNode).origin } as PlacedNode,
+      children,
+    );
   }
 
   /** The nodes that stand where `node` is written: one, or the run a conrefend range brings in. */

@@ -30,7 +30,7 @@ describe('resolveTopicXml', () => {
     writeFileSync(
       join(dir, 'm.ditamap'),
       '<map><keydef keys="product"><topicmeta><keywords><keyword>Viewer</keyword></keywords></topicmeta></keydef>' +
-        '<keydef keys="target" href="shared/lib.dita"/></map>',
+        '<keydef keys="target" href="shared/lib.dita"/><keydef keys="empty"/></map>',
     );
     keyMap = buildKeyMapFromMap(join(dir, 'm.ditamap'));
   });
@@ -109,6 +109,13 @@ describe('resolveTopicXml', () => {
     const result = resolveBody('<p><image keyref="nope"/><image keyref="target"/></p>');
     assert.deepStrictEqual(result.unresolved, [
       { file: topic, line: 2, kind: 'keyref', value: 'nope', reason: 'undefinedKey' },
+    ]);
+  });
+
+  it('lists an image whose key is defined but supplies neither picture nor alt', () => {
+    const result = resolveBody('<p><image keyref="empty"/></p>');
+    assert.deepStrictEqual(result.unresolved, [
+      { file: topic, line: 2, kind: 'keyref', value: 'empty', reason: 'noText' },
     ]);
   });
 

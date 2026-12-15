@@ -35,6 +35,8 @@ describe('image and link paths inside content brought in from another folder', (
         '<note id="web"><p><image href="https://example.com/a.png"/> <xref href="https://example.com/x" scope="external">w</xref></p></note>' +
         '<note id="keyed"><p><image keyref="docpic"/></p></note>' +
         '<note id="keylink"><p><xref keyref="docdoc">go</xref></p></note>' +
+        '<note id="keyrange"><p><xref id="kx1" keyref="docdoc">a</xref><xref id="kx2">b</xref></p></note>' +
+        '<note id="keypics"><p><image id="ki1" keyref="docpic"/><image id="ki2" href="img/pic.gif"/></p></note>' +
         '</body></topic>',
     );
     // A key space with resource targets, for the keyref cases below: the keydef href is relative to
@@ -197,5 +199,23 @@ describe('image and link paths inside content brought in from another folder', (
       keyMap: buildKeyMapFromMap(join(dir, 'm.ditamap')),
     });
     assert.ok(html.includes('data-dita-href="sibling.dita"'), html);
+  });
+
+  // A conrefend range's first member resolves its keyref exactly as a single-target conref does.
+  it('resolves a keyref carried onto a range’s first member', () => {
+    const html = render(
+      '<xref conref="../shared/lib.dita#lib/kx1" conrefend="../shared/lib.dita#lib/kx2">go</xref>',
+      { clickableExternalXrefs: true, keyMap: buildKeyMapFromMap(join(dir, 'm.ditamap')) },
+    );
+    assert.ok(html.includes('data-dita-href="sibling.dita"'), html);
+  });
+
+  it('reads a keyref target on a range’s first member from the topic’s folder, like the authored href beside it', () => {
+    const seen: string[] = [];
+    render('<ph conref="../shared/lib.dita#lib/ki1" conrefend="../shared/lib.dita#lib/ki2"/>', {
+      asWebviewUri: (h: string) => (seen.push(h), h),
+      keyMap: buildKeyMapFromMap(join(dir, 'm.ditamap')),
+    });
+    assert.deepStrictEqual(seen, ['../shared/img/pic.gif', '../shared/img/pic.gif']);
   });
 });
