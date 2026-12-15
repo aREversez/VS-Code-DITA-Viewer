@@ -503,32 +503,41 @@ function stampSourceRange(node: DitaNode, range: SourceRange): DitaNode {
 export function mergeConrefTarget(node: DitaNode, target: DitaNode, context: RenderContext): DitaNode {
   const adopt = (part: DitaNode): DitaNode =>
     context.adopt ? context.adopt(part, target, node) : stampSourceRange(part, node.sourceRange);
-  const restAttrs = Object.fromEntries(
-    Object.entries(node.attributes || {}).filter(([k]) => k !== 'conref' && k !== 'conrefend' && k !== 'conkeyref')
-  );
+  // DITA 1.3 "processing attributes when resolving conrefs": the resolved element
+  // has the target's attributes except @id, and the referencing element's own
+  // win over them, unless written as -dita-use-conref-target.
+  const given = (attributes: Record<string, string> | undefined, leftOut: string[]): Record<string, string> =>
+    Object.fromEntries(
+      Object.entries(attributes || {}).filter(([k, v]) => !leftOut.includes(k) && v !== '-dita-use-conref-target'),
+    );
+  const restAttrs = given(node.attributes, ['conref', 'conrefend', 'conkeyref']);
+  const fromTarget = (attributes: Record<string, string> | undefined): Record<string, string> =>
+    given(attributes, ['conref', 'conrefend', 'conkeyref', 'id']);
   if (target.baseType && target.baseType === node.baseType) {
-    // The merged element keeps the referencing element's attributes, so a
-    // keyref written on the target itself (`<ph id="x" keyref="prod"/>`) would
-    // vanish and the reuse would render empty. Conref resolves before keys do,
-    // so the pulled-in element's keyref is resolved here, in this document's
-    // key space. The referencing element's own keyref still wins.
-    const carried: Record<string, string> =
-      target.attributes?.keyref && !restAttrs.keyref ? { keyref: target.attributes.keyref } : {};
+    // Conref resolves before keys do, so a keyref brought over from the target
+    // (`<ph id="x" keyref="prod"/>`) is resolved in this document's key space.
+    const borrowed = fromTarget(target.attributes);
+    if (borrowed.href !== undefined && restAttrs.href === undefined) {
+      const keyref = restAttrs.keyref ?? borrowed.keyref;
+      if (keyref && context.resolveKeyHref?.(keyref) !== undefined) {
+        // A key that names a resource wins over the @href, which only stands in for it.
+        delete borrowed.href;
+      } else {
+        // Written in the target's file, but it ends up on an element of this document.
+        borrowed.href = context.rebaseHref?.(borrowed.href, adopt({ ...target, children: [] })) ?? borrowed.href;
+      }
+    }
     return {
       ...node,
       children: (target.children || []).map(adopt),
-      attributes: { ...carried, ...restAttrs },
+      attributes: { ...borrowed, ...restAttrs },
     };
   }
   // Cross-type merge: the target's element shape wins, but never its source
   // position — the target and all of its descendants sit at the referencing
   // element's range.
   const stamped = adopt(target);
-  const targetAttrs = Object.fromEntries(
-    Object.entries(stamped.attributes || {})
-      .filter(([k]) => k !== 'conref' && k !== 'conrefend' && k !== 'conkeyref' && k !== 'id')
-  );
-  return { ...stamped, attributes: { ...targetAttrs, ...restAttrs } };
+  return { ...stamped, attributes: { ...fromTarget(stamped.attributes), ...restAttrs } };
 }
 
 /** Where a piece of conref'd content really lives: the file and 0-based position of its target. */
