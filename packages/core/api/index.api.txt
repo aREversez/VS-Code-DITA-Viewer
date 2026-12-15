@@ -96,7 +96,7 @@ ReferenceGraph | interface | interface ReferenceGraph { readonly files: Readonly
 RenameEntry | interface | interface RenameEntry { oldPath: string; newPath: string; }
 ResolveKey | type | type ResolveKey = (key: string) => string | undefined;
 ResolveTopicInput | interface | interface ResolveTopicInput { xml: string; docFile: string; keyMap?: Map<string, string>; keyScope?: string[][]; }
-ResolvedNode | interface | interface ResolvedNode extends DitaNode { file: string; reusedAt?: SourceRange; fromKey?: string; children: ResolvedNode[]; }
+ResolvedNode | interface | interface ResolvedNode extends DitaNode { file: string; reusedAt?: SourceRange; fromKey?: string; attributes?: Record<string, string>; children: ResolvedNode[]; }
 ResolvedTopic | interface | interface ResolvedTopic { root?: ResolvedNode; unresolved: UnresolvedRef[]; files: string[]; error?: string; }
 ReusableCandidate | interface | interface ReusableCandidate extends Location { id: string; tag: string; topicFile: string; topicId?: string; parentKey?: string; order?: number; classValue?: string; replacedByConref?: boolean; }
 RoleLabelFormatter | type | type RoleLabelFormatter = (info: RoleLabelInfo) => string;
