@@ -57,7 +57,8 @@ export interface UnresolvedRef extends Location {
   value: string;
   /**
    * `cycle`: the reference leads back to itself, or through more than ten hops. `noText`: the key is
-   * defined but gives an empty element no text -- and, for an image, no resource either.
+   * defined but gives an empty element no text -- and, for an image, no resource either. An image, an
+   * `<xref>` or a `<link>` with an `@href` of its own is not listed for either: the `@href` stands in.
    */
   reason: 'notFound' | 'cycle' | 'undefinedKey' | 'noText';
 }
@@ -131,12 +132,15 @@ export function resolveTopicXml(input: ResolveTopicInput): ResolvedTopic {
     let fromKey: string | undefined;
     if (keyref) {
       const needsText = node.baseType !== 'topic/image' && !hasContent(node);
+      // A key that fills in nothing leaves the element as written; with an @href of its own that still
+      // renders (the picture, the link and its target's title), so there is nothing missing to list.
+      const keepsOwnHref = !!node.attributes?.href && (node.baseType === 'topic/image' || LINK_BASETYPES.has(node.baseType ?? ''));
       if (node.baseType === 'topic/image') {
         // An image takes its src from the key's resource and its alt from the key's text: a key that is
         // not defined fills in neither on an empty image, and one defined without a resource or text
         // fills in neither either. An element with its own alt wins, as everywhere else.
         // (resolveKeyrefForNode keeps the keyref attribute quietly.)
-        if (!hasContent(node)) {
+        if (!hasContent(node) && !keepsOwnHref) {
           if (ctx.resolveKey!(keyref) === undefined) {
             report(node, 'keyref', keyref, 'undefinedKey');
           } else if (ctx.resolveKeyHref?.(keyref) === undefined && ctx.resolveKeyText?.(keyref) === undefined) {
@@ -147,7 +151,7 @@ export function resolveTopicXml(input: ResolveTopicInput): ResolvedTopic {
       } else if (!needsText) {
         effective = resolveKeyrefForNode(node, ctx);
       } else if (ctx.resolveKey!(keyref) === undefined) {
-        report(node, 'keyref', keyref, 'undefinedKey');
+        if (!keepsOwnHref) report(node, 'keyref', keyref, 'undefinedKey');
       } else if (ctx.resolveKeyText && ctx.resolveKeyText(keyref) === undefined) {
         // The renderer shows the key's name here; that is not something the author wrote.
         if (!LINK_BASETYPES.has(node.baseType ?? '')) report(node, 'keyref', keyref, 'noText');

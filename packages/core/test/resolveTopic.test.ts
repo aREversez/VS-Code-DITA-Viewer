@@ -119,6 +119,26 @@ describe('resolveTopicXml', () => {
     ]);
   });
 
+  // An authored @href still renders when the key supplies nothing, so there is no gap to list.
+  it('leaves an image or a link with its own href alone when its keyref names no key', () => {
+    const result = resolveBody(
+      '<p><image href=\"pic.gif\" keyref=\"nope\"/><xref href=\"a.dita\" keyref=\"nope\"/><link href=\"b.dita\" keyref=\"nope\"/></p>',
+    );
+    assert.deepStrictEqual(result.unresolved, []);
+  });
+
+  it('leaves an image with its own href alone when its key is defined but empty', () => {
+    const result = resolveBody('<p><image href=\"pic.gif\" keyref=\"empty\"/></p>');
+    assert.deepStrictEqual(result.unresolved, []);
+  });
+
+  it('still lists an element whose href is no help: a ph has no target to fall back on', () => {
+    const result = resolveBody('<p><ph href=\"x.dita\" keyref=\"nope\"/></p>');
+    assert.deepStrictEqual(result.unresolved, [
+      { file: topic, line: 2, kind: 'keyref', value: 'nope', reason: 'undefinedKey' },
+    ]);
+  });
+
   it('leaves an image with its own alt alone when its keyref names no key', () => {
     const result = resolveBody('<p><image keyref="nope"><alt>mine</alt></image></p>');
     assert.deepStrictEqual(result.unresolved, []);
