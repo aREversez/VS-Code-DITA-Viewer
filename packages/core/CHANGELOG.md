@@ -21,6 +21,7 @@ Releases before 0.6.0 are recorded in the git history and the tags `core-0.2.1` 
 
 - The line breaks of a DOCTYPE are kept when it is stripped. `parseDita`, `parseDitamap` and the renderers' `data-line` attributes were too low by the number of lines the declaration wraps over, so a two-line DOCTYPE moved every line up by one.
 - A `conref` or `conrefend` range written inside reused content is read from the file it is written in. It was read from the folder of the topic that reuses the content, so a relative path or a `#id` of the reused file rendered as nothing, or as the wrong element.
+- An image, an `<xref>`, a `<link>` and an image map hotspot written inside reused content are read from the file they are written in. Their `@href` was taken relative to the topic that reuses the content, so an image of a `conref`'d element in another folder rendered as a broken image (and without its natural size), an empty `<xref>` showed its path instead of the title of its target, and a link or hotspot pointed at a file that is not there. A path that stays in the topic's own folder, a web address, a same-file fragment and a target with `scope="external"` or `"peer"` read as written.
 
 ## 1.4.0 - 2026-12-14
 

@@ -23,7 +23,7 @@
 
 import { bindRuntimeMethods } from '../runtime';
 import { exists } from '../runtime/fs';
-import { resolve, relative, isAbsolute } from '../runtime/path';
+import { resolve, relative, isAbsolute, dirname } from '../runtime/path';
 import { DitaNode } from '../parser/domTypes';
 import { RenderContext } from '../render/renderer';
 import {
@@ -217,6 +217,25 @@ export function buildRenderContext(input: BuildRenderContextInput): BuiltRenderC
         // The outermost reference wins: it is the one written in the document.
         input.keepSourceRanges ? ((referencing as PlacedNode).reusedAt ?? referencing.sourceRange) : undefined,
       ),
+    rebaseHref: (href: string, from: DitaNode) => {
+      const file = (from as PlacedNode).origin?.file;
+      // The document's own elements, a web address, a same-file fragment and a target outside the
+      // doc set (scope external or peer) read as written.
+      const scope = from.attributes?.scope;
+      if (!file || !href || href.startsWith('#') || href.startsWith('//') || URL_SCHEME_RE.test(href) || isAbsolute(href)) return href;
+      if (scope === 'external' || scope === 'peer') return href;
+      const baseDir = dirname(file);
+      if (resolve(baseDir) === resolve(docDir)) return href;
+      const hashIdx = href.indexOf('#');
+      const pathPart = hashIdx >= 0 ? href.slice(0, hashIdx) : href;
+      const fragment = hashIdx >= 0 ? href.slice(hashIdx) : '';
+      if (!pathPart) return href;
+      const rel = relative(docDir, resolve(baseDir, decodeHrefPart(pathPart))).replace(/\\/g, '/');
+      // Another drive has no relative path: the absolute one is read the same way.
+      if (isAbsolute(rel)) return rel + fragment;
+      // Escaped again, as the readers decode the path they are given.
+      return rel.split('/').map((s) => (s === '..' || s === '.' ? s : encodeURIComponent(s))).join('/') + fragment;
+    },
     noteLabels: detectNoteLabels(ownRoot, uiLanguage),
     draftCommentLabel: detectDraftCommentLabel(ownRoot, uiLanguage),
     draftCommentMeta: detectDraftCommentMetaLabels(ownRoot, uiLanguage),

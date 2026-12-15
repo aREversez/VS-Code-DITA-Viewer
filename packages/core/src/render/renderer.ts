@@ -77,6 +77,12 @@ export interface RenderContext {
    * path written in two files is two references. Absent: the value itself.
    */
   chainKey?: (conref: string, from: DitaNode) => string;
+  /**
+   * A path written on `from` (an image's or a link's @href), as a path relative to
+   * documentDir. When `from` came out of another file (see adopt), the path is relative
+   * to that file; the hosts read every path from documentDir. Absent: the path itself.
+   */
+  rebaseHref?: (href: string, from: DitaNode) => string;
   noteLabels?: Record<string, string>;
   /**
    * Reads an image's natural pixel dimensions from disk (relative to
