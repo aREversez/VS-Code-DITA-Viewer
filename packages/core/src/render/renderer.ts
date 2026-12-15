@@ -922,7 +922,17 @@ export function renderElement(node: DitaNode, context: RenderContext, conrefMark
   if (resolved.refErrorReason !== undefined) {
     return renderRefErrorPlaceholder(node, context, resolved.refErrorRef ?? conref!, resolved.refErrorReason);
   }
-  const effectiveNode = resolveKeyrefForNode(resolved.node, context);
+  let effectiveNode = resolveKeyrefForNode(resolved.node, context);
+  // A keyref that names a resource supplies the element's effective @href (withResolvedKeyHref), and
+  // that target is relative to this document's folder (resolveKeyHref's contract) -- not to wherever
+  // an adopted copy was written (see adopt). Dropping the origin keeps rebaseHref from rebasing the
+  // key's target a second time, as if it had been written in the source file.
+  if (
+    effectiveNode.attributes?.href !== undefined &&
+    effectiveNode.attributes.href !== resolved.node.attributes?.href
+  ) {
+    effectiveNode = { ...effectiveNode, origin: undefined } as DitaNode;
+  }
   // The element's own conref wins over a mark handed down by a range.
   return renderEffectiveNode(effectiveNode, context, resolved.chainKey, resolved.mark ?? conrefMark);
 }

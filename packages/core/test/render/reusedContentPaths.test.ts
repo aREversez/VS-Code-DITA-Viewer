@@ -2,7 +2,7 @@ import * as assert from 'assert';
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'fs';
 import { tmpdir } from 'os';
 import { join } from 'path';
-import { renderTopicXml } from '../../src/index';
+import { renderTopicXml, buildKeyMapFromMap } from '../../src/index';
 
 // A path written inside reused content (conref, conrefend, chain) is relative to the file the content was
 // written in, not to the topic that reuses it.
@@ -33,7 +33,15 @@ describe('image and link paths inside content brought in from another folder', (
         '<note id="fragMap"><imagemap><image href="img/pic.gif"/><area><shape>rect</shape><coords>0,0,1,1</coords><xref href="#lib/local">h</xref></area></imagemap></note>' +
         '<p id="local">SAME FILE TEXT</p>' +
         '<note id="web"><p><image href="https://example.com/a.png"/> <xref href="https://example.com/x" scope="external">w</xref></p></note>' +
+        '<note id="keyed"><p><image keyref="docpic"/></p></note>' +
+        '<note id="keylink"><p><xref keyref="docdoc">go</xref></p></note>' +
         '</body></topic>',
+    );
+    // A key space with resource targets, for the keyref cases below: the keydef href is relative to
+    // the map's folder, and resolveKeyHref hands the renderer a path relative to the topic's folder.
+    writeFileSync(
+      join(dir, 'm.ditamap'),
+      '<map><keydef keys="docpic" href="shared/img/pic.gif"/><keydef keys="docdoc" href="topics/sibling.dita"/></map>',
     );
     writeFileSync(
       join(dir, 'shared', 'sub', 'deep.dita'),
@@ -170,5 +178,24 @@ describe('image and link paths inside content brought in from another folder', (
   it('keeps a same-file fragment of the topic itself as an anchor', () => {
     const html = render('<p id="mine">x</p><p><xref href="#a/mine">m</xref></p>');
     assert.ok(html.includes('href="#mine"'), html);
+  });
+
+  // A keyref-resolved href arrives relative to the topic's folder (resolveKeyHref's contract): it must
+  // not be rebased again as if the source file had written it.
+  it('reads the target of a keyref inside reused content from the topic’s folder, not the source file’s', () => {
+    const seen: string[] = [];
+    render('<note conref="../shared/lib.dita#lib/keyed"/>', {
+      asWebviewUri: (h: string) => (seen.push(h), h),
+      keyMap: buildKeyMapFromMap(join(dir, 'm.ditamap')),
+    });
+    assert.deepStrictEqual(seen, ['../shared/img/pic.gif']);
+  });
+
+  it('points a keyref link inside reused content at the topic-folder path of the key’s target', () => {
+    const html = render('<note conref="../shared/lib.dita#lib/keylink"/>', {
+      clickableExternalXrefs: true,
+      keyMap: buildKeyMapFromMap(join(dir, 'm.ditamap')),
+    });
+    assert.ok(html.includes('data-dita-href="sibling.dita"'), html);
   });
 });

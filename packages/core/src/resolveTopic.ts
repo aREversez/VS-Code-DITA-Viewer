@@ -41,6 +41,12 @@ export interface ResolvedNode extends DitaNode {
   reusedAt?: SourceRange;
   /** Set on a text node whose text a key supplied: the key's name. */
   fromKey?: string;
+  /**
+   * As the renderer's keyref resolution left them: a href a key supplied is relative to the resolved
+   * topic's folder (the value the preview hands to the host), while a href written in the node's file
+   * is relative to that file. `file` names where the node is written, not the base of these paths.
+   */
+  attributes?: Record<string, string>;
   children: ResolvedNode[];
 }
 
@@ -125,7 +131,15 @@ export function resolveTopicXml(input: ResolveTopicInput): ResolvedTopic {
     let fromKey: string | undefined;
     if (keyref) {
       const needsText = node.baseType !== 'topic/image' && !hasContent(node);
-      if (!needsText) {
+      if (node.baseType === 'topic/image') {
+        // An image takes its src from the key's resource and its alt from the key's text: a key that is
+        // not defined fills in neither on an empty image, so it is ledgered like the undefined keyref on
+        // any other element. (resolveKeyrefForNode keeps the keyref attribute quietly.)
+        if (ctx.resolveKey!(keyref) === undefined && !hasContent(node)) {
+          report(node, 'keyref', keyref, 'undefinedKey');
+        }
+        effective = resolveKeyrefForNode(node, ctx);
+      } else if (!needsText) {
         effective = resolveKeyrefForNode(node, ctx);
       } else if (ctx.resolveKey!(keyref) === undefined) {
         report(node, 'keyref', keyref, 'undefinedKey');

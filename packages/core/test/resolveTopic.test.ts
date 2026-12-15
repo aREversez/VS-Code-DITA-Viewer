@@ -24,6 +24,7 @@ describe('resolveTopicXml', () => {
         '<ul><li id="one">One</li>\n<li id="two">Two</li></ul>\n' +
         '<p id="loop" conref="#lib/loop"/>\n' +
         '<p id="dead" conref="#lib/nothing"/>\n' +
+        '<note id="pic"><p><image keyref="target"/></p></note>\n' +
         '</body></topic>\n',
     );
     writeFileSync(
@@ -102,6 +103,28 @@ describe('resolveTopicXml', () => {
     const result = resolveBody('<p><ph keyref="nope">mine</ph></p>');
     assert.strictEqual(extractText(elements(result, 'ph')[0]), 'mine');
     assert.deepStrictEqual(result.unresolved, []);
+  });
+
+  it('lists an image whose keyref names no key, and not one whose key supplies the picture', () => {
+    const result = resolveBody('<p><image keyref="nope"/><image keyref="target"/></p>');
+    assert.deepStrictEqual(result.unresolved, [
+      { file: topic, line: 2, kind: 'keyref', value: 'nope', reason: 'undefinedKey' },
+    ]);
+  });
+
+  it('leaves an image with its own alt alone when its keyref names no key', () => {
+    const result = resolveBody('<p><image keyref="nope"><alt>mine</alt></image></p>');
+    assert.deepStrictEqual(result.unresolved, []);
+  });
+
+  // The contract ResolvedNode.attributes documents: a keyref-supplied href is relative to the resolved
+  // topic's folder (the value the preview hands the host), while `file` names where the node is written.
+  it('keeps a keyref-supplied href relative to the resolved topic, and says where the image is written', () => {
+    const result = resolveBody('<note conref="../shared/lib.dita#lib/pic"/>');
+    const image = all(result.root!).find((n) => n.tagName === 'image')!;
+    assert.strictEqual(image.file, lib);
+    assert.strictEqual(image.attributes!.href, '../shared/lib.dita');
+    assert.strictEqual(image.reusedAt!.startLine, 1);
   });
 
   it('can be filtered with pruneExcluded', () => {
