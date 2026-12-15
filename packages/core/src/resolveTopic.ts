@@ -7,7 +7,7 @@
 
 import { dirname, resolve } from './runtime/path';
 import { buildRenderContext, PlacedNode } from './editor/renderContext';
-import { mergeConrefTarget, RenderContext, resolveConrefForNode, resolveKeyrefForNode } from './render/renderer';
+import { mergeRangeHead, RenderContext, resolveConrefForNode, resolveKeyrefForNode } from './render/renderer';
 import { parseDita, preprocessEntities } from './parser/ditaParser';
 import { DitaNode, SourceRange } from './parser/domTypes';
 import type { Location } from './analysis/mapCrawlTypes';
@@ -174,6 +174,14 @@ export function resolveTopicXml(input: ResolveTopicInput): ResolvedTopic {
     );
   }
 
+  /** A later hop of a chain that filled in nothing, listed at the element that carries it. */
+  function reportStopped(stopped: { at: DitaNode; reason: 'cycle' | 'notFound' } | undefined): void {
+    if (!stopped) return;
+    const { at, reason } = stopped;
+    const kind = at.attributes!.conkeyref ? 'conkeyref' : 'conref';
+    unresolved.push({ file: ctx.conrefSource!(at)!, line: at.sourceRange.startLine + 1, kind, value: at.attributes![kind], reason });
+  }
+
   /** The nodes that stand where `node` is written: one, or the run a conrefend range brings in. */
   function walk(node: DitaNode, chain: ReadonlySet<string>): ResolvedNode[] {
     if (node.type !== 'element') return [output(node, [])];
@@ -185,20 +193,17 @@ export function resolveTopicXml(input: ResolveTopicInput): ResolvedTopic {
       const range = context.resolveConrefRange!(conref, conrefend, node);
       if (range && range.length > 0) {
         const inner = new Set([...chain, conrefKey!]);
-        return range.flatMap((member, i) =>
-          i === 0
-            ? [finish(mergeConrefTarget(node, member, context), inner)]
-            : walk(context.adopt!(member, member, node), inner),
-        );
+        return range.flatMap((member, i) => {
+          if (i > 0) return walk(context.adopt!(member, member, node), inner);
+          const head = mergeRangeHead(node, member, context);
+          reportStopped(head.stopped);
+          return [finish(head.node, inner)];
+        });
       }
     }
 
     const resolved = resolveConrefForNode(node, context);
-    if (resolved.stopped) {
-      const { at, reason } = resolved.stopped;
-      const kind = at.attributes!.conkeyref ? 'conkeyref' : 'conref';
-      unresolved.push({ file: ctx.conrefSource!(at)!, line: at.sourceRange.startLine + 1, kind, value: at.attributes![kind], reason });
-    }
+    reportStopped(resolved.stopped);
     if (resolved.chainKey === undefined) {
       if (conkeyref) report(node, 'conkeyref', conkeyref, chain.has(conkeyref) ? 'cycle' : 'notFound');
       else if (conref) report(node, 'conref', conref, chain.has(conrefKey!) ? 'cycle' : 'notFound');

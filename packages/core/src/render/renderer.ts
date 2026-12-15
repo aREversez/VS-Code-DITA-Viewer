@@ -864,6 +864,19 @@ function renderEffectiveNode(
   return wrapProfilingHighlight(renderChildren(effectiveNode, childCtx), effectiveNode, undefined, context.extraProfilingAttrs);
 }
 
+/**
+ * The first member of a conrefend range, merged with the referencing element. The member may be a content
+ * reference itself; it is followed like any other target, or the element would come out empty.
+ */
+export function mergeRangeHead(
+  node: DitaNode,
+  member: DitaNode,
+  context: RenderContext,
+): { node: DitaNode; end: DitaNode; stopped?: { at: DitaNode; reason: 'cycle' | 'notFound' } } {
+  const { end, via, stopped } = followConrefChain(member, context);
+  return { node: mergeConrefTarget(node, end, context, via), end, stopped };
+}
+
 // conrefend replaces a *single* referencing element with a *run* of
 // elements pulled from the target document (the conref target through the
 // conrefend target, inclusive) — a fundamentally different shape from
@@ -884,18 +897,17 @@ function renderConrefRange(node: DitaNode, range: DitaNode[], context: RenderCon
     .map((rangeNode, i) => {
       // Each member is its own target in the source file, so each carries its
       // own jump position (the first one's merge keeps the referencing tag).
-      const mark = conrefMarkFor(rangeNode, context);
       if (i === 0) {
-        const merged = mergeConrefTarget(node, rangeNode, context);
+        const { node: merged, end } = mergeRangeHead(node, rangeNode, context);
         // A keyref on the referencing element (or carried from the target) resolves here exactly as on
         // a single-target conref: the range path skips resolveConrefForNode, which is where the other
         // path resolves keys.
-        return renderEffectiveNode(resolveKeyrefForNode(merged, context), context, conref, mark);
+        return renderEffectiveNode(resolveKeyrefForNode(merged, context), context, conref, conrefMarkFor(end, context));
       }
       const placed = context.adopt
         ? context.adopt(rangeNode, rangeNode, node)
         : stampSourceRange(rangeNode, node.sourceRange);
-      return renderElement(placed, context, mark);
+      return renderElement(placed, context, conrefMarkFor(rangeNode, context));
     })
     .join('');
 }
