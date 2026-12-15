@@ -80,7 +80,8 @@ export interface RenderContext {
   /**
    * A path written on `from` (an image's or a link's @href), as a path relative to
    * documentDir. When `from` came out of another file (see adopt), the path is relative
-   * to that file; the hosts read every path from documentDir. Absent: the path itself.
+   * to that file, and a fragment alone names an element of that file; the hosts read
+   * every path from documentDir. Absent: the path itself.
    */
   rebaseHref?: (href: string, from: DitaNode) => string;
   noteLabels?: Record<string, string>;

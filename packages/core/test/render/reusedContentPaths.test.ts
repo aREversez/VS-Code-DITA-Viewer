@@ -29,6 +29,9 @@ describe('image and link paths inside content brought in from another folder', (
         '<note id="refWithFragment"><p><xref href="sub/deep.dita#deep/pic">go</xref></p></note>' +
         '<note id="map"><imagemap><image href="img/pic.gif"/><area><shape>rect</shape><coords>0,0,1,1</coords><xref href="sub/deep.dita">d</xref></area></imagemap></note>' +
         '<note id="ext"><p><xref href="docs/page.html" scope="external">e</xref></p></note>' +
+        '<note id="frag"><p><xref href="#lib/local">here</xref></p></note>' +
+        '<note id="fragMap"><imagemap><image href="img/pic.gif"/><area><shape>rect</shape><coords>0,0,1,1</coords><xref href="#lib/local">h</xref></area></imagemap></note>' +
+        '<p id="local">SAME FILE TEXT</p>' +
         '<note id="web"><p><image href="https://example.com/a.png"/> <xref href="https://example.com/x" scope="external">w</xref></p></note>' +
         '</body></topic>',
     );
@@ -151,5 +154,21 @@ describe('image and link paths inside content brought in from another folder', (
   it('leaves a target outside the doc set as written', () => {
     const html = render('<note conref="../shared/lib.dita#lib/ext"/>', { clickableExternalXrefs: true });
     assert.ok(html.includes('data-dita-href="docs/page.html"'), html);
+  });
+
+  it('points a same-file fragment of the reused file at that file, not at the reusing page', () => {
+    const html = render('<note conref="../shared/lib.dita#lib/frag"/>', { clickableExternalXrefs: true });
+    assert.ok(html.includes('data-dita-href="../shared/lib.dita#lib/local"'), html);
+    assert.ok(!/href="#lib\/local"|href="#local"/.test(html), html);
+  });
+
+  it('does the same for the hotspot of a reused image map', () => {
+    const html = render('<note conref="../shared/lib.dita#lib/fragMap"/>');
+    assert.ok(html.includes('href="../shared/lib.dita#lib/local"'), html);
+  });
+
+  it('keeps a same-file fragment of the topic itself as an anchor', () => {
+    const html = render('<p id="mine">x</p><p><xref href="#a/mine">m</xref></p>');
+    assert.ok(html.includes('href="#mine"'), html);
   });
 });

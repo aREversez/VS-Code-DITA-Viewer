@@ -219,22 +219,28 @@ export function buildRenderContext(input: BuildRenderContextInput): BuiltRenderC
       ),
     rebaseHref: (href: string, from: DitaNode) => {
       const file = (from as PlacedNode).origin?.file;
-      // The document's own elements, a web address, a same-file fragment and a target outside the
-      // doc set (scope external or peer) read as written.
+      // The document's own elements (and the document itself, reached through a loop) read as written.
+      if (!file || !href || file === input.docFile) return href;
+      // A web address and a target outside the doc set (scope external or peer) read as written.
       const scope = from.attributes?.scope;
-      if (!file || !href || href.startsWith('#') || href.startsWith('//') || URL_SCHEME_RE.test(href) || isAbsolute(href)) return href;
+      if (href.startsWith('//') || URL_SCHEME_RE.test(href) || isAbsolute(href)) return href;
       if (scope === 'external' || scope === 'peer') return href;
+      // From the topic's folder, as the readers decode what they are given: escaped again.
+      const toTopic = (abs: string): string => {
+        const rel = relative(docDir, abs).replace(/\\/g, '/');
+        // Another drive has no relative path: the absolute one is read the same way.
+        if (isAbsolute(rel)) return rel;
+        return rel.split('/').map((s) => (s === '..' || s === '.' ? s : encodeURIComponent(s))).join('/');
+      };
+      // A fragment alone names an element of the file the content is written in, not of this page.
+      if (href.startsWith('#')) return toTopic(file) + href;
       const baseDir = dirname(file);
       if (resolve(baseDir) === resolve(docDir)) return href;
       const hashIdx = href.indexOf('#');
       const pathPart = hashIdx >= 0 ? href.slice(0, hashIdx) : href;
       const fragment = hashIdx >= 0 ? href.slice(hashIdx) : '';
       if (!pathPart) return href;
-      const rel = relative(docDir, resolve(baseDir, decodeHrefPart(pathPart))).replace(/\\/g, '/');
-      // Another drive has no relative path: the absolute one is read the same way.
-      if (isAbsolute(rel)) return rel + fragment;
-      // Escaped again, as the readers decode the path they are given.
-      return rel.split('/').map((s) => (s === '..' || s === '.' ? s : encodeURIComponent(s))).join('/') + fragment;
+      return toTopic(resolve(baseDir, decodeHrefPart(pathPart))) + fragment;
     },
     noteLabels: detectNoteLabels(ownRoot, uiLanguage),
     draftCommentLabel: detectDraftCommentLabel(ownRoot, uiLanguage),
