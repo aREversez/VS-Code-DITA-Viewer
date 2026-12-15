@@ -4,6 +4,7 @@
 
 ### Fixes
 
+- **An image or link in reused content is read from the file it is written in.** An `<image>`, `<xref>`, `<link>` or image-map hotspot inside content brought in by `conref`, `conkeyref` or a `conrefend` range took its path relative to the topic that reuses it, so with the reused file in another folder the preview showed a broken image (without its natural size), an empty `<xref>` labelled with its path instead of its target's title, and a link or hotspot to a file that is not there. A same-file `#id` in reused content now names the file it is written in. A path that stays in the topic's own folder, a web address and a target with `scope="external"` or `"peer"` are read as written.
 - **A path into a topic with no element ids is reported.** `<xref href="other.dita#topic/x">` was accepted when `other.dita` wrote no `@id` on any element, because the check skipped such a topic. It now reports the missing id.
 - **A cross-reference inside the same topic file is checked.** `<xref href="#topic/missing">` and `<xref href="#missing">` were never looked up, because a reference with no file part has no target. The completeness check now reports an element or topic id the file does not have.
 - **A cross-reference to a topic that is not there is reported.** An `<xref>` or `<link>` such as `other.dita#no-such-topic` passed the completeness check when the file existed; only a `conref` was compared with the file's topic ids. It is now reported as `invalid-ref-topic-id`, unless the id names an element of that file.
