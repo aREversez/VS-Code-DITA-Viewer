@@ -61,6 +61,30 @@ describe('attributes of a conref target of the same type', () => {
     assert.strictEqual(note.attributes!.type, 'warning');
   });
 
+  it('keeps what a reference in the middle of a chain says, over the end of the chain', () => {
+    writeFileSync(
+      join(dir, 'topics', 'mid.dita'),
+      '<topic id="mid"><title>M</title><body>' +
+        '<note id="warn" conref="../shared/lib.dita#lib/warn" audience="novice"/>' +
+        '<p><image id="img" conref="../shared/lib.dita#lib/img" width="99"/></p></body></topic>',
+    );
+    assert.deepStrictEqual(found('<note conref="mid.dita#mid/warn"/>', 'note').attributes, { type: 'warning', audience: 'novice' });
+    assert.deepStrictEqual(found('<p><image conref="mid.dita#mid/img"/></p>', 'image').attributes, {
+      href: '../shared/pic.png',
+      width: '99',
+    });
+  });
+
+  it('reads an href written in the middle of a chain from that file', () => {
+    mkdirSync(join(dir, 'middle'));
+    writeFileSync(
+      join(dir, 'middle', 'mid.dita'),
+      '<topic id="mid"><title>M</title><body><p><image id="img" conref="../shared/lib.dita#lib/img" href="mine.png"/></p></body></topic>',
+    );
+    const html = render('<p><image conref="../middle/mid.dita#mid/img"/></p>');
+    assert.ok(html.includes(`src="${join(dir, 'middle', 'mine.png')}"`), html);
+  });
+
   it("lets a key that names a resource win over the target's href", () => {
     const html = render('<p><image conref="../shared/lib.dita#lib/keyed"/></p>', keyMap);
     assert.ok(html.includes(`src="${join(dir, 'logo.png')}"`), html);

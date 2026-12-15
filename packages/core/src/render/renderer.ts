@@ -500,7 +500,13 @@ function stampSourceRange(node: DitaNode, range: SourceRange): DitaNode {
 // `target` here is already the end of the chain. Conrefs nested *inside* the
 // resolved content are followed as well, since renderNode resolves each child
 // as it walks.
-export function mergeConrefTarget(node: DitaNode, target: DitaNode, context: RenderContext): DitaNode {
+export function mergeConrefTarget(
+  node: DitaNode,
+  target: DitaNode,
+  context: RenderContext,
+  /** The references a chain went through on the way to `target`, nearest first. */
+  via: DitaNode[] = [],
+): DitaNode {
   const adopt = (part: DitaNode): DitaNode =>
     context.adopt ? context.adopt(part, target, node) : stampSourceRange(part, node.sourceRange);
   // DITA 1.3 "processing attributes when resolving conrefs": the resolved element
@@ -511,12 +517,20 @@ export function mergeConrefTarget(node: DitaNode, target: DitaNode, context: Ren
       Object.entries(attributes || {}).filter(([k, v]) => !leftOut.includes(k) && v !== '-dita-use-conref-target'),
     );
   const restAttrs = given(node.attributes, ['conref', 'conrefend', 'conkeyref']);
-  const fromTarget = (attributes: Record<string, string> | undefined): Record<string, string> =>
-    given(attributes, ['conref', 'conrefend', 'conkeyref', 'id']);
+  // In a chain each hop is resolved against the one after it, so for every
+  // attribute the hop nearest the referencing element wins.
+  const borrowed: Record<string, string> = {};
+  let hrefSource = target;
+  for (const source of [...via, target]) {
+    for (const [name, value] of Object.entries(given(source.attributes, ['conref', 'conrefend', 'conkeyref', 'id']))) {
+      if (borrowed[name] !== undefined) continue;
+      borrowed[name] = value;
+      if (name === 'href') hrefSource = source;
+    }
+  }
   if (target.baseType && target.baseType === node.baseType) {
     // Conref resolves before keys do, so a keyref brought over from the target
     // (`<ph id="x" keyref="prod"/>`) is resolved in this document's key space.
-    const borrowed = fromTarget(target.attributes);
     if (borrowed.href !== undefined && restAttrs.href === undefined) {
       const keyref = restAttrs.keyref ?? borrowed.keyref;
       if (keyref && context.resolveKeyHref?.(keyref) !== undefined) {
@@ -524,7 +538,9 @@ export function mergeConrefTarget(node: DitaNode, target: DitaNode, context: Ren
         delete borrowed.href;
       } else {
         // Written in the target's file, but it ends up on an element of this document.
-        borrowed.href = context.rebaseHref?.(borrowed.href, adopt({ ...target, children: [] })) ?? borrowed.href;
+        const written = { ...hrefSource, children: [] };
+        const placed = context.adopt ? context.adopt(written, hrefSource, node) : written;
+        borrowed.href = context.rebaseHref?.(borrowed.href, placed) ?? borrowed.href;
       }
     }
     return {
@@ -537,7 +553,7 @@ export function mergeConrefTarget(node: DitaNode, target: DitaNode, context: Ren
   // position — the target and all of its descendants sit at the referencing
   // element's range.
   const stamped = adopt(target);
-  return { ...stamped, attributes: { ...fromTarget(stamped.attributes), ...restAttrs } };
+  return { ...stamped, attributes: { ...borrowed, ...restAttrs } };
 }
 
 /** Where a piece of conref'd content really lives: the file and 0-based position of its target. */
@@ -621,17 +637,19 @@ export const MAX_CONREF_CHAIN_DEPTH = 10;
 function followConrefChain(
   first: DitaNode,
   context: RenderContext,
-): { end: DitaNode; stopped?: { at: DitaNode; reason: 'cycle' | 'notFound' } } {
+): { end: DitaNode; via: DitaNode[]; stopped?: { at: DitaNode; reason: 'cycle' | 'notFound' } } {
   const hop = context.resolveChainHop;
-  if (!hop) return { end: first };
+  if (!hop) return { end: first, via: [] };
+  const via: DitaNode[] = [];
   const seen = new Set<DitaNode>([first]);
   let current = first;
   for (let depth = 1; ; depth++) {
-    if (!current.attributes?.conref && !current.attributes?.conkeyref) return { end: current };
+    if (!current.attributes?.conref && !current.attributes?.conkeyref) return { end: current, via };
     const next = hop(current);
-    if (!next) return { end: current, stopped: { at: current, reason: 'notFound' } };
-    if (seen.has(next) || depth >= MAX_CONREF_CHAIN_DEPTH) return { end: first, stopped: { at: current, reason: 'cycle' } };
+    if (!next) return { end: current, via, stopped: { at: current, reason: 'notFound' } };
+    if (seen.has(next) || depth >= MAX_CONREF_CHAIN_DEPTH) return { end: first, via: [], stopped: { at: current, reason: 'cycle' } };
     seen.add(next);
+    via.push(current);
     current = next;
   }
 }
@@ -657,8 +675,8 @@ export function resolveConrefForNode(
   if (conkeyref && context.resolveConkeyref && !context.conrefChain?.has(conkeyref)) {
     const keyTarget = context.resolveConkeyref(conkeyref);
     if (keyTarget) {
-      const { end, stopped } = followConrefChain(keyTarget, context);
-      return { node: mergeConrefTarget(node, end, context), chainKey: conkeyref, mark: conrefMarkFor(end, context), stopped };
+      const { end, via, stopped } = followConrefChain(keyTarget, context);
+      return { node: mergeConrefTarget(node, end, context, via), chainKey: conkeyref, mark: conrefMarkFor(end, context), stopped };
     }
   }
   const conref = node.attributes?.conref;
@@ -686,8 +704,8 @@ export function resolveConrefForNode(
     const reason = context.refError?.(conref, node);
     return reason !== undefined ? { node, refErrorReason: reason, refErrorRef: conref } : { node };
   }
-  const { end, stopped } = followConrefChain(target, context);
-  return { node: mergeConrefTarget(node, end, context), chainKey: key, mark: conrefMarkFor(end, context), stopped };
+  const { end, via, stopped } = followConrefChain(target, context);
+  return { node: mergeConrefTarget(node, end, context, via), chainKey: key, mark: conrefMarkFor(end, context), stopped };
 }
 
 /**
