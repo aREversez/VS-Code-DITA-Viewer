@@ -77,6 +77,9 @@ export interface BuildRenderContextInput {
   /**
    * Absolute path of the document being rendered. Together with `markConrefs`
    * it lets same-file conrefs be marked too (their target file is this one).
+   * It also tells content that loops back to this document from content of another
+   * file: without it, a same-file fragment in the looped-back copy points at this
+   * file by name instead of staying an anchor of the page.
    */
   docFile?: string;
   /**
@@ -166,6 +169,8 @@ function place(
 
 export function buildRenderContext(input: BuildRenderContextInput): BuiltRenderContext {
   const { docDir, ownRoot, titleMap, keyMap, asWebviewUri, headingLevel, uiLanguage } = input;
+  // A placed copy's origin is an absolute path; compare it with the document's, whatever form the host gave.
+  const ownFile = input.docFile ? resolve(input.docFile) : undefined;
 
   // One cache shared by all three resolvers. They routinely load the same
   // conref/title target; sharing avoids re-parsing it and gives a single
@@ -220,7 +225,7 @@ export function buildRenderContext(input: BuildRenderContextInput): BuiltRenderC
     rebaseHref: (href: string, from: DitaNode) => {
       const file = (from as PlacedNode).origin?.file;
       // The document's own elements (and the document itself, reached through a loop) read as written.
-      if (!file || !href || file === input.docFile) return href;
+      if (!file || !href || file === ownFile) return href;
       // A web address and a target outside the doc set (scope external or peer) read as written.
       const scope = from.attributes?.scope;
       if (href.startsWith('//') || URL_SCHEME_RE.test(href) || isAbsolute(href)) return href;

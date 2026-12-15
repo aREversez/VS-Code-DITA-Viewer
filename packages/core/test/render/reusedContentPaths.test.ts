@@ -1,7 +1,7 @@
 import * as assert from 'assert';
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'fs';
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'fs';
 import { tmpdir } from 'os';
-import { join } from 'path';
+import { join, relative } from 'path';
 import { renderTopicXml, buildKeyMapFromMap } from '../../src/index';
 
 // A path written inside reused content (conref, conrefend, chain) is relative to the file the content was
@@ -52,6 +52,16 @@ describe('image and link paths inside content brought in from another folder', (
         '<note id="up"><p><image href="../up.gif"/></p></note>' +
         '<ul><li id="first"><image href="first.gif"/></li><li id="last"><image href="last.gif"/></li></ul>' +
         '</body></topic>',
+    );
+    // A document whose own content comes back to it through another file.
+    writeFileSync(
+      join(dir, 'topics', 'loop.dita'),
+      '<topic id="loop"><title>Loop</title><body><p id="mine">M <xref href="#loop/other">o</xref></p><p id="other">O</p>' +
+        '<note conref="../shared/loopLib.dita#loopLib/back"/></body></topic>',
+    );
+    writeFileSync(
+      join(dir, 'shared', 'loopLib.dita'),
+      '<topic id="loopLib"><title>LL</title><body><note id="back" conref="../topics/loop.dita#loop/mine"/></body></topic>',
     );
     // Same folder as the topics: nothing to rebase.
     writeFileSync(
@@ -217,5 +227,27 @@ describe('image and link paths inside content brought in from another folder', (
       keyMap: buildKeyMapFromMap(join(dir, 'm.ditamap')),
     });
     assert.deepStrictEqual(seen, ['../shared/img/pic.gif', '../shared/img/pic.gif']);
+  });
+
+  // The copy that came back is the document's own content, so its fragment stays an anchor of the page.
+  const renderLoop = (docFile: string): string =>
+    renderTopicXml({
+      xml: readFileSync(join(dir, 'topics', 'loop.dita'), 'utf8'),
+      docDir: join(dir, 'topics'),
+      docFile,
+      keyMap: new Map(),
+      headingLevel: 1,
+      clickableExternalXrefs: true,
+    }).html;
+
+  it('keeps a same-file fragment of content that loops back to the topic itself as an anchor', () => {
+    const html = renderLoop(join(dir, 'topics', 'loop.dita'));
+    assert.strictEqual(html.match(/href="#other"/g)?.length, 2, html);
+    assert.ok(!html.includes('loop.dita#'), html);
+  });
+
+  it('recognises the topic itself when the host gives docFile as a relative path', () => {
+    const html = renderLoop(relative(process.cwd(), join(dir, 'topics', 'loop.dita')));
+    assert.strictEqual(html.match(/href="#other"/g)?.length, 2, html);
   });
 });
