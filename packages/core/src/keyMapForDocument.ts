@@ -12,11 +12,13 @@ import { KeySpace, buildKeySpace } from './editor/keySpace';
 import { readSourceText } from './editor/sourceText';
 import type { FileReader } from './editor/refResolvers';
 import { assertReadAllowed } from './pathContainment';
+import type { DitavalFilter } from './analysis/ditaval';
 import type { WarningSink } from './warnings';
 
 /**
  * Options of `buildKeyMapForDocument` and `buildKeySpaceForDocument`: where the search for maps stops, whether
- * only the nearest level counts, and callbacks for errors and warnings.
+ * only the nearest level counts, the DITAVAL filter to apply, and callbacks for errors and warnings.
+ * `buildKeyMapFromMap` takes `filter` alone.
  */
 export interface KeyMapOptions {
   /**
@@ -32,6 +34,12 @@ export interface KeyMapOptions {
    * keeps a large vault from being scanned end to end for each topic.
    */
   nearestOnly?: boolean;
+  /**
+   * What a DITAVAL excludes defines no key: an excluded element of a map is passed over with everything below it,
+   * an excluded map reference with the keys of its map, so the next definition of a name counts. Make one with
+   * `parseDitavalFilter`. Without it every definition counts.
+   */
+  filter?: DitavalFilter;
   onError?: (mapPath: string, error: unknown) => void;
   /** Told about a directory the search could not read; without it the search skips it silently. */
   onWarning?: WarningSink;
@@ -53,7 +61,7 @@ function mapReader(chosen: readonly string[]): FileReader {
  */
 export function buildKeySpaceForDocument(docFile: string, options: KeyMapOptions): KeySpace {
   const maps = collectDitamapFilesUpward(dirname(docFile), options.root, options.nearestOnly ?? true, options.onWarning);
-  return buildKeySpace(undefined, maps, mapReader(maps), options.onError);
+  return buildKeySpace(undefined, maps, mapReader(maps), options.onError, options.filter);
 }
 
 /**
@@ -68,10 +76,12 @@ export function buildKeyMapForDocument(docFile: string, options: KeyMapOptions):
  * Key name to value as one root map defines them, its submaps included: for a host that knows which map a topic
  * is read in. No folder is searched and no other map is consulted. Throws when the root map cannot be read or
  * parsed; a submap that cannot, or that is outside the folders of `setReadRoots`, is skipped and its keys are
- * absent. `mapPath` is absolute, and the host's to check: `setReadRoots` does not limit that one read. Pass the returned Map itself to a renderer, not a copy.
+ * absent. `mapPath` is absolute, and the host's to check: `setReadRoots` does not limit that one read. For a build
+ * that applies a DITAVAL, pass `options.filter`. Pass the returned Map itself to a renderer, not a copy.
  */
-export function buildKeyMapFromMap(mapPath: string): Map<string, string> {
-  return buildKeySpace(undefined, [mapPath], mapReader([mapPath]), (_map, error) => {
+export function buildKeyMapFromMap(mapPath: string, options: Pick<KeyMapOptions, 'filter'> = {}): Map<string, string> {
+  const fail = (_map: string, error: unknown): never => {
     throw error;
-  }).keys;
+  };
+  return buildKeySpace(undefined, [mapPath], mapReader([mapPath]), fail, options.filter).keys;
 }

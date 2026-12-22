@@ -184,7 +184,8 @@ console.log(edits.map((e) => `${e.path}: ${e.edits.length} edit(s)`).join('; '))
 
 **Resolve a topic against a chosen map.** `buildKeyMapForDocument` looks for maps in the folders above a topic. A host
 that already knows the map (a CMS, a build for one product) passes it to `buildKeyMapFromMap`, and gives the renderer
-that very Map: a copy of it loses the targets of `conkeyref` and `keyref`.
+that very Map: a copy of it loses the targets of `conkeyref` and `keyref`. A build that applies a DITAVAL also passes
+`{ filter: parseDitavalFilter(xml) }`, so that a definition the build excludes does not supply the text of a key.
 
 ```ts run
 import { mkdtempSync, writeFileSync } from 'node:fs';

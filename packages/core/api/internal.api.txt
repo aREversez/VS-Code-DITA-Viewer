@@ -31,7 +31,7 @@ URL_RE | const | const URL_RE: RegExp
 URL_SCHEME_RE | const | const URL_SCHEME_RE: RegExp
 XNode | interface | interface XNode { tag: string; attrs: Record<string, string>; line: number; uid: number; children: XNode[]; parent?: XNode; text: string; }
 ZH_NOTE_LABELS | const | const ZH_NOTE_LABELS: Record<string, string>
-buildKeySpace | function | function buildKeySpace(contextMap: string | undefined, ancestorMaps: string[], read: FileReader, onError?: (mapPath: string, error: unknown) => void): KeySpace;
+buildKeySpace | function | function buildKeySpace(contextMap: string | undefined, ancestorMaps: string[], read: FileReader, onError?: (mapPath: string, error: unknown) => void, filter?: DitavalFilter): KeySpace;
 buildRenderContext | function | function buildRenderContext(input: BuildRenderContextInput): BuiltRenderContext;
 buildTitleMap | function | function buildTitleMap(root: DitaNode): Map<string, string>;
 chainHas | function | function chainHas(classValue: string | undefined, pair: string): boolean;
@@ -48,7 +48,7 @@ collectDitamapFilesUpward | function | function collectDitamapFilesUpward(startD
 collectDitamapRefs | function | function collectDitamapRefs(root: DitaNode): DitaNode[];
 collectIndextermChips | function | function collectIndextermChips(node: DitaNode, ancestorPath?: string[]): IndextermChip[];
 collectMapEntries | function | function collectMapEntries(root: DitaNode, resolveKey?: ResolveKey, roleFormat?: RoleLabelFormatter): MapEntry[];
-collectMapKeys | function | function collectMapKeys(mapPath: string, into: Map<string, string>, read: FileReader, hrefs?: Map<string, KeyHrefDef>, scopes?: KeyScopeIndex): void;
+collectMapKeys | function | function collectMapKeys(mapPath: string, into: Map<string, string>, read: FileReader, hrefs?: Map<string, KeyHrefDef>, scopes?: KeyScopeIndex, filter?: DitavalFilter): void;
 collectText | function | function collectText(node: DitaNode): string;
 collectUnknownElements | function | function collectUnknownElements(root: DitaNode): UnknownElementEntry[];
 comparablePath | function | function comparablePath(path: string, caseSensitive: boolean): string;

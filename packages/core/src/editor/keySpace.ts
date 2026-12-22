@@ -12,6 +12,7 @@ import { isDitamapRef } from '../render/mapTypeMap';
 import { decodeHrefPart, expandDitamapRefs, FileReader, SUBMAP_META_ATTR } from './refResolvers';
 import { sourceStamp } from './sourceText';
 import { nestScopes, scopeNames, SUBMAP_KEYSCOPE_ATTR } from '../keyScopeNames';
+import type { DitavalFilter } from '../analysis/ditaval';
 
 function extractTextFromNode(node: DitaNode): string {
   if (node.type === 'text') return node.text || '';
@@ -201,7 +202,9 @@ function localTopicPath(href: string | undefined, scope: string | undefined): st
  * target there (same first-definition-wins gate as the value), keyed by the
  * individual name. When `scopes` is supplied, every definition is also recorded
  * under the scope it sits in, and every topic a topicref publishes under the scope
- * of that topicref (same first-definition-wins gate). Throws if the map itself
+ * of that topicref (same first-definition-wins gate). When `filter` is supplied,
+ * an element it excludes is passed over with everything below it, as `crawlMaps`
+ * does: it defines no key and publishes no topic. Throws if the map itself
  * cannot be read or parsed; the caller decides whether that is fatal.
  */
 export function collectMapKeys(
@@ -210,6 +213,7 @@ export function collectMapKeys(
   read: FileReader,
   hrefs?: Map<string, KeyHrefDef>,
   scopes?: KeyScopeIndex,
+  filter?: DitavalFilter,
 ): void {
   const content = read(mapPath, 'utf-8');
   const doc = parseDitamap(preprocessEntities(content));
@@ -225,6 +229,8 @@ export function collectMapKeys(
   // scope's `k` is meant; the qualified names are what tell scopes apart.
   function walk(node: DitaNode, scopeChains: string[][]) {
     if (node.type !== 'element') return;
+    // An excluded map reference takes the keys of its map with it: they were spliced in below it.
+    if (filter?.excludes(node.attributes ?? {})) return;
     const baseType = node.baseType;
     const keyscope = node.attributes?.keyscope;
     const chains = nestScopes(scopeChains, scopeNames(keyscope));
@@ -319,12 +325,15 @@ export function keySourceMaps(contextMap: string | undefined, ancestorMaps: () =
  * says so ('missing') -- the caller decides how to tell the user. A context
  * that exists but cannot be parsed is reported through onError and yields an
  * empty key space rather than quietly resolving against other maps.
+ *
+ * `filter` is a DITAVAL filter: what it excludes defines no key.
  */
 export function buildKeySpace(
   contextMap: string | undefined,
   ancestorMaps: string[],
   read: FileReader,
   onError: (mapPath: string, error: unknown) => void = () => undefined,
+  filter?: DitavalFilter,
 ): KeySpace {
   const files: string[] = [];
   const recordingRead: FileReader = (path, encoding) => {
@@ -345,7 +354,7 @@ export function buildKeySpace(
   const scopes = createKeyScopeIndex();
   for (const mf of sources) {
     try {
-      collectMapKeys(mf, keys, recordingRead, defs, scopes);
+      collectMapKeys(mf, keys, recordingRead, defs, scopes, filter);
     } catch (e) {
       onError(mf, e);
     }

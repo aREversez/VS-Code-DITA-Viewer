@@ -11,6 +11,12 @@ minor release.
 
 Releases before 0.6.0 are recorded in the git history and the tags `core-0.2.1` to `core-0.5.0`.
 
+## Unreleased
+
+### Added
+
+- A DITAVAL filter for key maps: `buildKeyMapFromMap(mapPath, { filter })`, and `filter` in the `KeyMapOptions` of `buildKeyMapForDocument` and `buildKeySpaceForDocument`. What the filter excludes defines no key, so the next definition of the name counts, as `crawlMaps` already read it. Without a filter nothing changes.
+
 ## 1.5.0 - 2026-12-15
 
 ### Added

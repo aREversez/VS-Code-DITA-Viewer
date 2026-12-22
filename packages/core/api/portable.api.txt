@@ -69,7 +69,7 @@ KeyDef | interface | interface KeyDef extends Location { key: string; qualified:
 KeyElementPath | interface | interface KeyElementPath extends Location { value: string; elementPath: string; targetFile?: string; topicId?: string; }
 KeyHrefDef | interface | interface KeyHrefDef { href?: string; baseDir: string; text?: string; }
 KeyLinkWithoutTarget | interface | interface KeyLinkWithoutTarget extends Location { key: string; value: string; tag?: string; }
-KeyMapOptions | interface | interface KeyMapOptions { root: string; nearestOnly?: boolean; onError?: (mapPath: string, error: unknown) => void; onWarning?: WarningSink; }
+KeyMapOptions | interface | interface KeyMapOptions { root: string; nearestOnly?: boolean; filter?: DitavalFilter; onError?: (mapPath: string, error: unknown) => void; onWarning?: WarningSink; }
 KeyScopeIndex | interface | interface KeyScopeIndex { values: Map<string, string>; defs: Map<string, KeyHrefDef>; topicScopes: Map<string, string[][][]>; }
 KeySpace | interface | interface KeySpace { keys: Map<string, string>; defs: Map<string, KeyHrefDef>; scopes: KeyScopeIndex; files: string[]; status: KeyContextStatus; }
 KeyUse | interface | interface KeyUse extends Location { key: string; value?: string; attribute?: 'keyref' | 'conkeyref'; tag?: string; kind?: RefKind; scopeChains?: string[][]; keySyntax?: 'slash' | 'whitespace'; resourceOnly?: boolean; inReltable?: boolean; copyTo?: string; fallbackRef?: Reference; }
@@ -127,7 +127,7 @@ WarningSink | type | type WarningSink = (warning: AnalysisWarning) => void;
 analysisHostFromFileSystem | function | function analysisHostFromFileSystem(platform: Platform, options?: { cancelled?: () => boolean; onWarning?: WarningSink; }): AnalysisHost;
 buildFileIndex | function | function buildFileIndex(paths: string[], pathOps: PathOps): FileIndex;
 buildKeyMapForDocument | function [type-only export] | function buildKeyMapForDocument(docFile: string, options: KeyMapOptions): Map<string, string>;
-buildKeyMapFromMap | function [type-only export] | function buildKeyMapFromMap(mapPath: string): Map<string, string>;
+buildKeyMapFromMap | function [type-only export] | function buildKeyMapFromMap(mapPath: string, options?: Pick<KeyMapOptions, 'filter'>): Map<string, string>;
 buildKeySpaceForDocument | function [type-only export] | function buildKeySpaceForDocument(docFile: string, options: KeyMapOptions): KeySpace;
 buildReferenceGraph | function | function buildReferenceGraph(crawl: CrawlResult, caseSensitive: boolean): ReferenceGraph;
 collectDiagnostics | function [type-only export] | function collectDiagnostics(input: DiagnosticsInput): DitaDiagnostic[];
