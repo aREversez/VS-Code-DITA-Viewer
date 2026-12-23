@@ -19,10 +19,11 @@ function extractTextFromNode(node: DitaNode): string {
   return (node.children || []).map(extractTextFromNode).join('');
 }
 
-function getNodeValue(node: DitaNode, childBaseTypes: string[]): string | undefined {
+function getNodeValue(node: DitaNode, childBaseTypes: string[], filter?: DitavalFilter): string | undefined {
+  const kept = (c: DitaNode) => !filter?.excludes(c.attributes ?? {});
   for (const bt of childBaseTypes) {
     const child = (node.children || []).find(
-      (c) => c.type === 'element' && c.baseType === bt,
+      (c) => c.type === 'element' && c.baseType === bt && kept(c),
     );
     if (child) {
       const text = extractTextFromNode(child).trim();
@@ -30,11 +31,11 @@ function getNodeValue(node: DitaNode, childBaseTypes: string[]): string | undefi
     }
     // DITA wraps <keyword> inside <keywords>; also search inside known wrappers
     const wrapper = (node.children || []).find(
-      (c) => c.type === 'element' && (c.baseType === 'map/keywords'),
+      (c) => c.type === 'element' && (c.baseType === 'map/keywords') && kept(c),
     );
     if (wrapper) {
       const inner = (wrapper.children || []).find(
-        (c) => c.type === 'element' && c.baseType === bt,
+        (c) => c.type === 'element' && c.baseType === bt && kept(c),
       );
       if (inner) {
         const text = extractTextFromNode(inner).trim();
@@ -45,10 +46,10 @@ function getNodeValue(node: DitaNode, childBaseTypes: string[]): string | undefi
   return undefined;
 }
 
-function getKeyValueFromRef(node: DitaNode): string | undefined {
+function getKeyValueFromRef(node: DitaNode, filter?: DitavalFilter): string | undefined {
   // Priority: keyword > linktext > navtitle > shortdesc > indexterm
   const topicmeta = (node.children || []).find(
-    (c) => c.type === 'element' && c.baseType === 'map/topicmeta' && !c.attributes?.[SUBMAP_META_ATTR],
+    (c) => c.type === 'element' && c.baseType === 'map/topicmeta' && !c.attributes?.[SUBMAP_META_ATTR] && !filter?.excludes(c.attributes ?? {}),
   );
   if (!topicmeta) return undefined; // No topicmeta, no value
   return getNodeValue(topicmeta, [
@@ -56,7 +57,7 @@ function getKeyValueFromRef(node: DitaNode): string | undefined {
     'map/linktext',
     'map/navtitle',
     'map/shortdesc',
-  ]);
+  ], filter);
 }
 
 /** The individual key names in a `keys` attribute (whitespace-separated). */
@@ -239,7 +240,7 @@ export function collectMapKeys(
     // Any element, as the completeness crawl does: <mapref>, <topichead>, <topicgroup> and the bookmap
     // lists may define keys too, and each has a base type of its own.
     if (node.attributes?.keys) {
-      const value = getKeyValueFromRef(node);
+      const value = getKeyValueFromRef(node, filter);
       // keys is a space-separated list: one keydef defines every name in it
       // with the same resource. First definition of each name wins (DITA
       // precedence; nearest map scanned first).

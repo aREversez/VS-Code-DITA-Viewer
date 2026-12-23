@@ -88,4 +88,10 @@ describe('buildKeyMap under a DITAVAL', () => {
     assert.strictEqual(keyMap.sameKeys(plain, filtered), false);
     assert.strictEqual(keyMap.sameKeys(plain, plain), true);
   });
+
+  it('takes no text from excluded metadata inside a definition it keeps', () => {
+    writeFileSync(join(root, 'guide.ditamap'), '<map><keydef keys="product"><topicmeta><keywords><keyword audience="admin">Console</keyword><keyword>Portal</keyword></keywords></topicmeta></keydef></map>');
+    assert.strictEqual(keyMap.buildKeyMap(topic, ditaval).get('product'), 'Portal');
+    assert.strictEqual(keyMap.buildKeyMap(topic).get('product'), 'Console');
+  });
 });

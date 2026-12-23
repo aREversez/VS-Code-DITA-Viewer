@@ -11,6 +11,12 @@ minor release.
 
 Releases before 0.6.0 are recorded in the git history and the tags `core-0.2.1` to `core-0.5.0`.
 
+## Unreleased
+
+### Output
+
+- A key map built with a filter no longer takes a key's text from an excluded `<topicmeta>`, `<keywords>` or `<keyword>` inside a definition it keeps.
+
 ## 1.6.0 - 2026-12-22
 
 ### Added
