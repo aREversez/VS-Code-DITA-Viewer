@@ -653,7 +653,7 @@ export class MapViewerProvider implements vscode.CustomTextEditorProvider {
     const manifest = buildBookNavManifest(
       entries,
       docDir,
-      makeFileTitleResolver(docDir),
+      makeFileTitleResolver(docDir, undefined, (k) => keyMap.get(k)),
       makeFileTopicTypeResolver(docDir, localizeTopicTypeLabel),
     );
     // Book-internal cross-topic xref (docsite design doc, 3.2/4.5): built
@@ -1241,7 +1241,7 @@ ${shell.html}
     const manifest = buildBookNavManifest(
       entries,
       docDir,
-      makeFileTitleResolver(docDir),
+      makeFileTitleResolver(docDir, undefined, (k) => keyMap.get(k)),
       makeFileTopicTypeResolver(docDir, localizeTopicTypeLabel),
     );
     const navigable = siteNavigableEntries(manifest);
