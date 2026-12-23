@@ -5,14 +5,14 @@
 import * as vscode from 'vscode';
 import { readFileSync, writeFileSync } from 'fs';
 import { basename, dirname, join, resolve } from 'path';
-import { parseDitamap, preprocessEntities, getMapTitleText, parseDitaval, pruneExcluded } from '@dita-viewer/core';
+import { parseDitamap, preprocessEntities, getMapTitleText, pruneExcluded } from '@dita-viewer/core';
 import type { ProfileFilter } from '@dita-viewer/core';
 import { collectMapEntries } from '@dita-viewer/core/internal';
 import { formatLocalizedRole } from '../language/bookRoleL10n';
 import { expandDitamapRefs, renderTopicToHtml, decodeHrefPart } from './ditaRenderUtils';
 import { buildKeyMap } from './DitaViewerProvider';
 import { getActiveDitaUri } from './activeDitaUri';
-import { ditavalErrorOf, ditavalPathForDocument } from './profilingDitaval';
+import { ditavalPathForDocument, outputFilterOf } from './profilingDitaval';
 import { browseFiles } from './mapCheckShared';
 import { buildStandaloneHtml, makeDataUriInliner, buildBookHeading, classifyMapExportEntry } from './exportHtmlHelpers';
 
@@ -38,9 +38,8 @@ interface ExportFilter {
 }
 
 /**
- * Asks which .ditaval to export with, the Filter panel's file first. Undefined means do not export: the
- * prompt was dismissed, or the file cannot be applied. An exported file is shared, so unlike the panel
- * this never falls back to unfiltered.
+ * Asks which .ditaval to export with, the Filter panel's file first. Undefined means the prompt was
+ * dismissed; a file that cannot be applied throws (outputFilterOf).
  */
 async function askExportFilter(context: vscode.ExtensionContext, fsPath: string): Promise<ExportFilter | undefined> {
   const panelPath = ditavalPathForDocument(context.globalState, vscode.Uri.file(fsPath));
@@ -56,12 +55,7 @@ async function askExportFilter(context: vscode.ExtensionContext, fsPath: string)
     ? panelPath
     : (await browseFiles(vscode.l10n.t('DITAVAL Filter Files'), ['ditaval'], false, panelPath || dirname(fsPath)))[0];
   if (!path) return undefined;
-  const problem = ditavalErrorOf(path);
-  if (problem) {
-    vscode.window.showErrorMessage(vscode.l10n.t('Export failed: {0}', problem));
-    return undefined;
-  }
-  return { path, filter: { ditaval: parseDitaval(readFileSync(path, 'utf-8').replace(/^\uFEFF/, '')) } };
+  return { path, filter: outputFilterOf(path) };
 }
 
 function buildTopicExport(fsPath: string, { path, filter }: ExportFilter): { title: string; bodyHtml: string; error?: string } {

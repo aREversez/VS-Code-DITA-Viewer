@@ -21,7 +21,8 @@
 import { readFileSync } from 'fs';
 import { dirname, relative, resolve, sep } from 'path';
 import { parseDitamap, preprocessEntities } from '@dita-viewer/core';
-import { collectMapEntries } from '@dita-viewer/core/internal';
+import type { ProfileFilter } from '@dita-viewer/core';
+import { filteredMapEntries } from './ditaOtUtils';
 import type { SiteTemplate } from './siteTemplates';
 import { buildTemplateStyleText, templateDataAttr } from './templateStyle';
 import { renderChrome, wrapShell } from './templateChrome';
@@ -71,13 +72,15 @@ export function buildTemplateNav(input: {
   readText?: (path: string) => string;
   resolveKey?: (key: string) => string | undefined;
   resolveTopicTitle?: (href: string) => string | undefined;
+  /** The .ditaval DITA-OT published with. */
+  filter?: ProfileFilter;
 }): TemplateNav {
   const readText = input.readText ?? ((p) => readFileSync(p, 'utf-8'));
   const mapPath = resolve(input.mapPath);
   const mapDir = dirname(mapPath);
 
   const doc = parseDitamap(preprocessEntities(readText(mapPath)));
-  const entries = collectMapEntries(doc.root, input.resolveKey);
+  const entries = filteredMapEntries(doc.root, mapDir, input.filter, input.resolveKey);
   const manifest = buildBookNavManifest(entries, mapDir, input.resolveTopicTitle);
 
   const pages: { file: string; title: string }[] = [];
