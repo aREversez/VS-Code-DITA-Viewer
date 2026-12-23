@@ -7,8 +7,10 @@
 #
 # The job re-runs the whole gate on the tagged commit (CI on every push has
 # already run it; a release is worth repeating), packages the vsix, opens a
-# GitHub Release carrying the vsix and the release notes, and — only if the
-# VSCE_PAT secret exists — pushes the same vsix to the Marketplace.
+# GitHub Release carrying the vsix and the release notes, and pushes the same
+# vsix to the Marketplace with Trusted Publishing (GitHub Actions OIDC, no
+# stored PAT). The published policy in the Marketplace must name this repo and
+# this workflow filename.
 #
 # The notes are not written by hand per release: the section of CHANGELOG.md
 # whose heading carries the tagged version becomes the release body, so the
@@ -26,6 +28,7 @@ on:
 
 permissions:
   contents: write # create the GitHub Release and upload its asset
+  id-token: write # request the OIDC token Trusted Publishing exchanges
 
 jobs:
   release:
@@ -75,7 +78,7 @@ jobs:
       - name: Package the vsix for release
         run: |
           mkdir -p output
-          npx --yes @vscode/vsce@4.0.0 package --no-dependencies \
+          npx --yes @vscode/vsce@4.1.1 package --no-dependencies \
             --allow-missing-repository --out output/
 
       # The CHANGELOG section for this version, from its heading (matched on
@@ -99,14 +102,11 @@ jobs:
           files: output/*.vsix
           body_path: release-notes.md
 
-      # Off by default: the Marketplace needs a Personal Access Token stored as
-      # the VSCE_PAT repository secret (vsce has no OIDC path, unlike npm
-      # trusted publishing). Add the secret to turn this step on; until then it
-      # skips and the vsix on the release is the artifact to install from.
+      # Trusted Publishing: vsce exchanges the workflow's GitHub OIDC token for
+      # a short-lived Marketplace credential, matching the publisher's Trusted
+      # Publishing policy (repository owner, repository, workflow filename).
+      # --oidc never falls back to a PAT; a failed exchange fails the job.
       - name: Publish to the Marketplace
-        env:
-          VSCE_PAT: ${{ secrets.VSCE_PAT }}
-        if: ${{ env.VSCE_PAT != '' }}
         run: |
-          npx --yes @vscode/vsce@4.0.0 publish --no-dependencies \
+          npx --yes @vscode/vsce@4.1.1 publish --no-dependencies --oidc \
             --packagePath output/dita-viewer-$(node -p "require('./package.json').version").vsix
