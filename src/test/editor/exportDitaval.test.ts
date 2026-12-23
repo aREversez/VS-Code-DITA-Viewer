@@ -101,7 +101,8 @@ describe('Export as HTML with a DITAVAL', function () {
     const realLoad = loader._load;
     loader._load = (request: string, ...rest: unknown[]) => (request === 'vscode' ? stub : realLoad.call(Module, request, ...rest));
     try {
-      delete require.cache[out];
+      // Keyed by the real path, which differs from `out` where tmpdir() is a symlink (macOS).
+      delete require.cache[require.resolve(out)];
       const mod = require(out) as ExportModule;
       const data: Record<string, unknown> = opts.panel
         ? { 'ditaViewer.ditavalByUri': { [uriOf(at(source)).toString()]: at(opts.panel) } }
