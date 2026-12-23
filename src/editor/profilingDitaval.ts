@@ -48,6 +48,11 @@ function toWebview(payload: DitavalPayload): WebviewDitaval {
   return out;
 }
 
+/** Why a .ditaval cannot be applied, worded for the reader; undefined when it reads cleanly. */
+export function ditavalErrorOf(ditavalPath: string): string | undefined {
+  return toWebview(readDitaval(ditavalPath)).error;
+}
+
 /** The path of the .ditaval a document currently uses; undefined when none is chosen. */
 export function ditavalPathForDocument(store: StateStore, uri: vscode.Uri): string | undefined {
   const path = readForDocument<string>(store, DITAVAL_KEY, uri);
