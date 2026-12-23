@@ -4,7 +4,7 @@ import { spawn } from 'child_process';
 import { existsSync, readdirSync, statSync } from 'fs';
 import { registerSourceOverlay } from './editor/sourceOverlayFeed';
 import { registerSourceEditorTracker } from './editor/sourceEditorOpener';
-import { DitaViewerProvider, getLastRenderedHtmlForTesting, getPostedMessagesForTesting, clearAllCaches } from './editor/DitaViewerProvider';
+import { DitaViewerProvider, getLastRenderedHtmlForTesting, getPostedMessagesForTesting, enablePostedMessageRecordingForTesting, clearAllCaches } from './editor/DitaViewerProvider';
 import { MapViewerProvider, getLastRenderedMapHtmlForTesting, clearMapCache } from './editor/MapViewerProvider';
 import { registerLanguageFeatures } from './language/ditaLanguageFeatures';
 import { registerMapTreeView } from './language/ditaMapTreeProvider';
@@ -201,6 +201,7 @@ export function activate(context: vscode.ExtensionContext) {
   );
 
   // DITA topic preview (.dita)
+  if (context.extensionMode === vscode.ExtensionMode.Test) enablePostedMessageRecordingForTesting();
   const topicViewer = new DitaViewerProvider(context);
   context.subscriptions.push(
     vscode.window.registerCustomEditorProvider(

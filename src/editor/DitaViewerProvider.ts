@@ -40,12 +40,20 @@ const lastRenderedHtmlByUri = new Map<string, string>();
 // integration suite to observe content-only updates (which never replace
 // webview.html and so never reach lastRenderedHtmlByUri).
 const postedMessagesByUri = new Map<string, unknown[]>();
+// Off unless the integration suite runs: the log holds whole pages and grows
+// with every cursor move for as long as a preview stays open.
+let recordPostedMessages = false;
+
+export function enablePostedMessageRecordingForTesting(): void {
+  recordPostedMessages = true;
+}
 
 export function getLastRenderedHtmlForTesting(uriString: string): string | undefined {
   return lastRenderedHtmlByUri.get(uriString);
 }
 
 export function recordPostedMessageForTesting(uriString: string, message: unknown): void {
+  if (!recordPostedMessages) return;
   const list = postedMessagesByUri.get(uriString);
   if (list) list.push(message);
   else postedMessagesByUri.set(uriString, [message]);
