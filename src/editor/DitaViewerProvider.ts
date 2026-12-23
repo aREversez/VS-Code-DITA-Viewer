@@ -20,13 +20,13 @@ import { clearBookSearchIndexCache } from './bookSearchIndex';
 import { acquireDitaFileWatcher, ditaWatchBase } from './ditaFileWatcher';
 import { foldPendingRender, escalateAfterFailure, PendingRender } from './pendingRender';
 import { discoverCssFiles } from './cssDiscovery';
-import { findDitamapFiles, buildKeyMap, getKeySourceMaps, clearKeyMapCache } from './keyMap';
+import { findDitamapFiles, buildKeyMap, sameKeys, getKeySourceMaps, clearKeyMapCache } from './keyMap';
 import { onKeyContextChanged } from './keyContext';
 import { readForDocument, writeForDocument } from './perDocumentState';
 import { affectsPanel } from './sourceOverlaySync';
 import { createSourcePreviewSyncGate } from './sourcePreviewSyncGate';
 import { MSG_CHOOSE_DITAVAL, MSG_CLEAR_DITAVAL, MSG_LOCATE_IN_MAP, MSG_SET_DITAVAL } from './mapMessages';
-import { ditavalForDocument, extraProfilingAttrsForDocument, handleDitavalRequest, profilingAttrsChanged } from './profilingDitaval';
+import { ditavalForDocument, ditavalPathForDocument, extraProfilingAttrsForDocument, handleDitavalRequest, profilingAttrsChanged } from './profilingDitaval';
 import { refErrorTexts } from './refErrorTexts';
 
 // Test-only hook: @vscode/test-electron integration tests can't read a
@@ -234,13 +234,17 @@ export class DitaViewerProvider implements vscode.CustomTextEditorProvider {
         // here, the ticking and hiding stay in the webview. The reply is a
         // post, not a re-render, so the panel keeps its scroll and tick state.
         const namesBefore = extraProfilingAttrsForDocument(this.context.globalState, document.uri);
+        const keysBefore = buildKeyMap(document.uri, ditavalPathForDocument(this.context.globalState, document.uri));
         void handleDitavalRequest(message.type, this.context.globalState, document).then((outcome) => {
           if (!outcome || disposed) return;
           webviewPanel.webview.postMessage({ type: MSG_SET_DITAVAL, ditaval: outcome.ditaval });
           // The page was stamped for the names of the previous file. When the
           // new one names other attributes, re-render the content (no reload:
           // the panel keeps its scroll) so the stamps match what it filters on.
-          if (profilingAttrsChanged(namesBefore, extraProfilingAttrsForDocument(this.context.globalState, document.uri))) requestUpdate('content');
+          // The same when the file changes which definition a key takes its
+          // text from.
+          const keysAfter = buildKeyMap(document.uri, ditavalPathForDocument(this.context.globalState, document.uri));
+          if (profilingAttrsChanged(namesBefore, extraProfilingAttrsForDocument(this.context.globalState, document.uri)) || !sameKeys(keysBefore, keysAfter)) requestUpdate('content');
         });
       }
     });
@@ -508,7 +512,7 @@ export class DitaViewerProvider implements vscode.CustomTextEditorProvider {
       const titleMap = buildTitleMap(ditaDoc.root);
 
       // Build key map from DITAMAP
-      const keyMap = buildKeyMap(document.uri);
+      const keyMap = buildKeyMap(document.uri, ditavalPathForDocument(this.context.globalState, document.uri));
 
       // Note/index labels, conref/title resolvers and image dimensions all
       // come from the shared buildRenderContext factory (renderContext.ts) --

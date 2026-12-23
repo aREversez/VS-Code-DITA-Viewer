@@ -27,6 +27,7 @@ import { BookPart } from './bookPatch';
 import { RenderedMapContent, GeneratedMapHtml, SiteManifestCache } from './mapRenderTypes';
 import { MapPanelController, MapPanelHost } from './mapPanelController';
 import { onKeyContextChanged } from './keyContext';
+import { sameKeys } from './keyMap';
 import { buildKeyMap, FONT_PREFS_KEY, DEFAULT_FONT_PREFS, WIDTH_SELECTION_KEY, TAG_TOOLTIPS_KEY, DEFAULT_TAG_TOOLTIPS, escapeJson } from './DitaViewerProvider';
 import { formatLocalizedRole } from '../language/bookRoleL10n';
 import { basename, dirname, join, resolve } from 'path';
@@ -35,7 +36,7 @@ import { readForDocument, writeForDocument } from './perDocumentState';
 import { MAP_VIEW_STATE_KEY, MapViewState, parseMapViewState } from './mapViewState';
 import { manifestPageFor, sitePageFor } from './locateMapPage';
 import { hostPathKey } from '../hostPath';
-import { ditavalForDocument, extraProfilingAttrsForDocument, handleDitavalRequest, isDitavalRequest, profilingAttrsChanged } from './profilingDitaval';
+import { ditavalForDocument, ditavalPathForDocument, extraProfilingAttrsForDocument, handleDitavalRequest, isDitavalRequest, profilingAttrsChanged } from './profilingDitaval';
 import { refErrorTexts } from './refErrorTexts';
 
 // Test-only hook: see the identical comment in DitaViewerProvider.ts.
@@ -410,6 +411,11 @@ export class MapViewerProvider implements vscode.CustomTextEditorProvider {
     }
   }
 
+  /** The keys of a map preview: without the definitions its .ditaval excludes. */
+  private keyMapFor(document: vscode.TextDocument): Map<string, string> {
+    return buildKeyMap(document.uri, ditavalPathForDocument(this.context.globalState, document.uri));
+  }
+
   /**
    * The Filter panel's DITAVAL row: ask for (or drop) the file, remember it for
    * this map, and tell the webview what to apply. A post rather than a render,
@@ -418,6 +424,7 @@ export class MapViewerProvider implements vscode.CustomTextEditorProvider {
   private async handleDitaval(type: string, document: vscode.TextDocument, webviewPanel: vscode.WebviewPanel, panel: MapPanelController): Promise<void> {
     if (!isDitavalRequest(type)) return;
     const namesBefore = extraProfilingAttrsForDocument(this.context.globalState, document.uri);
+    const keysBefore = this.keyMapFor(document);
     const outcome = await handleDitavalRequest(type, this.context.globalState, document);
     if (!outcome) return;
     try {
@@ -428,8 +435,9 @@ export class MapViewerProvider implements vscode.CustomTextEditorProvider {
     }
     // The rows and topics on screen were stamped for the previous file's names.
     // When the new file names other attributes, re-render the content (not a
-    // reload) so the stamps match what the panel now filters on.
-    if (profilingAttrsChanged(namesBefore, extraProfilingAttrsForDocument(this.context.globalState, document.uri))) panel.requestUpdate('content');
+    // reload) so the stamps match what the panel now filters on. The same when
+    // it changes which definition a key takes its text from.
+    if (profilingAttrsChanged(namesBefore, extraProfilingAttrsForDocument(this.context.globalState, document.uri)) || !sameKeys(keysBefore, this.keyMapFor(document))) panel.requestUpdate('content');
   }
 
   private handleOpenTopic(message: { [key: string]: unknown }, document: vscode.TextDocument): void {
@@ -612,7 +620,7 @@ export class MapViewerProvider implements vscode.CustomTextEditorProvider {
     document: vscode.TextDocument,
     docDir: string,
   ): { keyMap: Map<string, string>; manifest: DocsiteNavEntry[]; bookMembers: ReadonlySet<string> } {
-    const keyMap = buildKeyMap(document.uri);
+    const keyMap = this.keyMapFor(document);
     const entries = collectMapEntries(mapRoot, (k) => keyMap.get(k));
     // makeFileTitleResolver reads a topic file's own <title> off disk --
     // only actually invoked for entries the map itself never named
@@ -747,7 +755,7 @@ export class MapViewerProvider implements vscode.CustomTextEditorProvider {
    * Set() rather than a tracked result.
    */
   private renderSiteHomeContent(document: vscode.TextDocument, manifest: DocsiteNavEntry[], webhelp?: boolean): string {
-    const titleKeys = buildKeyMap(document.uri);
+    const titleKeys = this.keyMapFor(document);
     const mapTitle = mapTitleFromXml(document.getText(), basename(document.fileName), (k) => titleKeys.get(k));
     const topicCountLabel = (count: number): string =>
       count === 1 ? vscode.l10n.t('1 topic') : vscode.l10n.t('{0} topics', count);
@@ -892,7 +900,7 @@ export class MapViewerProvider implements vscode.CustomTextEditorProvider {
         content = wrapBookParts(parts);
       } else {
         // Resolve <ph keyref="..."/> etc. in the map title and navtitles
-        const keyMap = buildKeyMap(document.uri);
+        const keyMap = this.keyMapFor(document);
         content = renderMapDocument(mapDoc.root, {
           docDir,
           resolveKey: (k) => keyMap.get(k),
@@ -989,7 +997,7 @@ export class MapViewerProvider implements vscode.CustomTextEditorProvider {
       : '';
     const templateStyle = `<style id="dita-template-style">\n${templateCss}\n</style>`;
     const templateBody = templateBodyAttrs(template);
-    const titleKeys = buildKeyMap(document.uri);
+    const titleKeys = this.keyMapFor(document);
     const mapTitle = mapTitleFromXml(document.getText(), basename(document.fileName), (k) => titleKeys.get(k));
     const mapTitleJson = escapeJson(JSON.stringify(mapTitle));
     const chrome = renderChrome(
@@ -1173,7 +1181,7 @@ ${shell.html}
   ): { parts: BookPart[]; sidebarHtml: string; sidebarTreeHtml: string } {
     // Build key map once for all entries. renderTopicCached compares it by
     // identity, so one instance for the whole pass is what makes reuse work.
-    const keyMap = buildKeyMap(document.uri);
+    const keyMap = this.keyMapFor(document);
     const resolveKey = (k: string) => keyMap.get(k);
     const entries = collectMapEntries(mapRoot, resolveKey);
 

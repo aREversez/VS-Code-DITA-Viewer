@@ -48,10 +48,16 @@ function toWebview(payload: DitavalPayload): WebviewDitaval {
   return out;
 }
 
+/** The path of the .ditaval a document currently uses; undefined when none is chosen. */
+export function ditavalPathForDocument(store: StateStore, uri: vscode.Uri): string | undefined {
+  const path = readForDocument<string>(store, DITAVAL_KEY, uri);
+  return typeof path === 'string' && path !== '' ? path : undefined;
+}
+
 /** The .ditaval a document currently uses, read from disk; null when none is chosen. */
 export function ditavalForDocument(store: StateStore, uri: vscode.Uri): WebviewDitaval | null {
-  const path = readForDocument<string>(store, DITAVAL_KEY, uri);
-  return typeof path === 'string' && path !== '' ? toWebview(readDitaval(path)) : null;
+  const path = ditavalPathForDocument(store, uri);
+  return path ? toWebview(readDitaval(path)) : null;
 }
 
 /**
