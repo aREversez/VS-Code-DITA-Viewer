@@ -36,9 +36,28 @@ import { refErrorTexts } from './refErrorTexts';
 // suite to read via the extension's exports. Negligible memory/perf cost;
 // has no effect on normal usage.
 const lastRenderedHtmlByUri = new Map<string, string>();
+// Messages the host posted to each open preview's webview, in order, for the
+// integration suite to observe content-only updates (which never replace
+// webview.html and so never reach lastRenderedHtmlByUri).
+const postedMessagesByUri = new Map<string, unknown[]>();
 
 export function getLastRenderedHtmlForTesting(uriString: string): string | undefined {
   return lastRenderedHtmlByUri.get(uriString);
+}
+
+export function recordPostedMessageForTesting(uriString: string, message: unknown): void {
+  const list = postedMessagesByUri.get(uriString);
+  if (list) list.push(message);
+  else postedMessagesByUri.set(uriString, [message]);
+}
+
+export function getPostedMessagesForTesting(uriString: string): readonly unknown[] | undefined {
+  return postedMessagesByUri.get(uriString);
+}
+
+export function clearPostedMessagesForTesting(uriString?: string): void {
+  if (uriString === undefined) postedMessagesByUri.clear();
+  else postedMessagesByUri.delete(uriString);
 }
 
 /**
@@ -53,6 +72,7 @@ export function getLastRenderedHtmlForTesting(uriString: string): string | undef
  */
 export function clearAllCaches(): void {
   lastRenderedHtmlByUri.clear();
+  postedMessagesByUri.clear();
   clearKeyMapCache();
   clearImageDimensionsCache();
   clearTopicRenderCache();
@@ -105,7 +125,19 @@ const CSS_SELECTION_KEY = 'ditaViewer.cssSelectionByUri';
 export const WIDTH_SELECTION_KEY = 'ditaViewer.widthSelectionByUri';
 
 export class DitaViewerProvider implements vscode.CustomTextEditorProvider {
+  // Test seam: lets the integration suite deliver a webview message (the
+  // harness cannot reach inside a custom editor's webview) to the real
+  // handler below.
+  private readonly messageHandlers = new Map<string, (message: { type?: string; [key: string]: unknown }) => void>();
+
   constructor(private readonly context: vscode.ExtensionContext) {}
+
+  sendWebviewMessageForTesting(uriString: string, message: { type?: string; [key: string]: unknown }): boolean {
+    const handler = this.messageHandlers.get(uriString);
+    if (!handler) return false;
+    handler(message);
+    return true;
+  }
 
   async resolveCustomTextEditor(
     document: vscode.TextDocument,
@@ -132,16 +164,22 @@ export class DitaViewerProvider implements vscode.CustomTextEditorProvider {
     // while sync timers are still pending — guard every deferred webview
     // access so nothing posts to a disposed webview.
     let disposed = false;
+    const uriString = document.uri.toString();
+
+    const postToWebview = (message: unknown) => {
+      recordPostedMessageForTesting(uriString, message);
+      void webviewPanel.webview.postMessage(message);
+    };
 
     const postRevealLine = (line: number) => {
       if (disposed) return;
-      webviewPanel.webview.postMessage({ type: 'revealLine', line });
+      postToWebview({ type: 'revealLine', line });
     };
 
     // Decides when the source editor may move the preview (see the module).
     const syncGate = createSourcePreviewSyncGate();
 
-    webviewPanel.webview.onDidReceiveMessage((message) => {
+    const handleMessage = (message: { type?: string; [key: string]: unknown }) => {
       if (message.type === 'refresh') {
         requestUpdate('full');
       } else if (message.type === MSG_LOCATE_IN_MAP) {
@@ -160,10 +198,11 @@ export class DitaViewerProvider implements vscode.CustomTextEditorProvider {
         if (editor) {
           const currentTopLine = editor.visibleRanges[0]?.start.line;
           if (currentTopLine !== undefined) {
-            const diff = Math.abs(message.line - currentTopLine);
+            const msgLine = typeof message.line === 'number' ? message.line : 0;
+            const diff = Math.abs(msgLine - currentTopLine);
             if (diff >= 2) {
               syncGate.notePreviewScroll();
-              const line = Math.max(0, Math.min(message.line, document.lineCount - 1));
+              const line = Math.max(0, Math.min(msgLine, document.lineCount - 1));
               editor.revealRange(new vscode.Range(line, 0, line, 0), vscode.TextEditorRevealType.AtTop);
             }
           }
@@ -172,7 +211,8 @@ export class DitaViewerProvider implements vscode.CustomTextEditorProvider {
         // Preview double-click → highlight in source, only scroll if not visible
         const editor = findSourceEditor();
         if (editor) {
-          const line = Math.max(0, Math.min(message.line, document.lineCount - 1));
+          const msgLine = typeof message.line === 'number' ? message.line : 0;
+          const line = Math.max(0, Math.min(msgLine, document.lineCount - 1));
           const inView = editor.visibleRanges.some(r => line >= r.start.line && line <= r.end.line);
           if (!inView) {
             editor.revealRange(new vscode.Range(line, 0, line, 0), vscode.TextEditorRevealType.AtTop);
@@ -237,7 +277,7 @@ export class DitaViewerProvider implements vscode.CustomTextEditorProvider {
         const keysBefore = buildKeyMap(document.uri, ditavalPathForDocument(this.context.globalState, document.uri));
         void handleDitavalRequest(message.type, this.context.globalState, document).then((outcome) => {
           if (!outcome || disposed) return;
-          webviewPanel.webview.postMessage({ type: MSG_SET_DITAVAL, ditaval: outcome.ditaval });
+          postToWebview({ type: MSG_SET_DITAVAL, ditaval: outcome.ditaval });
           // The page was stamped for the names of the previous file. When the
           // new one names other attributes, re-render the content (no reload:
           // the panel keeps its scroll) so the stamps match what it filters on.
@@ -247,7 +287,9 @@ export class DitaViewerProvider implements vscode.CustomTextEditorProvider {
           if (profilingAttrsChanged(namesBefore, extraProfilingAttrsForDocument(this.context.globalState, document.uri)) || !sameKeys(keysBefore, keysAfter)) requestUpdate('content');
         });
       }
-    });
+    };
+    this.messageHandlers.set(uriString, handleMessage);
+    webviewPanel.webview.onDidReceiveMessage(handleMessage);
 
     // Source click → preview: highlight + scroll if not visible
     const selectionSub = vscode.window.onDidChangeTextEditorSelection((e) => {
@@ -275,7 +317,7 @@ export class DitaViewerProvider implements vscode.CustomTextEditorProvider {
       // always the same event; a genuine independent source scroll (mouse
       // wheel, no cursor movement) never touches this path at all, since
       // it never fires onDidChangeTextEditorSelection to begin with.
-      webviewPanel.webview.postMessage({ type: 'highlightLine', line: sel.start.line, col: sel.start.character });
+      postToWebview({ type: 'highlightLine', line: sel.start.line, col: sel.start.character });
     });
 
     let visibleRangeTimer: ReturnType<typeof setTimeout> | undefined;
@@ -376,7 +418,7 @@ export class DitaViewerProvider implements vscode.CustomTextEditorProvider {
       const { html, failed } = this.generateHtml(document, webviewPanel.webview, initialScrollLine, rememberDependencies);
       pageIsError = failed;
       webviewPanel.webview.html = html;
-      lastRenderedHtmlByUri.set(document.uri.toString(), html);
+      lastRenderedHtmlByUri.set(uriString, html);
     };
 
     // The common case: a regular source edit. Sends just the freshly
@@ -406,7 +448,7 @@ export class DitaViewerProvider implements vscode.CustomTextEditorProvider {
         updateWebview();
         return;
       }
-      webviewPanel.webview.postMessage({ type: 'updateContent', html: result.html });
+      postToWebview({ type: 'updateContent', html: result.html });
     };
 
     // A hidden panel (tabbed behind another editor, or sitting in a
@@ -460,7 +502,9 @@ export class DitaViewerProvider implements vscode.CustomTextEditorProvider {
       themeSubscription.dispose();
       viewStateSubscription.dispose();
       keyContextSubscription.dispose();
-      lastRenderedHtmlByUri.delete(document.uri.toString());
+      lastRenderedHtmlByUri.delete(uriString);
+      clearPostedMessagesForTesting(uriString);
+      if (this.messageHandlers.get(uriString) === handleMessage) this.messageHandlers.delete(uriString);
     });
   }
 

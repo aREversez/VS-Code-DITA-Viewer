@@ -4,7 +4,7 @@ import { spawn } from 'child_process';
 import { existsSync, readdirSync, statSync } from 'fs';
 import { registerSourceOverlay } from './editor/sourceOverlayFeed';
 import { registerSourceEditorTracker } from './editor/sourceEditorOpener';
-import { DitaViewerProvider, getLastRenderedHtmlForTesting, clearAllCaches } from './editor/DitaViewerProvider';
+import { DitaViewerProvider, getLastRenderedHtmlForTesting, getPostedMessagesForTesting, clearAllCaches } from './editor/DitaViewerProvider';
 import { MapViewerProvider, getLastRenderedMapHtmlForTesting, clearMapCache } from './editor/MapViewerProvider';
 import { registerLanguageFeatures } from './language/ditaLanguageFeatures';
 import { registerMapTreeView } from './language/ditaMapTreeProvider';
@@ -201,10 +201,11 @@ export function activate(context: vscode.ExtensionContext) {
   );
 
   // DITA topic preview (.dita)
+  const topicViewer = new DitaViewerProvider(context);
   context.subscriptions.push(
     vscode.window.registerCustomEditorProvider(
       'ditaViewer.preview',
-      new DitaViewerProvider(context),
+      topicViewer,
       {
         webviewOptions: {
           retainContextWhenHidden: true,
@@ -304,6 +305,9 @@ export function activate(context: vscode.ExtensionContext) {
       getLastRenderedHtml: getLastRenderedHtmlForTesting,
       getLastRenderedMapHtml: getLastRenderedMapHtmlForTesting,
       getLastDiffHtml: getLastDiffHtmlForTesting,
+      getPostedMessages: getPostedMessagesForTesting,
+      sendWebviewMessage: (uriString: string, message: { type?: string; [key: string]: unknown }) =>
+        topicViewer.sendWebviewMessageForTesting(uriString, message) || mapViewer.sendWebviewMessageForTesting(uriString, message),
       ditaFileWatcherCounts,
       // Font-size/typeface and page-width preferences are read from
       // globalState at render time (FONT_PREFS_KEY, WIDTH_SELECTION_KEY in

@@ -28,7 +28,7 @@ import { RenderedMapContent, GeneratedMapHtml, SiteManifestCache } from './mapRe
 import { MapPanelController, MapPanelHost } from './mapPanelController';
 import { onKeyContextChanged } from './keyContext';
 import { sameKeys } from './keyMap';
-import { buildKeyMap, FONT_PREFS_KEY, DEFAULT_FONT_PREFS, WIDTH_SELECTION_KEY, TAG_TOOLTIPS_KEY, DEFAULT_TAG_TOOLTIPS, escapeJson } from './DitaViewerProvider';
+import { buildKeyMap, FONT_PREFS_KEY, DEFAULT_FONT_PREFS, WIDTH_SELECTION_KEY, TAG_TOOLTIPS_KEY, DEFAULT_TAG_TOOLTIPS, escapeJson, recordPostedMessageForTesting, clearPostedMessagesForTesting } from './DitaViewerProvider';
 import { formatLocalizedRole } from '../language/bookRoleL10n';
 import { basename, dirname, join, resolve } from 'path';
 import { randomBytes } from 'crypto';
@@ -55,6 +55,7 @@ export function getLastRenderedMapHtmlForTesting(uriString: string): string | un
  */
 export function clearMapCache(): void {
   lastRenderedHtmlByUri.clear();
+  clearPostedMessagesForTesting();
 }
 
 // Only the non-default state is ever stored -- a sidebar row defaults to
@@ -224,6 +225,15 @@ export class MapViewerProvider implements vscode.CustomTextEditorProvider {
     }
   }
 
+  // Test seam: the integration suite cannot reach into a custom editor's
+  // webview to post a message, so it delivers one to the real handler here.
+  sendWebviewMessageForTesting(uriString: string, message: { type?: string; [key: string]: unknown }): boolean {
+    const open = this.openPanels.get(hostPathKey(vscode.Uri.parse(uriString).fsPath));
+    if (!open) return false;
+    this.handleWebviewMessage(message, open.document, open.webviewPanel, open.panel);
+    return true;
+  }
+
   async resolveCustomTextEditor(
     document: vscode.TextDocument,
     webviewPanel: vscode.WebviewPanel,
@@ -306,6 +316,7 @@ export class MapViewerProvider implements vscode.CustomTextEditorProvider {
       viewStateSubscription.dispose();
       keyContextSubscription.dispose();
       lastRenderedHtmlByUri.delete(document.uri.toString());
+      clearPostedMessagesForTesting(document.uri.toString());
     });
   }
 
@@ -323,6 +334,7 @@ export class MapViewerProvider implements vscode.CustomTextEditorProvider {
         webview.html = html;
       },
       post: (message) => {
+        recordPostedMessageForTesting(document.uri.toString(), message);
         void webview.postMessage(message);
       },
       loadingHtml: () => this.generateLoadingHtml(webview),
@@ -428,7 +440,9 @@ export class MapViewerProvider implements vscode.CustomTextEditorProvider {
     const outcome = await handleDitavalRequest(type, this.context.globalState, document);
     if (!outcome) return;
     try {
-      void webviewPanel.webview.postMessage({ type: MSG_SET_DITAVAL, ditaval: outcome.ditaval });
+      const setDitaval = { type: MSG_SET_DITAVAL, ditaval: outcome.ditaval };
+      recordPostedMessageForTesting(document.uri.toString(), setDitaval);
+      void webviewPanel.webview.postMessage(setDitaval);
     } catch {
       // The panel was closed while the file dialog was open.
       return;
