@@ -79,9 +79,22 @@ function filterOf(ditavalPath: string): DitavalFilter | undefined {
   return parseDitavalFilter(readFileSync(ditavalPath, 'utf8').replace(/^\uFEFF/, ''));
 }
 
-/** True when two key maps give every key the same value. */
+// The targets behind each map buildKeyMap has handed out, for sameKeys.
+const defsByMap = new WeakMap<Map<string, string>, ReturnType<typeof buildKeySpace>['defs']>();
+
+/**
+ * True when two key maps give every key the same value and the same resource.
+ * The resource counts on its own: conkeyref, links and images follow it, and
+ * definitions without text give equal values whatever they point to.
+ */
 export function sameKeys(a: Map<string, string>, b: Map<string, string>): boolean {
-  return a.size === b.size && [...a].every(([key, value]) => b.get(key) === value);
+  const defsA = defsByMap.get(a);
+  const defsB = defsByMap.get(b);
+  return a.size === b.size && [...a].every(([key, value]) => {
+    const x = defsA?.get(key);
+    const y = defsB?.get(key);
+    return b.get(key) === value && x?.href === y?.href && x?.baseDir === y?.baseDir;
+  });
 }
 
 /**
@@ -121,6 +134,7 @@ export function buildKeyMap(docUri: vscode.Uri, ditavalPath?: string): Map<strin
   }, ditavalPath ? filterOf(ditavalPath) : undefined);
   if (space.status === 'missing' && context !== undefined) reportKeyContextMissing(context);
   const map = space.keys;
+  defsByMap.set(map, space.defs);
   const involvedFiles = [...new Set([...mapFiles, ...space.files])];
 
   if (keyMapCache.size >= KEY_MAP_CACHE_MAX && !keyMapCache.has(cacheKey)) {

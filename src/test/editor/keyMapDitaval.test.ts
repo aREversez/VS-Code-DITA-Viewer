@@ -77,4 +77,15 @@ describe('buildKeyMap under a DITAVAL', () => {
     writeFileSync(ditaval, '<val><prop');
     assert.strictEqual(keyMap.buildKeyMap(topic, ditaval).get('product'), 'Console');
   });
+
+  it('tells apart two maps whose keys differ only in the resource they point to', () => {
+    const ref = (audience: string, href: string) => `<keydef keys="shared" audience="${audience}" href="${href}"/>`;
+    writeFileSync(join(root, 'guide.ditamap'), `<map>${ref('admin', 'admin.dita')}${ref('user', 'user.dita')}</map>`);
+    const plain = keyMap.buildKeyMap(topic);
+    const filtered = keyMap.buildKeyMap(topic, ditaval);
+    // Neither definition has text, so the values alone are equal.
+    assert.strictEqual(plain.get('shared'), filtered.get('shared'));
+    assert.strictEqual(keyMap.sameKeys(plain, filtered), false);
+    assert.strictEqual(keyMap.sameKeys(plain, plain), true);
+  });
 });
