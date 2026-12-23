@@ -1,7 +1,7 @@
 import * as assert from 'assert';
 import * as vscode from 'vscode';
 
-const EXTENSION_ID = 'dita-viewer.dita-viewer';
+const EXTENSION_ID = 'aREversez.dita-viewer';
 
 describe('extension activation', () => {
   it('activates without throwing', async () => {

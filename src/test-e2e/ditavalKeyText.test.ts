@@ -4,7 +4,7 @@ import * as fsp from 'fs/promises';
 import * as vscode from 'vscode';
 import { updateAndSettle } from './updateAndSettle';
 
-const EXTENSION_ID = 'dita-viewer.dita-viewer';
+const EXTENSION_ID = 'aREversez.dita-viewer';
 
 // dist/e2e/ditavalKeyText.test.js -> repo root is two levels up.
 const repoRoot = path.resolve(__dirname, '..', '..');

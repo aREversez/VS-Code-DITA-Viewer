@@ -139,12 +139,12 @@ const list = run(
 const installed = (list.stdout || '')
   .split(/\r?\n/)
   .map((line) => line.trim())
-  .filter((line) => line.toLowerCase().startsWith('dita-viewer.dita-viewer@'));
+  .filter((line) => line.toLowerCase().startsWith('areversez.dita-viewer@'));
 
 console.log('');
 if (installed.length) {
   console.log(`installed   : ${installed.join(', ')}`);
 } else {
-  console.warn('warning: dita-viewer not found in --list-extensions output.');
+  console.warn('warning: aREversez.dita-viewer not found in --list-extensions output.');
 }
 console.log('Now run "Developer: Reload Window" in VS Code to load the new build.');
