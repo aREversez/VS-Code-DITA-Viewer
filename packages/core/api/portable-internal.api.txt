@@ -25,8 +25,8 @@ RenderContext | interface | interface RenderContext { headingLevel: number; asWe
 STANDARD_TAG_TO_BASETYPE | const | const STANDARD_TAG_TO_BASETYPE: Record<string, string>
 TOPICREF_TAGS | const | const TOPICREF_TAGS: Set<string>
 TOPIC_RENDER_CACHE_MAX_BYTES | const | const TOPIC_RENDER_CACHE_MAX_BYTES: number
-TopicRenderInput | interface | interface TopicRenderInput { filePath: string; keyMap: Map<string, string>; asWebviewUri: (relPath: string) => string; headingLevel: number; keyScope?: string[][]; uiLanguage?: string; suppressIndexterm?: boolean; suppressDraftComment?: boolean; collectDependencies?: Set<string>; bookMembers?: ReadonlySet<string>; clickableExternalXrefs?: boolean; markConrefs?: boolean; refErrors?: boolean; refErrorTexts?: Partial<RefErrorTexts>; extraProfilingAttrs?: readonly string[]; }
-TopicRenderResult | interface | interface TopicRenderResult { html: string; title?: string; error?: string; }
+TopicRenderInput | interface | interface TopicRenderInput { filePath: string; keyMap: Map<string, string>; asWebviewUri: (relPath: string) => string; headingLevel: number; keyScope?: string[][]; uiLanguage?: string; suppressIndexterm?: boolean; suppressDraftComment?: boolean; collectDependencies?: Set<string>; bookMembers?: ReadonlySet<string>; clickableExternalXrefs?: boolean; markConrefs?: boolean; refErrors?: boolean; refErrorTexts?: Partial<RefErrorTexts>; extraProfilingAttrs?: readonly string[]; filter?: ProfileFilter; }
+TopicRenderResult | interface | interface TopicRenderResult { html: string; title?: string; error?: string; excluded?: boolean; }
 URL_RE | const | const URL_RE: RegExp
 URL_SCHEME_RE | const | const URL_SCHEME_RE: RegExp
 XNode | interface | interface XNode { tag: string; attrs: Record<string, string>; line: number; uid: number; children: XNode[]; parent?: XNode; text: string; }

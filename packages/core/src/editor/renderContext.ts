@@ -21,6 +21,7 @@
 //     collectDependencies also folds image reads into the dependency set.
 //   - suppressIndexterm: only the export path sets it.
 
+import type { ProfileFilter } from '../profiling';
 import { bindRuntimeMethods } from '../runtime';
 import { exists } from '../runtime/fs';
 import { resolve, relative, isAbsolute, dirname } from '../runtime/path';
@@ -101,6 +102,8 @@ export interface BuildRenderContextInput {
   suppressDraftComment?: boolean;
   /** See RenderContext.extraProfilingAttrs. */
   extraProfilingAttrs?: readonly string[];
+  /** Applied to every referenced file as it is read (makeFileCache). The caller prunes `ownRoot`. */
+  filter?: ProfileFilter;
   /** Book / docsite only: the set of files that make up the current book. */
   bookMembers?: ReadonlySet<string>;
   /**
@@ -175,7 +178,7 @@ export function buildRenderContext(input: BuildRenderContextInput): BuiltRenderC
   // One cache shared by all three resolvers. They routinely load the same
   // conref/title target; sharing avoids re-parsing it and gives a single
   // place to read back the complete set of files this render touched.
-  const fileCache = makeFileCache(docDir);
+  const fileCache = makeFileCache(docDir, input.filter);
   const conrefResolver = makeConrefResolver(docDir, ownRoot, fileCache);
   const conrefRangeResolver = makeConrefRangeResolver(docDir, ownRoot, fileCache);
   const fileTitleResolver = makeFileTitleResolver(docDir, fileCache);

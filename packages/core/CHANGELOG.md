@@ -13,6 +13,10 @@ Releases before 0.6.0 are recorded in the git history and the tags `core-0.2.1` 
 
 ## Unreleased
 
+### Added
+
+- `filter` in `TopicXmlRenderInput` (`renderTopicXml`): what it excludes is left out of the topic and of every file the topic references, so no `conref`, `conkeyref` or title lookup can reach it. A topic whose root is excluded gives empty `html` and `excluded: true`. Without a filter nothing changes.
+
 ### Output
 
 - A key map built with a filter no longer takes a key's text from an excluded `<topicmeta>`, `<keywords>` or `<keyword>` inside a definition it keeps.

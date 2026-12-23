@@ -398,6 +398,12 @@ export function profileGroups(valueSets: Iterable<ProfileValues>, hidden: Iterab
     .map(([att, set]) => ({ att, values: [...set].sort((a, b) => a.localeCompare(b)) }));
 }
 
+/** True when the filter leaves out this element itself, going by its own attributes. */
+export function excludesElement(node: DitaNode, filter: ProfileFilter | undefined): boolean {
+  if (isEmptyFilter(filter)) return false;
+  return isExcluded(profileValuesOf(node.attributes, ditavalProfileAttrs(filter?.ditaval)), filter);
+}
+
 /**
  * Remove from a parsed map every element the filter leaves out, with
  * everything below it: a topicref filtered out takes its sub-topics with it.

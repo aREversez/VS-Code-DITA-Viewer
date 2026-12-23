@@ -10,6 +10,7 @@ import { utf8ByteLength } from '../utf8';
 import { stateSlot } from '../runtime';
 import type { WalkEntry } from '../language/referenceableFiles';
 import { DitaNode } from '../parser/domTypes';
+import { excludesElement, pruneExcluded, type ProfileFilter } from '../profiling';
 import { parseDita, preprocessEntities } from '../parser/ditaParser';
 import { renderDocument } from '../render/renderer';
 import type { RefErrorTexts } from '../render/refErrorTexts';
@@ -105,12 +106,20 @@ export interface TopicRenderInput {
   refErrorTexts?: Partial<RefErrorTexts>;
   /** See RenderContext.extraProfilingAttrs. Part of renderTopicCached's cache key. */
   extraProfilingAttrs?: readonly string[];
+  /**
+   * Leave out what this filter excludes, in the topic and in every file it references. For a host that wants
+   * a filtered build; the previews stamp and hide instead. Not part of renderTopicCached's cache key, so
+   * renderTopicCached does not take it.
+   */
+  filter?: ProfileFilter;
 }
 
 export interface TopicRenderResult {
   html: string;
   title?: string;
   error?: string;
+  /** True when the filter excludes the whole topic: `html` is then empty. */
+  excluded?: boolean;
 }
 
 /**
@@ -178,6 +187,8 @@ export interface TopicXmlRenderInput {
   keyScope?: string[][];
   /** See TopicRenderInput.extraProfilingAttrs. */
   extraProfilingAttrs?: readonly string[];
+  /** See TopicRenderInput.filter. */
+  filter?: ProfileFilter;
 }
 
 /**
@@ -189,6 +200,8 @@ export interface ParsedTopicResult {
   html: string;
   title?: string;
   error?: string;
+  /** See TopicRenderResult.excluded. */
+  excluded?: boolean;
 }
 
 
@@ -208,11 +221,13 @@ function resourceUrlResolver(docDir: string, toResourceUrl: ((absPath: string) =
  * the title and the parsed document, or an `error`.
  */
 export function renderTopicXml(input: TopicXmlRenderInput): ParsedTopicResult {
-  const { xml, docDir, keyMap, headingLevel, uiLanguage, suppressIndexterm, suppressDraftComment, collectDependencies, bookMembers, clickableExternalXrefs, docFile, markConrefs, refErrors, refErrorTexts, keyScope, extraProfilingAttrs } = input;
+  const { xml, docDir, keyMap, headingLevel, uiLanguage, suppressIndexterm, suppressDraftComment, collectDependencies, bookMembers, clickableExternalXrefs, docFile, markConrefs, refErrors, refErrorTexts, keyScope, extraProfilingAttrs, filter } = input;
   const asWebviewUri = input.asWebviewUri ?? resourceUrlResolver(docDir, input.toResourceUrl);
   try {
     const preprocessedXml = preprocessEntities(xml);
     const ditaDoc = parseDita(preprocessedXml);
+    if (excludesElement(ditaDoc.root, filter)) return { html: '', excluded: true };
+    pruneExcluded(ditaDoc.root, filter);
     const titleMap = buildTitleMap(ditaDoc.root);
 
     // Resolvers, note/index labels and image dimensions are assembled by the
@@ -239,6 +254,7 @@ export function renderTopicXml(input: TopicXmlRenderInput): ParsedTopicResult {
       refErrorTexts,
       keyScope,
       extraProfilingAttrs,
+      filter,
     });
 
     const html = renderDocument(ditaDoc.root, ctx);
@@ -259,7 +275,7 @@ export function renderTopicXml(input: TopicXmlRenderInput): ParsedTopicResult {
 }
 
 export function renderTopicToHtml(input: TopicRenderInput): TopicRenderResult {
-  const { filePath, keyMap, asWebviewUri, headingLevel, uiLanguage, suppressIndexterm, suppressDraftComment, collectDependencies, bookMembers, clickableExternalXrefs, markConrefs, refErrors, refErrorTexts, keyScope, extraProfilingAttrs } = input;
+  const { filePath, keyMap, asWebviewUri, headingLevel, uiLanguage, suppressIndexterm, suppressDraftComment, collectDependencies, bookMembers, clickableExternalXrefs, markConrefs, refErrors, refErrorTexts, keyScope, extraProfilingAttrs, filter } = input;
   try {
     if (!exists(filePath)) {
       return { html: '', error: `File not found: ${filePath}` };
@@ -286,8 +302,9 @@ export function renderTopicToHtml(input: TopicRenderInput): TopicRenderResult {
       refErrorTexts,
       keyScope,
       extraProfilingAttrs,
+      filter,
     });
-    return { html: result.html, title: result.title, error: result.error };
+    return { html: result.html, title: result.title, error: result.error, ...(result.excluded ? { excluded: true } : {}) };
   } catch (err) {
     const message = err instanceof Error ? err.message : String(err);
     return { html: '', error: `Error rendering ${filePath}: ${message}` };

@@ -9,6 +9,7 @@
 // expandDitamapRefs). renderContext, keySpace and ditaRenderUtils now all sit
 // ABOVE this module; nothing below reaches back up. Behaviour is unchanged --
 // this is a pure move of code lifted verbatim from ditaRenderUtils.ts.
+import { excludesElement, pruneExcluded, type ProfileFilter } from '../profiling';
 import { exists, readHead, stat } from '../runtime/fs';
 import { bindRuntime, bindRuntimeMethods, stateSlot } from '../runtime';
 import { isReadAllowed } from '../pathContainment';
@@ -229,7 +230,12 @@ export interface NodeOrigin {
   root: DitaNode;
 }
 
-export function makeFileCache(docDir: string) {
+/**
+ * `filter` prunes every file as it is parsed, so what it excludes cannot be reached by any reference:
+ * not as a target, not from inside an excluded ancestor, not by its title. A file whose root is
+ * excluded reads as missing.
+ */
+export function makeFileCache(docDir: string, filter?: ProfileFilter) {
   const cache = new Map<string, DitaNode | undefined>();
   // Which file each resolved target element came from. A reference chain
   // (A -> B -> C) needs it: B's own conref is relative to B's file, and a
@@ -270,8 +276,10 @@ export function makeFileCache(docDir: string) {
       const doc = /\.ditamap$/i.test(absPath)
         ? parseDitamap(preprocessEntities(content))
         : parseDita(preprocessEntities(content));
-      cache.set(absPath, doc.root);
-      return doc.root;
+      const root = excludesElement(doc.root, filter) ? undefined : doc.root;
+      if (root) pruneExcluded(root, filter);
+      cache.set(absPath, root);
+      return root;
     } catch {
       cache.set(absPath, undefined);
       return undefined;
