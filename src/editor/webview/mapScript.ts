@@ -15,7 +15,7 @@ import { getBookSearchScript } from '../bookSearchIndex';
 import { sharedWebviewStrings } from '../webviewL10n';
 import { getConrefJumpScript } from './conrefJumpScript';
 import { getContentSwapRefreshScript } from './contentSwapScript';
-import { MSG_BOOK_SEARCH, MSG_BOOK_SEARCH_RESULTS, MSG_CHOOSE_DITAVAL, MSG_CLEAR_DITAVAL, MSG_NAV_CONTEXT, MSG_OPEN_CONREF_TARGET, MSG_OPEN_TOPIC_SOURCE, MSG_PATCH_CONTENT, MSG_REQUEST_FULL_RENDER, MSG_SET_DITAVAL, MSG_SET_FONT_PREFS, MSG_SET_ACTIVE_SITE_PAGE, MSG_SET_NAV_COLLAPSED, MSG_SET_REVERSE_SYNC, MSG_SET_SOURCE_FOLLOW, MSG_SET_TAG_TOOLTIPS, MSG_SET_TEMPLATE, MSG_SET_WIDTH_SELECTION, MSG_SWITCH_MODE, MSG_SWITCH_SITE_PAGE, MSG_UPDATE_CONTENT, MSG_UPDATE_SIDEBAR } from '../mapMessages';
+import { MSG_BOOK_SEARCH, MSG_BOOK_SEARCH_RESULTS, MSG_CHOOSE_DITAVAL, MSG_CLEAR_DITAVAL, MSG_NAV_CONTEXT, MSG_OPEN_CONREF_TARGET, MSG_OPEN_TOPIC_SOURCE, MSG_PATCH_CONTENT, MSG_REQUEST_FULL_RENDER, MSG_SET_DITAVAL, MSG_SET_FONT_PREFS, MSG_SET_ACTIVE_SITE_PAGE, MSG_SET_MAP_TITLE, MSG_SET_NAV_COLLAPSED, MSG_SET_REVERSE_SYNC, MSG_SET_SOURCE_FOLLOW, MSG_SET_TAG_TOOLTIPS, MSG_SET_TEMPLATE, MSG_SET_WIDTH_SELECTION, MSG_SWITCH_MODE, MSG_SWITCH_SITE_PAGE, MSG_UPDATE_CONTENT, MSG_UPDATE_SIDEBAR } from '../mapMessages';
 
 export function getMapWebviewScript(
   templateOptions: ReadonlyArray<{ value: string; label: string }>,
@@ -424,8 +424,33 @@ export function getMapWebviewScript(
   // mode button inside it) never leaves the page. The element-binding scripts
   // (resizer, scroll-sync, book search, deferred site-nav init) re-run over the
   // new DOM via the ditamap:stage event dispatched at the end.
+  // Keeps the persistent chrome in step with a map title whose keyref resolved
+  // differently after an in-place content update (e.g. choosing a DITAVAL):
+  // no full reload means window.__mapTitle, the topbar title and any template /
+  // webhelp title element would otherwise keep the old text. Elements are
+  // marked data-map-title by the host only when their template actually uses
+  // the {title} placeholder, so a custom literal title is left alone.
+  function applyMapTitle(title) {
+    if (typeof title !== 'string') return;
+    var oldTitle = typeof window.__mapTitle === 'string' ? window.__mapTitle : '';
+    window.__mapTitle = title;
+    var barTitle = document.querySelector('#__topbar .topbar-title');
+    if (barTitle) {
+      barTitle.textContent = title;
+      barTitle.title = title;
+    }
+    var marked = document.querySelectorAll('[data-map-title]');
+    for (var i = 0; i < marked.length; i++) {
+      var el = marked[i];
+      var text = el.textContent || '';
+      if (oldTitle && text.indexOf(oldTitle) !== -1) el.textContent = text.split(oldTitle).join(title);
+      else el.textContent = title;
+    }
+  }
+
   function applyModeStage(stage) {
     currentMode = stage.mode;
+    if (typeof stage.mapTitle === 'string') window.__mapTitle = stage.mapTitle;
     if (typeof updateModeLabel === 'function') updateModeLabel();
     // Re-enable the mode button now that the stage it was waiting on has
     // actually landed (see the disabled/debounce comment in
@@ -612,6 +637,8 @@ export function getMapWebviewScript(
       // applied in place by applyModeStage (see above) rather than a reload,
       // which is what keeps the toolbar from flashing out and back on a switch.
       applyModeStage(e.data.stage);
+    } else if (e.data.type === '${MSG_SET_MAP_TITLE}') {
+      applyMapTitle(e.data.title);
     }
   });
 })();

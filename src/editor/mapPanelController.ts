@@ -6,7 +6,7 @@ import { MapMode, MapViewState, nextMapViewState } from './mapViewState';
 import { diffSiteRender, SiteRender } from './siteRender';
 import { dependsOn, trackSourceReads } from '@dita-viewer/core/internal';
 import { affectsPanel } from './sourceOverlaySync';
-import { MSG_PATCH_CONTENT, MSG_SET_ACTIVE_SITE_PAGE, MSG_SWITCH_MODE, MSG_UPDATE_CONTENT, MSG_UPDATE_SIDEBAR } from './mapMessages';
+import { MSG_PATCH_CONTENT, MSG_SET_ACTIVE_SITE_PAGE, MSG_SET_MAP_TITLE, MSG_SWITCH_MODE, MSG_UPDATE_CONTENT, MSG_UPDATE_SIDEBAR } from './mapMessages';
 import type { GeneratedMapHtml, RenderedMapContent, SiteManifestCache } from './mapRenderTypes';
 
 // The per-panel state of one map preview, and the rules for what a render, an
@@ -128,6 +128,11 @@ export class MapPanelController {
   // Reset by every full render: whatever it just put in the DOM IS the
   // baseline the next edit's comparison must be against.
   private lastBookSidebarTreeHtml: string | undefined;
+  // The map title currently shown in the persistent chrome (topbar/template
+  // header/webhelp header). Content-only updates diff against it so a title
+  // driven by a keyref (e.g. changed by choosing a DITAVAL) is pushed to the
+  // webview without a full reload.
+  private lastMapTitle: string | undefined;
 
   constructor(
     private readonly host: MapPanelHost,
@@ -416,6 +421,7 @@ export class MapPanelController {
     // on the error page, where there is no book sidebar at all) is what the
     // next postContentUpdate must diff against.
     this.lastBookSidebarTreeHtml = rendered.sidebarTreeHtml;
+    this.lastMapTitle = rendered.mapTitle;
     // Site mode may have fallen back to the manifest's first entry (no hint
     // yet, or the hint no longer names a topic this map has) -- adopt whatever
     // it actually rendered, so the next page-switch click and the next full
@@ -521,6 +527,7 @@ export class MapPanelController {
     }
     this.currentSitePage = rendered.resolvedSitePage;
     this.siteManifestCache = { manifest: rendered.siteManifest, keyMap: rendered.siteKeyMap, bookMembers: rendered.siteBookMembers };
+    this.postMapTitleIfChanged(rendered.mapTitle);
     this.dependencies = rendered.files;
     this.pageDependencies = rendered.pageFiles;
     const next = { sidebarTreeHtml: rendered.sidebarTreeHtml, pageHtml: rendered.html };
@@ -544,6 +551,12 @@ export class MapPanelController {
    * to receive the message. Site mode does its own thing for a source edit, see
    * refreshSiteInPlace.
    */
+  private postMapTitleIfChanged(title: string | undefined): void {
+    if (title === undefined || title === this.lastMapTitle) return;
+    this.lastMapTitle = title;
+    this.host.post({ type: MSG_SET_MAP_TITLE, title });
+  }
+
   private postContentUpdate(): void {
     if (this.disposed) return;
     if (escalateAfterFailure(this.pageIsError, 'content') === 'full') {
@@ -575,6 +588,7 @@ export class MapPanelController {
       return;
     }
     this.dependencies = result.files;
+    this.postMapTitleIfChanged(result.mapTitle);
     const parts = result.parts;
     // Tree mode produces no parts and keeps sending its whole (small) content
     // div, exactly as before.

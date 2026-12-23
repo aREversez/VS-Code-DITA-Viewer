@@ -848,6 +848,7 @@ export class MapViewerProvider implements vscode.CustomTextEditorProvider {
         // re-parses from document.getText() for postSitePageUpdate's
         // benefit, where there is no already-parsed mapDoc to hand it).
         const { keyMap, manifest, bookMembers } = this.buildSiteManifestFromParsedMap(mapDoc.root, document, docDir);
+        const mapTitle = mapTitleFromXml(document.getText(), basename(document.fileName), (k) => keyMap.get(k));
         const navigable = siteNavigableEntries(manifest);
         if (navigable.length === 0) {
           return { error: vscode.l10n.t('This map has no topics to show in site view.') };
@@ -884,7 +885,7 @@ export class MapViewerProvider implements vscode.CustomTextEditorProvider {
           // manifest/keyMap/bookMembers go back to the caller too (see the
           // non-home return below for why); pageFiles is empty rather than
           // tracked -- the home page reads no topic file of its own.
-          return { html: homeHtml, sidebarHtml, sidebarTreeHtml, resolvedSitePage, siteManifest: manifest, siteKeyMap: keyMap, siteBookMembers: bookMembers, pageFiles: new Set() };
+          return { html: homeHtml, sidebarHtml, sidebarTreeHtml, resolvedSitePage, siteManifest: manifest, siteKeyMap: keyMap, siteBookMembers: bookMembers, pageFiles: new Set(), mapTitle };
         }
         const pageTracked = trackSourceReads(() => this.renderSiteTopicContent(resolvedSitePage, webview, keyMap, bookMembers, sitePageKeyScope(manifest, resolvedSitePage), extraProfilingAttrsForDocument(this.context.globalState, document.uri)));
         const topic = pageTracked.result;
@@ -895,7 +896,7 @@ export class MapViewerProvider implements vscode.CustomTextEditorProvider {
         // un-navtitled topic's <title> off disk, and rebuilding the book
         // membership set on every single click -- see that function's own
         // comment.
-        return { html: topic.html, sidebarHtml, sidebarTreeHtml, resolvedSitePage, siteManifest: manifest, siteKeyMap: keyMap, siteBookMembers: bookMembers, pageFiles: pageTracked.files };
+        return { html: topic.html, sidebarHtml, sidebarTreeHtml, resolvedSitePage, siteManifest: manifest, siteKeyMap: keyMap, siteBookMembers: bookMembers, pageFiles: pageTracked.files, mapTitle };
       }
 
       let content: string;
@@ -906,6 +907,8 @@ export class MapViewerProvider implements vscode.CustomTextEditorProvider {
       let parts: BookPart[] | undefined;
       let sidebarHtml: string | undefined;
       let sidebarTreeHtml: string | undefined;
+      // Resolve <ph keyref="..."/> etc. in the map title and navtitles
+      const keyMap = this.keyMapFor(document);
       if (mode === 'book') {
         const book = this.collectBookParts(mapDoc.root, document, webview, docDir, webhelp);
         parts = book.parts;
@@ -913,8 +916,6 @@ export class MapViewerProvider implements vscode.CustomTextEditorProvider {
         sidebarTreeHtml = book.sidebarTreeHtml;
         content = wrapBookParts(parts);
       } else {
-        // Resolve <ph keyref="..."/> etc. in the map title and navtitles
-        const keyMap = this.keyMapFor(document);
         content = renderMapDocument(mapDoc.root, {
           docDir,
           resolveKey: (k) => keyMap.get(k),
@@ -923,7 +924,8 @@ export class MapViewerProvider implements vscode.CustomTextEditorProvider {
           extraProfilingAttrs: extraProfilingAttrsForDocument(this.context.globalState, document.uri),
         });
       }
-      return { html: content, parts, sidebarHtml, sidebarTreeHtml };
+      const mapTitle = mapTitleFromXml(document.getText(), basename(document.fileName), (k) => keyMap.get(k));
+      return { html: content, parts, sidebarHtml, sidebarTreeHtml, mapTitle };
     } catch (err) {
       const message = err instanceof Error ? err.message : String(err);
       return { error: message };
@@ -1011,8 +1013,7 @@ export class MapViewerProvider implements vscode.CustomTextEditorProvider {
       : '';
     const templateStyle = `<style id="dita-template-style">\n${templateCss}\n</style>`;
     const templateBody = templateBodyAttrs(template);
-    const titleKeys = this.keyMapFor(document);
-    const mapTitle = mapTitleFromXml(document.getText(), basename(document.fileName), (k) => titleKeys.get(k));
+    const mapTitle = result.mapTitle ?? mapTitleFromXml(document.getText(), basename(document.fileName), (k) => this.keyMapFor(document).get(k));
     const mapTitleJson = escapeJson(JSON.stringify(mapTitle));
     const chrome = renderChrome(
       template,
@@ -1114,6 +1115,7 @@ ${shell.html}
       siteBookMembers: result.siteBookMembers,
       files: result.files,
       pageFiles: result.pageFiles,
+      mapTitle,
       // What site mode now has in the webview, the baseline the next
       // in-place refresh is diffed against (siteRender.ts).
       siteRender: mode === 'site' && result.sidebarTreeHtml !== undefined
@@ -1131,6 +1133,7 @@ ${shell.html}
         selectedTemplate: template?.id ?? '',
         shellHtml: shell.html,
         isShell: shell.bodyClass.includes('site-shell') || shell.bodyClass.includes('wh_topic_page'),
+        mapTitle,
       },
     };
   }

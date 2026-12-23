@@ -31,7 +31,7 @@ function renderLinks(links: readonly TemplateLink[]): string {
 export function renderTemplateHeader(h: TemplateHeader, ctx: { title: string; year: number }, toUri: (abs: string) => string): string {
   const logo = h.logo ? `<img class="tpl-logo" src="${escapeAttribute(toUri(h.logo))}" alt="">` : '';
   const title = h.title !== undefined ? h.title : '{title}';
-  const titleHtml = title ? `<span class="tpl-title">${escapeText(fillPlaceholders(title, ctx))}</span>` : '';
+  const titleHtml = title ? `<span class="tpl-title"${title.includes('{title}') ? ' data-map-title' : ''}>${escapeText(fillPlaceholders(title, ctx))}</span>` : '';
   const tagline = h.tagline ? `<span class="tpl-tagline">${escapeText(fillPlaceholders(h.tagline, ctx))}</span>` : '';
   const style = h.banner ? ` style="background-image:url(&quot;${escapeAttribute(cssUrlSafe(toUri(h.banner)))}&quot;)"` : '';
   const cls = h.banner ? 'tpl-header tpl-header--banner' : 'tpl-header';
@@ -40,7 +40,7 @@ export function renderTemplateHeader(h: TemplateHeader, ctx: { title: string; ye
 
 export function renderTemplateFooter(f: TemplateFooter, ctx: { title: string; year: number }, toUri: (abs: string) => string): string {
   const logo = f.logo ? `<img class="tpl-logo tpl-logo--footer" src="${escapeAttribute(toUri(f.logo))}" alt="">` : '';
-  const text = f.text ? `<span class="tpl-footer-text">${escapeText(fillPlaceholders(f.text, ctx))}</span>` : '';
+  const text = f.text ? `<span class="tpl-footer-text"${f.text.includes('{title}') ? ' data-map-title' : ''}>${escapeText(fillPlaceholders(f.text, ctx))}</span>` : '';
   return `<footer class="tpl-footer"><div class="tpl-footer-brand">${logo}${text}</div>${renderLinks(f.links)}</footer>`;
 }
 

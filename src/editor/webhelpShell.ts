@@ -64,7 +64,7 @@ export interface WebhelpShellParts {
  */
 export function buildWebhelpShell(p: WebhelpShellParts): { bodyClass: string; html: string } {
   const logo = p.logoUri ? `<span class="wh_logo"><img src="${escapeAttribute(p.logoUri)}" alt=""></span>` : '';
-  const title = `<span class="wh_publication_title">${escapeText(p.publicationTitle ?? '')}</span>`;
+  const title = `<span class="wh_publication_title" data-map-title>${escapeText(p.publicationTitle ?? '')}</span>`;
   const header =
     `<header class="wh_header"><div class="wh_header_flex_container">` +
     `${logo}${title}<ul class="wh_top_menu"></ul>` +
