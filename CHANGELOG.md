@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## 1.0.13 (2026-12-24)
+
 ### Fixes
 
 - **The navigation added to DITA-OT output follows the chosen DITAVAL.** DITA-OT filtered its pages, but the sidebar, previous/next buttons and map title added around them were built from the unfiltered source map, so they could list excluded topics and show excluded titles and key text. They now apply the same file.
