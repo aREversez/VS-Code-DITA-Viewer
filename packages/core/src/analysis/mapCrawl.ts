@@ -76,6 +76,9 @@ export async function crawlMaps(rootMaps: string[], host: AnalysisHost, opts: Cr
    * extends it instead of cloning it. */
   const keyDefIndex = new Map<string, KeyDef>();
   const seenTopics = new Set<string>();
+  /** What a map element was recorded as (by file + scan uid), so that a later visit of its map
+   * under a publishing role can take `resourceOnly` back. */
+  const mapElements = new Map<string, { ref?: Reference; use?: KeyUse }>();
   const subjects = createSubjectSchemeCollector((n) => !!opts.filter?.excludes(n.attrs));
   const profilingAttrs = [...PROFILING_ATTRS, ...(opts.extraProfilingAttributes ?? [])];
   const topicQueue: Array<{ path: string; inherited: Map<string, string[]> }> = [];
@@ -176,7 +179,7 @@ export async function crawlMaps(rootMaps: string[], host: AnalysisHost, opts: Cr
   }
 
   // ── Maps ──
-  async function crawlMap(mapPath: string, chain: string[], from?: Location, outerScopes: string[][] = [[]], refScopes: string[] = [], replay = false): Promise<void> {
+  async function crawlMap(mapPath: string, chain: string[], from?: Location, outerScopes: string[][] = [[]], refScopes: string[] = [], replay = false, resourceOnly = false): Promise<void> {
     const key = norm(mapPath);
     // A map reached again through a different key scope is a second instance of it: its
     // key definitions are in effect in both scopes, since a qualified name resolves through
@@ -185,12 +188,15 @@ export async function crawlMaps(rootMaps: string[], host: AnalysisHost, opts: Cr
     // The scope the reference sits in and the names it adds are compared apart, and a root map apart
     // from a referenced one: the names on the map's own root element join the latter two differently.
     const scopeSig = `${from ? 'ref' : 'root'} ${outerScopes.map((c) => c.join('/')).sort().join('|')} ${[...refScopes].sort().join('|')}`;
+    // The processing role a map is reached under is part of the visit: one publishing reference is
+    // enough to publish it, so a normal visit after resource-only ones is not skipped.
+    const visit = `${scopeSig} ${resourceOnly}`;
     const seenScopes = seenMaps.get(key);
     if (seenScopes) {
-      if (seenScopes.has(scopeSig)) return;
-      seenScopes.add(scopeSig);
+      if (seenScopes.has(visit) || seenScopes.has(`${scopeSig} false`)) return;
+      seenScopes.add(visit);
       replay = true;
-    } else seenMaps.set(key, new Set([scopeSig]));
+    } else seenMaps.set(key, new Set([visit]));
     const loaded = await load(mapPath, from);
     if (!loaded) return;
     const root = loaded.root;
@@ -224,7 +230,7 @@ export async function crawlMaps(rootMaps: string[], host: AnalysisHost, opts: Cr
       }
     }
     const ctx: MapCtx = {
-      file: mapPath, scopeChains, resourceOnly: false, inReltable: false, profile: new Map(), replay,
+      file: mapPath, scopeChains, resourceOnly, inReltable: false, profile: new Map(), replay,
     };
     for (const c of root.children) await walkMapNode(c, ctx, chain.concat(key));
   }
@@ -271,6 +277,12 @@ export async function crawlMaps(rootMaps: string[], host: AnalysisHost, opts: Cr
     const procRole = n.attrs['processing-role'];
     const resourceOnly = procRole === 'resource-only' || (isKeydef && procRole !== 'normal') || ctx.resourceOnly;
     localCtx.resourceOnly = procRole === 'normal' ? false : resourceOnly;
+    const elementId = `${norm(ctx.file)}\u0000${n.uid}`;
+    if (ctx.replay && !localCtx.resourceOnly) {
+      const recorded = mapElements.get(elementId);
+      if (recorded?.ref) recorded.ref.resourceOnly = false;
+      if (recorded?.use) recorded.use.resourceOnly = false;
+    }
 
     // A keyref on a map element is a reference to whatever the key resolves
     // to. Resolution happens once every map is crawled (a definition may live
@@ -288,6 +300,7 @@ export async function crawlMaps(rootMaps: string[], host: AnalysisHost, opts: Cr
         inReltable: localCtx.inReltable, copyTo: n.attrs['copy-to'],
       };
       result.keyUses.push(mapKeyUse);
+      mapElements.set(elementId, { use: mapKeyUse });
     }
 
     // Cascade profiling attributes from this topicref to descendants and to its topic.
@@ -360,12 +373,12 @@ export async function crawlMaps(rootMaps: string[], host: AnalysisHost, opts: Cr
       const kind: RefKind = isKeydef ? 'keydef' : isMapHref(n, href) ? 'mapref' : 'topicref';
       if (!isRelInner || isMapTag(n)) {
         if (ctx.replay) {
-          // A replay follows a nested map for its keys only, not for its references.
+          // A replay follows a nested map for its keys and its processing role, not for new references.
           const target = href.split('#')[0];
           if (kind === 'mapref' && target && n.attrs['scope'] !== 'external' && !URL_RE.test(href)) {
             const resolved = resolve(dirname(ctx.file), decodeHrefPart(target));
             if (!chain.includes(norm(resolved))) {
-              await crawlMap(resolved, chain, { file: ctx.file, line: n.line }, ctx.scopeChains, scopeNames(n.attrs['keyscope']), true);
+              await crawlMap(resolved, chain, { file: ctx.file, line: n.line }, ctx.scopeChains, scopeNames(n.attrs['keyscope']), true, localCtx.resourceOnly);
             }
           }
           if (kind === 'mapref') followedMap = true;
@@ -374,13 +387,14 @@ export async function crawlMaps(rootMaps: string[], host: AnalysisHost, opts: Cr
             resourceOnly: localCtx.resourceOnly, inReltable: localCtx.inReltable, inMap: true, scopeChains,
           });
           if (mapKeyUse) mapKeyUse.fallbackRef = ref;
+          mapElements.set(elementId, { ref, use: mapKeyUse });
           if (ref.target && !ref.remote) {
             const tkey = norm(ref.target);
             if (kind === 'mapref') {
               // A target already on the crawl path closes a cycle: report it where it
               // closes (Oxygen names the map that points back, not every member).
               if (chain.includes(tkey)) result.recursiveRefs.push({ file: ctx.file, line: n.line, href });
-              else await crawlMap(ref.target, chain, ref, ctx.scopeChains, scopeNames(n.attrs['keyscope']));
+              else await crawlMap(ref.target, chain, ref, ctx.scopeChains, scopeNames(n.attrs['keyscope']), false, localCtx.resourceOnly);
               followedMap = true;
             } else if (ref.dita && n.attrs['format'] !== 'ditamap') {
               if (kind === 'topicref') noteTopicScope(ref.target, scopeChains);

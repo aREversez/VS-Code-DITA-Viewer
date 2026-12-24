@@ -1849,3 +1849,61 @@ describe('completeness: xref and link fragments (test-dita-docs corpus)', () => 
     );
   });
 });
+
+describe('crawl: processing-role through a map reference', () => {
+  const map = (body: string): string => `<map>${body}</map>`;
+  const ref = (href: string, role?: string): string => `<mapref href="${href}"${role === undefined ? '' : ` processing-role="${role}"`}/>`;
+  const RO = 'resource-only';
+
+  /** Whether each topicref to `topic` is resource-only, one entry per reference. */
+  async function roles(files: Record<string, string>, topic = 't.dita'): Promise<boolean[]> {
+    const crawl = await crawlMaps([P('root.ditamap')], makeHost(files));
+    return crawl.refs.filter((r) => r.kind === 'topicref' && r.target === P(topic)).map((r) => r.resourceOnly);
+  }
+
+  it('reaches the topics of a resource-only submap, and of the maps that submap references', async () => {
+    const files = {
+      'root.ditamap': map(ref('sub.ditamap', RO)),
+      'sub.ditamap': map(ref('deep.ditamap')),
+      'deep.ditamap': map('<topicref href="t.dita"/>'),
+      't.dita': topic('t', ''),
+    };
+    assert.deepStrictEqual(await roles(files), [true]);
+  });
+
+  it('is reset by processing-role="normal" inside the submap', async () => {
+    const files = {
+      'root.ditamap': map(ref('sub.ditamap', RO)),
+      'sub.ditamap': map('<topicref href="t.dita" processing-role="normal"/>'),
+      't.dita': topic('t', ''),
+    };
+    assert.deepStrictEqual(await roles(files), [false]);
+  });
+
+  for (const [order, first, second] of [['before', RO, undefined], ['after', undefined, RO]] as const) {
+    it(`publishes a map that is also referenced normally, ${order} the normal reference`, async () => {
+      const files = {
+        'root.ditamap': map(ref('sub.ditamap', first) + ref('sub.ditamap', second)),
+        'sub.ditamap': map(ref('deep.ditamap')),
+        'deep.ditamap': map('<keydef keys="k" href="t.dita" processing-role="normal"/><topicref href="u.dita"/><topicref keyref="k"/>'),
+        't.dita': topic('t', ''),
+        'u.dita': topic('u', ''),
+      };
+      assert.deepStrictEqual(await roles(files, 'u.dita'), [false]);
+      assert.deepStrictEqual(await roles(files), [false]);
+    });
+  }
+
+  it('reports a link into a topic that only a resource-only submap references', async () => {
+    const issues = await check(
+      {
+        'root.ditamap': map('<topicref href="a.dita"/>' + ref('sub.ditamap', RO)),
+        'sub.ditamap': map('<topicref href="t.dita"/>'),
+        'a.dita': topic('a', '<p><xref href="t.dita"/></p>'),
+        't.dita': topic('t', ''),
+      },
+      { checkNonDita: true },
+    );
+    assert.strictEqual(issues.filter((i) => i.category === 'resource-only-target').length, 1);
+  });
+});

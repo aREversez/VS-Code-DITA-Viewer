@@ -19,6 +19,7 @@ Releases before 0.6.0 are recorded in the git history and the tags `core-0.2.1` 
 
 ### Output
 
+- `crawlMaps`: `processing-role="resource-only"` on a reference to a map now applies to what that map references, and to the maps it references in turn (DITA 1.3). Their references had `resourceOnly: false`, so those topics counted as published: `resource-only-target` missed links into them, and `unreferenced-reusable` did not look in them. An explicit `processing-role="normal"` still resets the role, and a map that is also referenced normally stays published.
 - A key map built with a filter no longer takes a key's text from an excluded `<topicmeta>`, `<keywords>` or `<keyword>` inside a definition it keeps.
 
 ## 1.6.0 - 2026-12-22
