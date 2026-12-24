@@ -3,7 +3,7 @@ import * as path from 'path';
 import * as fsp from 'fs/promises';
 import * as vscode from 'vscode';
 
-const EXTENSION_ID = 'dita-viewer.dita-viewer';
+const EXTENSION_ID = 'aREversez.dita-viewer';
 
 // dist/e2e/rename.test.js -> repo root is two levels up.
 const repoRoot = path.resolve(__dirname, '..', '..');

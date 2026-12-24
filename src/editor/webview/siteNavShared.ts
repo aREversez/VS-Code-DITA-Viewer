@@ -188,6 +188,68 @@ export function getSiteNavKeyboardScript(): string {
 }
 
 /**
+ * Scrolls the sidebar so the active row is where the reader can see it.
+ *
+ * The old way was `link.scrollIntoView({ block: 'nearest' })` on a page switch,
+ * and nothing at all when a page opened: "Locate in Map" into a map with hundreds
+ * of rows showed the right page and a sidebar still sitting at the top, with the
+ * highlighted row hundreds of rows below the fold. Where `nearest` did scroll, it
+ * stopped at the edge of the scroll container -- under the sticky search box
+ * (bookSearchIndex.ts), which covers the first rows of the viewport.
+ *
+ * siteNavRevealDelta is the decision, a pure function over rectangles so the unit
+ * tests run the code the page runs: nothing when the row is fully visible below
+ * whatever covers the top of the scroller, otherwise the row is centred in the
+ * visible part (a row taller than that is aligned to its top). revealSiteNavRow is
+ * the glue: it finds the scroller (the nearest ancestor that really scrolls --
+ * `.site-nav` in own mode, `#wh_publication_toc` in webhelp mode), measures the
+ * sticky search box, and scrolls THAT scroller only, never the page. It also opens
+ * collapsed ancestors (expandSiteNavAncestorsOf) so a caller cannot forget to.
+ * A hidden sidebar (zero height) is left alone.
+ */
+export function getSiteNavRevealScript(): string {
+  return `
+  // All arguments are viewport coordinates. coverBottom is the lower edge of
+  // whatever sticks to the top of the scroller (the search box), or the
+  // scroller's own top when nothing does. Returns how far to scroll down
+  // (negative: up) to make the row visible; 0 when it already is.
+  function siteNavRevealDelta(rowTop, rowBottom, viewTop, viewBottom, coverBottom) {
+    var visibleTop = Math.max(viewTop, coverBottom);
+    if (viewBottom <= visibleTop) return 0;
+    if (rowTop >= visibleTop && rowBottom <= viewBottom) return 0;
+    if (rowBottom - rowTop >= viewBottom - visibleTop) return rowTop - visibleTop;
+    return (rowTop + rowBottom) / 2 - (visibleTop + viewBottom) / 2;
+  }
+
+  function siteNavScrollerOf(el) {
+    for (var p = el.parentElement; p; p = p.parentElement) {
+      var oy = window.getComputedStyle(p).overflowY;
+      if ((oy === 'auto' || oy === 'scroll') && p.scrollHeight > p.clientHeight) return p;
+    }
+    return null;
+  }
+
+  function revealSiteNavRow(link) {
+    if (!link) return;
+    var item = link.closest ? link.closest('.site-nav-item') : null;
+    if (item && typeof expandSiteNavAncestorsOf === 'function') expandSiteNavAncestorsOf(item);
+    var scroller = siteNavScrollerOf(link);
+    if (!scroller) return;
+    var view = scroller.getBoundingClientRect();
+    var row = link.getBoundingClientRect();
+    if (view.height === 0 || row.height === 0) return;
+    var coverBottom = view.top;
+    var sticky = scroller.querySelector('[role="search"]');
+    if (sticky && window.getComputedStyle(sticky).position === 'sticky') {
+      coverBottom = Math.max(coverBottom, sticky.getBoundingClientRect().bottom);
+    }
+    var delta = siteNavRevealDelta(row.top, row.bottom, view.top, view.bottom, coverBottom);
+    if (delta) scroller.scrollTop += delta;
+  }
+`;
+}
+
+/**
  * The webview half of MSG_UPDATE_SIDEBAR: defines applySidebarUpdate(html),
  * which puts a freshly rendered sidebar tree (renderSiteNavTreeHtml) in place.
  *

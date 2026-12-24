@@ -11,6 +11,98 @@ minor release.
 
 Releases before 0.6.0 are recorded in the git history and the tags `core-0.2.1` to `core-0.5.0`.
 
+## Unreleased
+
+### Added
+
+- `filter` in `TopicXmlRenderInput` (`renderTopicXml`): what it excludes is left out of the topic and of every file the topic references, so no `conref`, `conkeyref` or title lookup can reach it. A topic whose root is excluded gives empty `html` and `excluded: true`. Without a filter nothing changes.
+
+### Output
+
+- A key map built with a filter no longer takes a key's text from an excluded `<topicmeta>`, `<keywords>` or `<keyword>` inside a definition it keeps.
+
+## 1.6.0 - 2026-12-22
+
+### Added
+
+- A DITAVAL filter for key maps: `buildKeyMapFromMap(mapPath, { filter })`, and `filter` in the `KeyMapOptions` of `buildKeyMapForDocument` and `buildKeySpaceForDocument`. What the filter excludes defines no key, so the next definition of the name counts, as `crawlMaps` already read it. Without a filter nothing changes.
+
+## 1.5.0 - 2026-12-15
+
+### Added
+
+- `resolveTopicXml(input)`, on the root entry and on a `/portable` engine: the content of one topic with `conref`, `conkeyref`, `conrefend` and `keyref` filled in, as a tree. Each node names the file and range it is written in, reused content has `reusedAt`, key text has `fromKey`, and `unresolved` lists the references that filled in nothing.
+
+### Output
+
+- The target of a keyref inside reused content is read from the topic's folder. A keyref that names a resource gives the element its effective `@href` relative to the topic being rendered (the `resolveKeyHref` contract), but an adopted copy kept the file it was written in, so a path was taken relative to that file's folder as well: an image or `<xref>` with a keyref inside content pulled from another folder pointed one folder off. The keyref-supplied href now reads as given, like an authored href on the same subtree.
+- A `conref` or `conkeyref` to an element of the same type brings the target's attributes with it, except `@id`; the referencing element's own win, and `-dita-use-conref-target` takes the target's (DITA 1.3). Through a chain of references the attributes of each hop count, the nearest first. Only the target's `@keyref` came over, so an `<image>` or `<xref>` that carried the reference itself rendered without its picture or target, and a note lost its `@type`.
+- A `conrefend` range whose first member is a content reference itself shows what that member refers to. The merged element came out empty, in the preview and without a word.
+- The first member of a `conrefend` range resolves its keyref. A keyref on the referencing element, or carried from the target, stayed unresolved on the merged first member, where a single-target `conref` resolves the same keyref. The range path now resolves keys like the single-target path does.
+- The line breaks of a DOCTYPE are kept when it is stripped. `parseDita`, `parseDitamap` and the renderers' `data-line` attributes were too low by the number of lines the declaration wraps over, so a two-line DOCTYPE moved every line up by one.
+- A `conref` or `conrefend` range written inside reused content is read from the file it is written in. It was read from the folder of the topic that reuses the content, so a relative path or a `#id` of the reused file rendered as nothing, or as the wrong element.
+- An image, an `<xref>`, a `<link>` and an image map hotspot written inside reused content are read from the file they are written in. Their `@href` was taken relative to the topic that reuses the content, so an image of a `conref`'d element in another folder rendered as a broken image (and without its natural size), an empty `<xref>` showed its path instead of the title of its target, and a link or hotspot pointed at a file that is not there. A path that stays in the topic's own folder, a web address and a target with `scope="external"` or `"peer"` read as written.
+- A same-file fragment (`<xref href="#topic/id">`) written inside reused content names an element of the file it is written in. It was kept as an anchor of the page that reuses the content, where that element usually is not; it now points at the file, as DITA-OT's conref processing does, so the preview labels it with the target's title and opens that file.
+
+## 1.4.0 - 2026-12-14
+
+### Output
+
+- The line of an element is the line its start tag begins on, not the line the tag ends on. They differ for a start tag that spans lines: a finding, a reference, a key use or a map entry written in such a tag was reported at the line of its closing `>`, while a rename edit was at the line of the attribute it rewrites, so two tools disagreed about the same reference. Every line that comes from the scan of a file (`crawlMaps` results and the findings of `runChecks` that carry them) now names the line of the `<`.
+
+## 1.3.0 - 2026-12-13
+
+### Output
+
+- An element path (`topic/element`) into a topic that writes no element id is reported as `invalid-id-reference`. The check skipped such a topic, so a conref, xref or link into it passed.
+- An `<xref>` or `<link>` whose href is only a fragment is looked up in its own file: `#topic/missing` is reported as `invalid-id-reference` and `#missing` as `invalid-ref-topic-id`. A fragment written in a map is not checked, since it names a topicset.
+- An `<xref>` or `<link>` whose fragment starts with a topic id that the target file does not have is reported as `invalid-ref-topic-id`, as a `conref` already was. A single id that names an element of the file is accepted. A `topicref` is not covered.
+- The `@format` check treats `<schemeref>`, `<learningObjectMapRef>` and `<learningGroupMapRef>` as map references, as it does `<mapref>`: a missing `@format` on a `.ditamap` target is no longer a `format-mismatch`.
+- A `<ditavalref>` is no longer reported by the `@format` check (`format-mismatch`: "Non-DITA resource is referenced as a DITA topic").
+- The "Topic has no `<title>`" warning reads the effective class, written or from the DTD: a `<glossentry>` with a `<glossterm>` is no longer reported.
+- A ditabase file whose root is `<dita>` is a DITA file: `runChecks` no longer warns that its root is not a topic or reports a reference to it as `format-mismatch`.
+
+## 1.2.0 - 2026-12-12
+
+### Output
+
+- Keys on `<mapref>`, `<topichead>`, `<topicgroup>` and the bookmap list elements are defined in rendered pages and key
+  maps. Only `<topicref>`, its specializations such as `<chapter>`, and `<keydef>` were read, while `runChecks`
+  already accepted the rest.
+- A key defined on a reference to a map, with no text of its own, shows its name. It took the keyword, link text or
+  navigation title from the referenced map's own `<topicmeta>`.
+- A `keyscope` on the root element of a referenced map is read, as DITA 1.3 says: it was ignored, so a reference such as
+  `p.name` was reported by `runChecks` as an undefined key and stayed unresolved in a rendered page. Names on the map
+  reference and on that root element name one scope. The other side of it: a key of such a submap is no longer found by
+  its bare name from outside the submap, so a check can now report a `keyref` it used to accept.
+
+## 1.1.0 - 2026-12-11
+
+### Added
+
+- `buildKeyMapFromMap(mapPath)`, on the root, `/portable` engines and `/node`: the keys one root map defines, its
+  submaps included, for a host that chooses the map itself.
+- `TopicXmlRenderInput.toResourceUrl`: maps an image's absolute path to a URL, as the field of the same name does for
+  `renderBookXml` and `renderSiteXml`.
+
+### Changed
+
+- `TopicXmlRenderInput.asWebviewUri` is optional. A call that passes it renders as before. TypeScript code that reads
+  the field back from a `TopicXmlRenderInput` and calls it now has to allow for `undefined`.
+
+### Fixed
+
+- `setReadRoots` now also covers what a map points at. `renderMapXml`, `renderBookXml`, `renderSiteXml`,
+  `buildKeyMapForDocument`, `buildKeySpaceForDocument` and `buildKeyMapFromMap` read a topic or submap outside the roots
+  no longer; they covered only `conref`-like references. Book and site rendering show the `outsideWorkspace` text of
+  `refErrorTexts` in the topic's place. A host that sets no read roots sees no change. A host that sets them and shares
+  topics or key maps from another folder has to add that folder to them.
+
+### Output
+
+- `renderBookXml` and `renderSiteXml` keep an `http(s):`, `data:` or `//host` image URL as written. It was resolved as
+  a file path (`/ws/https:/example.com/a.png`) and passed to `toResourceUrl`, or dropped without one.
+
 ## 1.0.0 - 2026-12-04
 
 The stable names of 0.8.0 are the 1.0 API. No code, stable signature, API report or rendered output changed since

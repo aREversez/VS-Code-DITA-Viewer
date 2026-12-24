@@ -25,7 +25,8 @@ A server is where an author's text meets a filesystem. This one asks two questio
   symlink inside the folder that points out of it are all refused with 403.
 - **What may the engine open for a document?** `setReadRoots([root])`. A `conref="../outside/x.dita#id"` in a
   topic that is itself inside the folder is read and inlined by the renderer, and the `path` guard never sees
-  it, because the request named only the topic. With the read roots set, the target counts as missing. The
+  it, because the request named only the topic. A map's `topicref` and submap references are the same case.
+  With the read roots set, such a target is not read. The
   boundary is process-wide state (`packages/core/src/pathContainment.ts`), so one process serves one folder:
   a second `createDitaServer` in the same process would silently retarget the reads of the first.
 

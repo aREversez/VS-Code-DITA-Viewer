@@ -4,7 +4,7 @@ import * as fsp from 'fs/promises';
 import * as vscode from 'vscode';
 import { updateAndSettle } from './updateAndSettle';
 
-const EXTENSION_ID = 'dita-viewer.dita-viewer';
+const EXTENSION_ID = 'aREversez.dita-viewer';
 // locateInMapCommand.ts LOCATE_MAP_KEY: per topic, the map it was last located in.
 const LOCATE_MAP_KEY = 'ditaViewer.locateMapByUri';
 const MAP_VIEW_TYPE = 'ditaViewer.mapPreview';

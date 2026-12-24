@@ -480,5 +480,10 @@
   "In Map": "定位",
   "Show this topic in its map": "在所属 Map 中显示此主题",
   "Source Follows Page": "源文件跟随页面",
-  "Preview Follows Source": "预览跟随源文件"
+  "Preview Follows Source": "预览跟随源文件",
+  "Choose a DITAVAL file…": "选择 DITAVAL 文件…",
+  "Export without a filter": "不过滤，直接导出",
+  "Use the Filter panel's file: {0}": "使用“筛选”面板中的文件：{0}",
+  "Filter the export with a DITAVAL file?": "是否使用 DITAVAL 文件过滤导出内容？",
+  "The DITAVAL file excludes this whole topic.": "DITAVAL 文件排除了整个主题。"
 }

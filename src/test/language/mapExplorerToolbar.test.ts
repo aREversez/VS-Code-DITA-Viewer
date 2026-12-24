@@ -160,6 +160,36 @@ describe('map explorer toolbar', () => {
     );
   });
 
+  it('keeps the selection where it was after a title-bar collapse-all / expand-all', () => {
+    // The bug: both commands ended by revealing the main map row with
+    // select: true, so clicking the toolbar button always moved the
+    // selection to the top row. The anchor has to be the prior selection
+    // (via visibleAnchorIndex), and with no selection nothing is revealed.
+    for (const name of ['async collapseAll(', 'async expandAll(']) {
+      const start = providerSource.indexOf(name);
+      assert.ok(start >= 0, `${name} is there to test`);
+      const end = providerSource.indexOf('\n  }\n', start);
+      const body = providerSource.slice(start, end);
+      assert.ok(
+        !body.includes('revealTarget(target)'),
+        `${name} no longer selects the invoked row unconditionally`,
+      );
+      assert.ok(body.includes('revealAnchor('), `${name} re-anchors via revealAnchor`);
+    }
+    const anchorStart = providerSource.indexOf('private async revealAnchor(');
+    assert.ok(anchorStart >= 0, 'revealAnchor exists');
+    const anchorBody = providerSource.slice(
+      anchorStart,
+      providerSource.indexOf('\n  }\n', anchorStart),
+    );
+    assert.ok(anchorBody.includes('this.selectionAnchor()'), 'the toolbar restores the selection');
+    const start = providerSource.indexOf('private selectionAnchor(');
+    assert.ok(start >= 0, 'selectionAnchor exists');
+    const body = providerSource.slice(start, providerSource.indexOf('\n  }\n', start));
+    assert.ok(body.includes('treeView?.selection'), 'it starts from the current selection');
+    assert.ok(body.includes('visibleAnchorIndex('), 'and keeps a row hidden by the fold visible');
+  });
+
   it('remembers the last map (and its pin) across sessions', () => {
     assert.ok(
       providerSource.includes("LAST_MAP_STORAGE_KEY = 'ditaViewer.mapExplorer.lastMap'"),

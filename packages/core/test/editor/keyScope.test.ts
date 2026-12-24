@@ -11,6 +11,9 @@ import {
   resolveKeyInScope,
   scopeKeyIndexKey,
 } from '../../src/editor/keySpace';
+import { expandDitamapRefs } from '../../src/editor/refResolvers';
+import { parseDitamap, preprocessEntities } from '../../src/parser/ditaParser';
+import { collectMapEntries } from '../../src/render/mapTypeMap';
 
 // An index the way a crawl or a key space builds it: one entry per (scope, name).
 function indexOf(defs: Array<[scope: string[], name: string, value: string]>): Map<string, string> {
@@ -188,6 +191,74 @@ describe('the key scope index a key space keeps', () => {
     const m = writeMap('a.ditamap', '<mapref href="sub/inner.ditamap" keyscope="s1"/>');
     const { scopes } = scopedIndex(m);
     assert.deepStrictEqual(getTopicScopeChains(scopes, resolve(root, 'sub', 'in-sub.dita')), [[['s1']]]);
+  });
+
+  function writeSubmap(name: string, keyscope: string, body: string): void {
+    writeFileSync(join(root, name), `<?xml version="1.0"?><map keyscope="${keyscope}">${body}</map>`);
+  }
+
+  it('reads the keyscope on the root element of a submap', () => {
+    writeSubmap('sub.ditamap', 'p', `${keydef('k', 'from sub')}<topicref href="t.dita"/>`);
+    const m = writeMap('a.ditamap', '<mapref href="sub.ditamap"/>');
+    const { flat, scopes } = scopedIndex(m);
+    assert.strictEqual(flat.get('p.k'), 'from sub');
+    assert.strictEqual(resolveKeyInScope('p.k', [[]], scopes.values), 'from sub');
+    assert.strictEqual(resolveKeyInScope('k', [['p']], scopes.values), 'from sub');
+    assert.strictEqual(resolveKeyInScope('k', [[]], scopes.values), undefined);
+    assert.deepStrictEqual(getTopicScopeChains(scopes, resolve(root, 't.dita')), [[['p']]]);
+  });
+
+  it("names one scope with the mapref's keyscope and the submap root's", () => {
+    writeSubmap('sub.ditamap', 'b a', keydef('k', 'v'));
+    const m = writeMap('a.ditamap', '<mapref href="sub.ditamap" keyscope="a"/>');
+    const { scopes } = scopedIndex(m);
+    assert.strictEqual(resolveKeyInScope('a.k', [[]], scopes.values), 'v');
+    assert.strictEqual(resolveKeyInScope('b.k', [[]], scopes.values), 'v');
+    assert.strictEqual(resolveKeyInScope('a.b.k', [[]], scopes.values), undefined);
+  });
+
+  it("keeps a key on the referencing element itself outside the submap root's scope", () => {
+    writeSubmap('sub.ditamap', 'p', '');
+    const m = writeMap('a.ditamap', '<topicref keys="m" href="sub.ditamap" format="ditamap"/>');
+    assert.strictEqual(resolveKeyInScope('m', [[]], scopedIndex(m).scopes.values), 'm');
+  });
+
+  it('gives a book entry from such a submap the scope the keys are filed under', () => {
+    writeSubmap('sub.ditamap', 'p', '<topicref href="t.dita"/>');
+    const m = writeMap('a.ditamap', '<mapref href="sub.ditamap"/>');
+    const doc = parseDitamap(preprocessEntities(readFileSync(m, 'utf-8')));
+    expandDitamapRefs(doc.root, root, read);
+    const entries = collectMapEntries(doc.root);
+    assert.deepStrictEqual(entries.map((e) => e.scopeChains), [[['p']]]);
+  });
+
+  it("does not give a key the metadata of the map it refers to as its text", () => {
+    writeMap('sub.ditamap', '<topicmeta><keywords><keyword>about the submap</keyword></keywords></topicmeta>');
+    const m = writeMap(
+      'a.ditamap',
+      '<topicref keys="bare" href="sub.ditamap" format="ditamap"/>' +
+        '<topicref keys="own" href="sub.ditamap" format="ditamap"><topicmeta><keywords><keyword>own text</keyword></keywords></topicmeta></topicref>',
+    );
+    const { flat } = scopedIndex(m);
+    assert.strictEqual(flat.get('bare'), 'bare');
+    assert.strictEqual(flat.get('own'), 'own text');
+  });
+
+  it('records the keys of every map element that has a keys attribute', () => {
+    writeMap('sub.ditamap', '');
+    const text = (v: string): string => `<topicmeta><keywords><keyword>${v}</keyword></keywords></topicmeta>`;
+    const m = writeMap(
+      'a.ditamap',
+      `<mapref keys="viaMapref" href="sub.ditamap">${text('M')}</mapref>` +
+        `<topichead keys="viaHead">${text('H')}</topichead>` +
+        `<topicgroup keys="viaGroup">${text('G')}</topicgroup>` +
+        `<glossarylist keys="viaList">${text('L')}</glossarylist>`,
+    );
+    const { flat, scopes } = scopedIndex(m);
+    for (const [key, value] of [['viaMapref', 'M'], ['viaHead', 'H'], ['viaGroup', 'G'], ['viaList', 'L']]) {
+      assert.strictEqual(flat.get(key), value, key);
+      assert.strictEqual(resolveKeyInScope(key, [[]], scopes.values), value, key);
+    }
   });
 
   it('is what buildKeySpace returns, and is found from the values map it was built with', () => {

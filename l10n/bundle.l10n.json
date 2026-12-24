@@ -480,5 +480,10 @@
   "In Map": "In Map",
   "Show this topic in its map": "Show this topic in its map",
   "Source Follows Page": "Source Follows Page",
-  "Preview Follows Source": "Preview Follows Source"
+  "Preview Follows Source": "Preview Follows Source",
+  "Choose a DITAVAL file…": "Choose a DITAVAL file…",
+  "Export without a filter": "Export without a filter",
+  "Use the Filter panel's file: {0}": "Use the Filter panel's file: {0}",
+  "Filter the export with a DITAVAL file?": "Filter the export with a DITAVAL file?",
+  "The DITAVAL file excludes this whole topic.": "The DITAVAL file excludes this whole topic."
 }

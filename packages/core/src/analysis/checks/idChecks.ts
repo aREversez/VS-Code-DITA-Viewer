@@ -22,8 +22,8 @@ function topicIdsByFile(crawl: CrawlResult, norm: (p: string) => string): Map<st
 }
 
 /**
- * A `@conref` whose target file was found but whose topic-id segment (the part after
- * `#`) names no topic element in that file. The DITA addressing rule is
+ * A `@conref`, or an xref or link, whose target file was found but whose topic-id segment
+ * (the part after `#`) names no topic element in that file. The DITA addressing rule is
  * `file#topicID/elemID`: the topic-id segment must resolve. Oxygen reports this as
  * `dmv.invalid.ref.topic.id`. Files we never crawled are skipped (their reference
  * problem is already reported elsewhere), so this only fires on a confirmed mismatch.
@@ -40,7 +40,48 @@ export function invalidRefTopicIds(crawl: CrawlResult, norm: (p: string) => stri
       msg: msg('ref.invalidTopicId', use.topicId),
     });
   }
+  // The same rule for an xref or link: its fragment starts with the topic id.
+  const elementIds = elementIdsByFile(crawl, norm);
+  for (const ref of crawl.refs) {
+    const target = fragmentTargetFile(ref);
+    if (!target) continue;
+    if (ref.kind !== 'xref' && ref.kind !== 'link') continue;
+    const segs = fragmentSegments(ref.href);
+    const topicId = segs?.[0];
+    if (!segs || !topicId || topicId === '.') continue;
+    const known = byFile.get(norm(target));
+    if (!known || known.has(topicId)) continue;
+    // `file#id` with no slash may name an element: only an id the file lacks entirely is wrong.
+    if (segs.length === 1 && elementIds.get(norm(target))?.has(topicId)) continue;
+    out.push({
+      category: 'invalid-ref-topic-id', severity: 'error', file: ref.file, line: ref.line,
+      msg: msg('ref.invalidTopicId', topicId),
+    });
+  }
   return out;
+}
+
+/** Normalized file -> every `@id` written in it (topics and elements alike). */
+function elementIdsByFile(crawl: CrawlResult, norm: (p: string) => string): Map<string, Set<string>> {
+  const byFile = new Map<string, Set<string>>();
+  for (const u of crawl.ids) {
+    const k = norm(u.file);
+    let s = byFile.get(k);
+    if (!s) byFile.set(k, (s = new Set()));
+    s.add(u.id);
+  }
+  return byFile;
+}
+
+/**
+ * The file an xref or link's fragment is looked up in: its target, or the file it is written in when the
+ * href is only a fragment (`#topic/element`). A fragment written in a map names a topicset, not a topic.
+ */
+function fragmentTargetFile(ref: CrawlResult['refs'][number]): string | undefined {
+  if (ref.viaKeyref || ref.remote) return undefined;
+  if (ref.target) return ref.dita ? ref.target : undefined;
+  const local = (ref.kind === 'xref' || ref.kind === 'link') && !ref.inMap && ref.href.startsWith('#');
+  return local ? ref.file : undefined;
 }
 
 /** Fragment segments of an href, or undefined when it has no `#` part. */
@@ -148,8 +189,8 @@ export function idReferenceIssues(crawl: CrawlResult, norm: (p: string) => strin
     if (!target || !topicId) return;
     const known = topicIds.get(norm(target));
     if (!known || !known.has(topicId)) return;
-    const ids = elements.get(`${norm(target)}\u0000${topicId}`);
-    if (!ids) return;
+    // A topic that writes no element id at all has none to find: every path into it is wrong.
+    const ids = elements.get(`${norm(target)}\u0000${topicId}`) ?? new Set<string>();
     // DITA addresses one element: a deeper path is invalid even when each id exists.
     if (path.includes('/') || !ids.has(path)) {
       // An element the filter drops is not a missing one: dmv.ref.filtered reports it.
@@ -161,7 +202,8 @@ export function idReferenceIssues(crawl: CrawlResult, norm: (p: string) => strin
     }
   };
   for (const ref of crawl.refs) {
-    if (ref.viaKeyref || ref.remote || !ref.target || !ref.dita) continue;
+    const target = fragmentTargetFile(ref);
+    if (!target) continue;
     if (ref.kind !== 'conref' && ref.kind !== 'xref' && ref.kind !== 'link') continue;
     const segs = fragmentSegments(ref.href);
     if (!segs || segs.length < 2) continue;
@@ -174,7 +216,7 @@ export function idReferenceIssues(crawl: CrawlResult, norm: (p: string) => strin
       });
       continue;
     }
-    check(ref.file, ref.line, ref.target, topicId, segs.slice(1).join('/'));
+    check(ref.file, ref.line, target, topicId, segs.slice(1).join('/'));
   }
   // `key/element` appends an element id to whatever topic the key resolves to.
   for (const k of crawl.keyElementPaths) {

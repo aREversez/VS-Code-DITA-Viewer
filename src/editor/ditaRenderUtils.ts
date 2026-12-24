@@ -38,6 +38,7 @@ export { getSearchOverlayScript } from './webview/searchOverlayScript';
 export { clampSidebarWidth, getSiteSidebarResizerScript } from './webview/siteSidebarResizerScript';
 export {
   getSiteNavKeyboardScript,
+  getSiteNavRevealScript,
   getSidebarUpdateScript,
   getSiteHistoryModelScript,
   getSiteNavClickHandlerScript,

@@ -453,3 +453,17 @@ describe('ditaParser', () => {
     assert.strictEqual(el!.baseType, 'topic/p');
   });
 });
+
+describe('line numbers after a DOCTYPE', () => {
+  const lineOfRoot = (xml: string): number => parseDita(preprocessEntities(xml)).root.sourceRange.startLine;
+
+  it('counts the lines of a DOCTYPE that wraps', () => {
+    const xml = '<?xml version="1.0"?>\n<!DOCTYPE topic PUBLIC "-//OASIS//DTD DITA Topic//EN"\n  "topic.dtd">\n<topic id="t"/>';
+    assert.strictEqual(lineOfRoot(xml), 3);
+  });
+
+  it('counts the lines of an internal subset, with CRLF line ends', () => {
+    const xml = '<!DOCTYPE topic [\r\n  <!ENTITY product "Viewer">\r\n]>\r\n<topic id="t"/>';
+    assert.strictEqual(lineOfRoot(xml), 3);
+  });
+});

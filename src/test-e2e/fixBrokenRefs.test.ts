@@ -3,7 +3,7 @@ import * as path from 'path';
 import * as fsp from 'fs/promises';
 import * as vscode from 'vscode';
 
-const EXTENSION_ID = 'dita-viewer.dita-viewer';
+const EXTENSION_ID = 'aREversez.dita-viewer';
 
 async function waitFor(check: () => boolean, timeoutMs = 8000, intervalMs = 150): Promise<void> {
   const start = Date.now();

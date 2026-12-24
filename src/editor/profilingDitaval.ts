@@ -9,7 +9,9 @@
 
 import * as vscode from 'vscode';
 import { dirname } from 'path';
-import type { DitavalAction } from '@dita-viewer/core';
+import { readFileSync } from 'fs';
+import { parseDitaval } from '@dita-viewer/core';
+import type { DitavalAction, ProfileFilter } from '@dita-viewer/core';
 import { MSG_CHOOSE_DITAVAL, MSG_CLEAR_DITAVAL } from './mapMessages';
 import { readForDocument, writeForDocument } from './perDocumentState';
 import type { StateStore } from './perDocumentState';
@@ -48,10 +50,31 @@ function toWebview(payload: DitavalPayload): WebviewDitaval {
   return out;
 }
 
+/** Why a .ditaval cannot be applied, worded for the reader; undefined when it reads cleanly. */
+export function ditavalErrorOf(ditavalPath: string): string | undefined {
+  return toWebview(readDitaval(ditavalPath)).error;
+}
+
+/**
+ * The filter of a .ditaval for output that is written to disk. Throws, worded for the reader, where the
+ * file cannot be applied: unlike the panel, such output never falls back to unfiltered.
+ */
+export function outputFilterOf(ditavalPath: string): ProfileFilter {
+  const problem = ditavalErrorOf(ditavalPath);
+  if (problem) throw new Error(problem);
+  return { ditaval: parseDitaval(readFileSync(ditavalPath, 'utf8').replace(/^\uFEFF/, '')) };
+}
+
+/** The path of the .ditaval a document currently uses; undefined when none is chosen. */
+export function ditavalPathForDocument(store: StateStore, uri: vscode.Uri): string | undefined {
+  const path = readForDocument<string>(store, DITAVAL_KEY, uri);
+  return typeof path === 'string' && path !== '' ? path : undefined;
+}
+
 /** The .ditaval a document currently uses, read from disk; null when none is chosen. */
 export function ditavalForDocument(store: StateStore, uri: vscode.Uri): WebviewDitaval | null {
-  const path = readForDocument<string>(store, DITAVAL_KEY, uri);
-  return typeof path === 'string' && path !== '' ? toWebview(readDitaval(path)) : null;
+  const path = ditavalPathForDocument(store, uri);
+  return path ? toWebview(readDitaval(path)) : null;
 }
 
 /**

@@ -13,6 +13,7 @@ import {
   getSiteNavCollapseStateHelperScript,
   getSiteNavExpandCollapseAllButtonsScript,
   getSiteNavKeyboardScript,
+  getSiteNavRevealScript,
   getSiteNavToggleScript,
 } from '../../editor/webview/siteNavScripts';
 
@@ -27,6 +28,7 @@ const GOLDEN = resolve(__dirname, '..', '..', '..', 'src', 'test', 'editor', 'go
 
 const CASES: Record<string, () => string> = {
   getSiteNavKeyboardScript: () => getSiteNavKeyboardScript(),
+  getSiteNavRevealScript: () => getSiteNavRevealScript(),
   'getSidebarUpdateScript site': () => getSidebarUpdateScript({ site: true }),
   'getSidebarUpdateScript book': () => getSidebarUpdateScript({ site: false }),
   getSiteHistoryModelScript: () => getSiteHistoryModelScript(),

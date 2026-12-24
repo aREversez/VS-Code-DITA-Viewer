@@ -21,9 +21,10 @@
 //     collectDependencies also folds image reads into the dependency set.
 //   - suppressIndexterm: only the export path sets it.
 
+import type { ProfileFilter } from '../profiling';
 import { bindRuntimeMethods } from '../runtime';
 import { exists } from '../runtime/fs';
-import { resolve, relative, isAbsolute } from '../runtime/path';
+import { resolve, relative, isAbsolute, dirname } from '../runtime/path';
 import { DitaNode } from '../parser/domTypes';
 import { RenderContext } from '../render/renderer';
 import {
@@ -33,6 +34,7 @@ import {
   makeFileTitleResolver,
   makeIsInCurrentBook,
   makeRefErrorResolver,
+  NodeOrigin,
   detectNoteLabels,
   detectIndexLabel,
   detectDraftCommentLabel,
@@ -76,6 +78,9 @@ export interface BuildRenderContextInput {
   /**
    * Absolute path of the document being rendered. Together with `markConrefs`
    * it lets same-file conrefs be marked too (their target file is this one).
+   * It also tells content that loops back to this document from content of another
+   * file: without it, a same-file fragment in the looped-back copy points at this
+   * file by name instead of staying an anchor of the page.
    */
   docFile?: string;
   /**
@@ -97,6 +102,8 @@ export interface BuildRenderContextInput {
   suppressDraftComment?: boolean;
   /** See RenderContext.extraProfilingAttrs. */
   extraProfilingAttrs?: readonly string[];
+  /** Applied to every referenced file as it is read (makeFileCache). The caller prunes `ownRoot`. */
+  filter?: ProfileFilter;
   /** Book / docsite only: the set of files that make up the current book. */
   bookMembers?: ReadonlySet<string>;
   /**
@@ -125,6 +132,12 @@ export interface BuildRenderContextInput {
    * factory itself stays free of locale logic, like noteLabels.
    */
   refErrorTexts?: Partial<RefErrorTexts>;
+  /**
+   * Content brought in by a reference keeps the source ranges of the file it is written in, and carries
+   * `reusedAt`. Off for rendering, where it takes the referencing element's range so that the preview's
+   * line numbers all belong to the document.
+   */
+  keepSourceRanges?: boolean;
 }
 
 export interface BuiltRenderContext {
@@ -134,16 +147,49 @@ export interface BuiltRenderContext {
   touchedFiles: () => string[];
 }
 
+/** An element or text that a content reference brought here, with the file it was written in. */
+export type PlacedNode = DitaNode & {
+  origin?: NodeOrigin;
+  /** Set when source ranges are kept: the range, in the document, of the element whose reference brought this in. */
+  reusedAt?: DitaNode['sourceRange'];
+};
+
+/** A copy of a resolved target: at `range`, or (undefined) with each node's own range and `reusedAt` noted. */
+function place(
+  node: DitaNode,
+  origin: NodeOrigin | undefined,
+  range: DitaNode['sourceRange'] | undefined,
+  reusedAt: DitaNode['sourceRange'] | undefined,
+): PlacedNode {
+  return {
+    ...node,
+    origin,
+    reusedAt,
+    sourceRange: range ?? node.sourceRange,
+    children: node.children?.map((child) => place(child, origin, range, reusedAt)),
+  };
+}
+
 export function buildRenderContext(input: BuildRenderContextInput): BuiltRenderContext {
   const { docDir, ownRoot, titleMap, keyMap, asWebviewUri, headingLevel, uiLanguage } = input;
+  // A placed copy's origin is an absolute path; compare it with the document's, whatever form the host gave.
+  const ownFile = input.docFile ? resolve(input.docFile) : undefined;
 
   // One cache shared by all three resolvers. They routinely load the same
   // conref/title target; sharing avoids re-parsing it and gives a single
   // place to read back the complete set of files this render touched.
-  const fileCache = makeFileCache(docDir);
+  const fileCache = makeFileCache(docDir, input.filter);
   const conrefResolver = makeConrefResolver(docDir, ownRoot, fileCache);
   const conrefRangeResolver = makeConrefRangeResolver(docDir, ownRoot, fileCache);
   const fileTitleResolver = makeFileTitleResolver(docDir, fileCache);
+
+  // The cache knows a placed copy's file only once told; undefined for the document's own elements.
+  const placedOrigin = (from: DitaNode | undefined): DitaNode | undefined => {
+    const origin = (from as PlacedNode | undefined)?.origin;
+    if (!from || !origin) return undefined;
+    fileCache.noteOrigin(from, origin);
+    return from;
+  };
 
   // Which scope a reference is read in, and the lookups bound to it. The preview's key
   // space also keeps a flat name map (first definition wins, bare names visible
@@ -163,8 +209,47 @@ export function buildRenderContext(input: BuildRenderContextInput): BuiltRenderC
     // Local id match first, then cross-file ("file.dita#topicId" or "file.dita").
     resolveTitle: (id: string) => titleMap.get(id) || fileTitleResolver(id),
     resolveKey: lookupKey,
-    resolveConref: (conref: string) => conrefResolver(conref),
-    resolveConrefRange: (conref: string, conrefend: string) => conrefRangeResolver(conref, conrefend),
+    resolveConref: (conref: string, from?: DitaNode) => conrefResolver(conref, placedOrigin(from)),
+    resolveConrefRange: (conref: string, conrefend: string, from?: DitaNode) =>
+      conrefRangeResolver(conref, conrefend, placedOrigin(from)),
+    chainKey: (conref: string, from: DitaNode) => {
+      const file = (from as PlacedNode).origin?.file;
+      return file ? `${file}\n${conref}` : conref;
+    },
+    adopt: (node: DitaNode, target: DitaNode, referencing: DitaNode) =>
+      // A target of the document itself has no origin noted: it keeps reading from the document's folder.
+      place(
+        node,
+        fileCache.originOf(target),
+        input.keepSourceRanges ? undefined : referencing.sourceRange,
+        // The outermost reference wins: it is the one written in the document.
+        input.keepSourceRanges ? ((referencing as PlacedNode).reusedAt ?? referencing.sourceRange) : undefined,
+      ),
+    rebaseHref: (href: string, from: DitaNode) => {
+      const file = (from as PlacedNode).origin?.file;
+      // The document's own elements (and the document itself, reached through a loop) read as written.
+      if (!file || !href || file === ownFile) return href;
+      // A web address and a target outside the doc set (scope external or peer) read as written.
+      const scope = from.attributes?.scope;
+      if (href.startsWith('//') || URL_SCHEME_RE.test(href) || isAbsolute(href)) return href;
+      if (scope === 'external' || scope === 'peer') return href;
+      // From the topic's folder, as the readers decode what they are given: escaped again.
+      const toTopic = (abs: string): string => {
+        const rel = relative(docDir, abs).replace(/\\/g, '/');
+        // Another drive has no relative path: the absolute one is read the same way.
+        if (isAbsolute(rel)) return rel;
+        return rel.split('/').map((s) => (s === '..' || s === '.' ? s : encodeURIComponent(s))).join('/');
+      };
+      // A fragment alone names an element of the file the content is written in, not of this page.
+      if (href.startsWith('#')) return toTopic(file) + href;
+      const baseDir = dirname(file);
+      if (resolve(baseDir) === resolve(docDir)) return href;
+      const hashIdx = href.indexOf('#');
+      const pathPart = hashIdx >= 0 ? href.slice(0, hashIdx) : href;
+      const fragment = hashIdx >= 0 ? href.slice(hashIdx) : '';
+      if (!pathPart) return href;
+      return toTopic(resolve(baseDir, decodeHrefPart(pathPart))) + fragment;
+    },
     noteLabels: detectNoteLabels(ownRoot, uiLanguage),
     draftCommentLabel: detectDraftCommentLabel(ownRoot, uiLanguage),
     draftCommentMeta: detectDraftCommentMetaLabels(ownRoot, uiLanguage),
@@ -203,7 +288,8 @@ export function buildRenderContext(input: BuildRenderContextInput): BuiltRenderC
     // Same shared cache as the conref/title resolvers: a target probed here
     // is usually one they already loaded, and every probe (missing files
     // included) joins touchedFiles for the caller's dependency set.
-    ctx.refError = makeRefErrorResolver(docDir, ownRoot, fileCache, texts);
+    const diagnose = makeRefErrorResolver(docDir, ownRoot, fileCache, texts);
+    ctx.refError = (ref: string, from?: DitaNode) => diagnose(ref, placedOrigin(from));
   }
 
   // conkeyref rides on the same file cache: a key's href resolves against the

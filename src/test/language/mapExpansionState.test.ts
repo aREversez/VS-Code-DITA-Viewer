@@ -12,6 +12,7 @@ import {
   parseExpansionDeviations,
   pruneExpansionDeviations,
   treeItemId,
+  visibleAnchorIndex,
 } from '../../language/mapExpansionState';
 import { parseDitamap, DitaNode } from '@dita-viewer/core';
 
@@ -110,6 +111,41 @@ describe('mapExpansionState', () => {
       assert.strictEqual(mark, 'c');
       assert.strictEqual(chapterId in deviations, false);
       assert.notStrictEqual(treeItemId(mapKey, chapterId, mark), before);
+    });
+  });
+
+  describe('visibleAnchorIndex', () => {
+    // The row a selection is restored onto after a collapse-all. The chain
+    // is root-first and ends with the selected row itself.
+    const chain = ['root', 'root/ch', 'root/ch/sub', 'root/ch/sub/leaf'];
+
+    it('keeps the selected row itself when no ancestor is folded', () => {
+      const deviations: ExpansionDeviations = {};
+      markExpanded(deviations, 'root/ch');
+      markExpanded(deviations, 'root/ch/sub');
+      assert.strictEqual(visibleAnchorIndex(chain, deviations), 3);
+    });
+
+    it('lands on the outermost folded ancestor, the row actually on screen', () => {
+      const deviations: ExpansionDeviations = {};
+      markExpanded(deviations, 'root/ch/sub'); // ch itself is folded by default
+      assert.strictEqual(visibleAnchorIndex(chain, deviations), 1);
+    });
+
+    it('never jumps to the root just because the root is the first row', () => {
+      const deviations: ExpansionDeviations = {};
+      markExpanded(deviations, 'root/ch');
+      assert.strictEqual(visibleAnchorIndex(chain, deviations), 2);
+    });
+
+    it('keeps a selected branch that is itself folded (its row is visible)', () => {
+      const deviations: ExpansionDeviations = {};
+      markExpanded(deviations, 'root/ch');
+      assert.strictEqual(visibleAnchorIndex(chain.slice(0, 3), deviations), 2);
+    });
+
+    it('selecting the root stays on the root', () => {
+      assert.strictEqual(visibleAnchorIndex(['root'], {}), 0);
     });
   });
 

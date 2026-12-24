@@ -195,6 +195,15 @@ function hrefTargetKind(pathPart: string): TargetKind {
   return 'resource';
 }
 
+/**
+ * Elements that exist to reference a map: a missing @format on them is not a contradiction.
+ * `mapref` and `schemeref` default it to `ditamap` in the DTD; the learning map domain's
+ * `learningObjectMapRef` and `learningGroupMapRef` only ever name learning maps.
+ */
+const MAP_REFERENCE_TAGS: ReadonlySet<string> = new Set([
+  'mapref', 'schemeref', 'learningObjectMapRef', 'learningGroupMapRef',
+]);
+
 /** `@format` that is missing for the target kind, or contradicts it. */
 export function formatIssues(crawl: CrawlResult): Array<Omit<Issue, 'message'>> {
   const out: Array<Omit<Issue, 'message'>> = [];
@@ -207,6 +216,8 @@ export function formatIssues(crawl: CrawlResult): Array<Omit<Issue, 'message'>> 
   for (const ref of crawl.refs) {
     if (ref.viaKeyref || ref.remote) continue;
     if (ref.kind !== 'topicref' && ref.kind !== 'mapref' && ref.kind !== 'xref' && ref.kind !== 'link') continue;
+    // A ditavalref names a DITAVAL file: it is neither a topic nor a map, so no @format fits it.
+    if (ref.tag === 'ditavalref') continue;
     // An explicit external scope is the external-reference check's business.
     if (ref.scope === 'external' || ref.scope === 'peer') continue;
     const p = pathPartOf(ref.href);
@@ -222,7 +233,7 @@ export function formatIssues(crawl: CrawlResult): Array<Omit<Issue, 'message'>> 
     } else if (kind === 'map') {
       // A mapref defaults to format="ditamap"; a topicref (or link) does not, so an
       // undeclared format only contradicts the target outside a mapref.
-      if (fmt === 'dita' || (fmt === undefined && ref.tag !== 'mapref')) {
+      if (fmt === 'dita' || (fmt === undefined && !MAP_REFERENCE_TAGS.has(ref.tag))) {
         push(ref, 'format-mismatch', 'error', 'ref.mapFormat', ref.href);
       }
     } else if (fmt === 'dita') {

@@ -32,7 +32,11 @@ export interface RenderContext {
   insideConref?: boolean;
   resolveTitle?: (id: string) => string | undefined;
   resolveKey?: (key: string) => string | undefined;
-  resolveConref?: (conref: string) => DitaNode | undefined;
+  /**
+   * `from` is the element that carries the reference. When it came out of another
+   * file (see adopt), a relative path and a same-file "#id" are read from that file.
+   */
+  resolveConref?: (conref: string, from?: DitaNode) => DitaNode | undefined;
   /**
    * Resolves a @conkeyref value ("keyname[/elementid]") to the target element
    * by first looking the key up in the map key space (to get the target
@@ -61,7 +65,25 @@ export interface RenderContext {
    */
   conrefSource?: (target: DitaNode) => string | undefined;
   /** conrefend range support — see renderConrefRange below */
-  resolveConrefRange?: (conref: string, conrefend: string) => DitaNode[] | undefined;
+  resolveConrefRange?: (conref: string, conrefend: string, from?: DitaNode) => DitaNode[] | undefined;
+  /**
+   * The copy of `node` to place where `referencing` stands, `node` being `target`
+   * or a part of it that a content reference brought in. Absent: the copy takes
+   * the referencing element's source range and forgets where it came from.
+   */
+  adopt?: (node: DitaNode, target: DitaNode, referencing: DitaNode) => DitaNode;
+  /**
+   * How conrefChain remembers a @conref written on `from`: the same relative
+   * path written in two files is two references. Absent: the value itself.
+   */
+  chainKey?: (conref: string, from: DitaNode) => string;
+  /**
+   * A path written on `from` (an image's or a link's @href), as a path relative to
+   * documentDir. When `from` came out of another file (see adopt), the path is relative
+   * to that file, and a fragment alone names an element of that file; the hosts read
+   * every path from documentDir. Absent: the path itself.
+   */
+  rebaseHref?: (href: string, from: DitaNode) => string;
   noteLabels?: Record<string, string>;
   /**
    * Reads an image's natural pixel dimensions from disk (relative to
@@ -189,7 +211,7 @@ export interface RenderContext {
    * of problem. A failed conrefend range falls through to the single
    * conref path, so the chip covers it naturally.
    */
-  refError?: (ref: string) => string | undefined;
+  refError?: (ref: string, from?: DitaNode) => string | undefined;
   /**
    * Wording for the two refError presentations (see refErrorTexts.ts).
    * The host localizes these; absent or partial fields fall back to the
@@ -478,33 +500,60 @@ function stampSourceRange(node: DitaNode, range: SourceRange): DitaNode {
 // `target` here is already the end of the chain. Conrefs nested *inside* the
 // resolved content are followed as well, since renderNode resolves each child
 // as it walks.
-function mergeConrefTarget(node: DitaNode, target: DitaNode): DitaNode {
-  const restAttrs = Object.fromEntries(
-    Object.entries(node.attributes || {}).filter(([k]) => k !== 'conref' && k !== 'conrefend' && k !== 'conkeyref')
-  );
+export function mergeConrefTarget(
+  node: DitaNode,
+  target: DitaNode,
+  context: RenderContext,
+  /** The references a chain went through on the way to `target`, nearest first. */
+  via: DitaNode[] = [],
+): DitaNode {
+  const adopt = (part: DitaNode): DitaNode =>
+    context.adopt ? context.adopt(part, target, node) : stampSourceRange(part, node.sourceRange);
+  // DITA 1.3 "processing attributes when resolving conrefs": the resolved element
+  // has the target's attributes except @id, and the referencing element's own
+  // win over them, unless written as -dita-use-conref-target.
+  const given = (attributes: Record<string, string> | undefined, leftOut: string[]): Record<string, string> =>
+    Object.fromEntries(
+      Object.entries(attributes || {}).filter(([k, v]) => !leftOut.includes(k) && v !== '-dita-use-conref-target'),
+    );
+  const restAttrs = given(node.attributes, ['conref', 'conrefend', 'conkeyref']);
+  // In a chain each hop is resolved against the one after it, so for every
+  // attribute the hop nearest the referencing element wins.
+  const borrowed: Record<string, string> = {};
+  let hrefSource = target;
+  for (const source of [...via, target]) {
+    for (const [name, value] of Object.entries(given(source.attributes, ['conref', 'conrefend', 'conkeyref', 'id']))) {
+      if (borrowed[name] !== undefined) continue;
+      borrowed[name] = value;
+      if (name === 'href') hrefSource = source;
+    }
+  }
   if (target.baseType && target.baseType === node.baseType) {
-    // The merged element keeps the referencing element's attributes, so a
-    // keyref written on the target itself (`<ph id="x" keyref="prod"/>`) would
-    // vanish and the reuse would render empty. Conref resolves before keys do,
-    // so the pulled-in element's keyref is resolved here, in this document's
-    // key space. The referencing element's own keyref still wins.
-    const carried: Record<string, string> =
-      target.attributes?.keyref && !restAttrs.keyref ? { keyref: target.attributes.keyref } : {};
+    // Conref resolves before keys do, so a keyref brought over from the target
+    // (`<ph id="x" keyref="prod"/>`) is resolved in this document's key space.
+    if (borrowed.href !== undefined && restAttrs.href === undefined) {
+      const keyref = restAttrs.keyref ?? borrowed.keyref;
+      if (keyref && context.resolveKeyHref?.(keyref) !== undefined) {
+        // A key that names a resource wins over the @href, which only stands in for it.
+        delete borrowed.href;
+      } else {
+        // Written in the target's file, but it ends up on an element of this document.
+        const written = { ...hrefSource, children: [] };
+        const placed = context.adopt ? context.adopt(written, hrefSource, node) : written;
+        borrowed.href = context.rebaseHref?.(borrowed.href, placed) ?? borrowed.href;
+      }
+    }
     return {
       ...node,
-      children: (target.children || []).map((c) => stampSourceRange(c, node.sourceRange)),
-      attributes: { ...carried, ...restAttrs },
+      children: (target.children || []).map(adopt),
+      attributes: { ...borrowed, ...restAttrs },
     };
   }
   // Cross-type merge: the target's element shape wins, but never its source
   // position — the target and all of its descendants sit at the referencing
   // element's range.
-  const stamped = stampSourceRange(target, node.sourceRange);
-  const targetAttrs = Object.fromEntries(
-    Object.entries(stamped.attributes || {})
-      .filter(([k]) => k !== 'conref' && k !== 'conrefend' && k !== 'conkeyref' && k !== 'id')
-  );
-  return { ...stamped, attributes: { ...targetAttrs, ...restAttrs } };
+  const stamped = adopt(target);
+  return { ...stamped, attributes: { ...borrowed, ...restAttrs } };
 }
 
 /** Where a piece of conref'd content really lives: the file and 0-based position of its target. */
@@ -585,17 +634,22 @@ export const MAX_CONREF_CHAIN_DEPTH = 10;
 // target counts as hop 1. An unresolvable later hop ends the chain at the last
 // element that did resolve; a cycle or a chain deeper than the cap falls back
 // to the first hop, which is what the renderer did before chains were followed.
-function followConrefChain(first: DitaNode, context: RenderContext): DitaNode {
+function followConrefChain(
+  first: DitaNode,
+  context: RenderContext,
+): { end: DitaNode; via: DitaNode[]; stopped?: { at: DitaNode; reason: 'cycle' | 'notFound' } } {
   const hop = context.resolveChainHop;
-  if (!hop) return first;
+  if (!hop) return { end: first, via: [] };
+  const via: DitaNode[] = [];
   const seen = new Set<DitaNode>([first]);
   let current = first;
   for (let depth = 1; ; depth++) {
-    if (!current.attributes?.conref && !current.attributes?.conkeyref) return current;
+    if (!current.attributes?.conref && !current.attributes?.conkeyref) return { end: current, via };
     const next = hop(current);
-    if (!next) return current;
-    if (seen.has(next) || depth >= MAX_CONREF_CHAIN_DEPTH) return first;
+    if (!next) return { end: current, via, stopped: { at: current, reason: 'notFound' } };
+    if (seen.has(next) || depth >= MAX_CONREF_CHAIN_DEPTH) return { end: first, via: [], stopped: { at: current, reason: 'cycle' } };
     seen.add(next);
+    via.push(current);
     current = next;
   }
 }
@@ -605,16 +659,24 @@ function followConrefChain(first: DitaNode, context: RenderContext): DitaNode {
 // rule and DITA-OT's behaviour, where an unresolvable conkeyref falls back to
 // the element's @conref. The returned chainKey is whichever reference actually
 // fired, so the caller adds it to conrefChain for cycle protection.
-function resolveConrefForNode(
+export function resolveConrefForNode(
   node: DitaNode,
   context: RenderContext,
-): { node: DitaNode; chainKey?: string; mark?: ConrefMark; refErrorReason?: string; refErrorRef?: string } {
+): {
+  node: DitaNode;
+  chainKey?: string;
+  mark?: ConrefMark;
+  refErrorReason?: string;
+  refErrorRef?: string;
+  /** A later hop of a chain that could not be followed: the element carrying it, and why. */
+  stopped?: { at: DitaNode; reason: 'cycle' | 'notFound' };
+} {
   const conkeyref = node.attributes?.conkeyref;
   if (conkeyref && context.resolveConkeyref && !context.conrefChain?.has(conkeyref)) {
     const keyTarget = context.resolveConkeyref(conkeyref);
     if (keyTarget) {
-      const end = followConrefChain(keyTarget, context);
-      return { node: mergeConrefTarget(node, end), chainKey: conkeyref, mark: conrefMarkFor(end, context) };
+      const { end, via, stopped } = followConrefChain(keyTarget, context);
+      return { node: mergeConrefTarget(node, end, context, via), chainKey: conkeyref, mark: conrefMarkFor(end, context), stopped };
     }
   }
   const conref = node.attributes?.conref;
@@ -630,19 +692,20 @@ function resolveConrefForNode(
   }
   // A conref already resolved on this branch points back here — stop the
   // cycle and render the element's literal content instead of recursing.
-  if (context.conrefChain?.has(conref)) return { node };
-  const target = context.resolveConref(conref);
+  const key = context.chainKey?.(conref, node) ?? conref;
+  if (context.conrefChain?.has(key)) return { node };
+  const target = context.resolveConref(conref, node);
   if (!target) {
     // Resolution was attempted and pulled nothing. When the host wired a
     // diagnosis, a broken reference reads as a placeholder chip instead of
     // the element's (usually empty) literal content -- the silent-empty
     // render is the dangerous shape in a review. A cycle above deliberately
     // never reaches this branch.
-    const reason = context.refError?.(conref);
+    const reason = context.refError?.(conref, node);
     return reason !== undefined ? { node, refErrorReason: reason, refErrorRef: conref } : { node };
   }
-  const end = followConrefChain(target, context);
-  return { node: mergeConrefTarget(node, end), chainKey: conref, mark: conrefMarkFor(end, context) };
+  const { end, via, stopped } = followConrefChain(target, context);
+  return { node: mergeConrefTarget(node, end, context, via), chainKey: key, mark: conrefMarkFor(end, context), stopped };
 }
 
 /**
@@ -710,10 +773,13 @@ function withResolvedKeyHref(node: DitaNode, keyref: string, context: RenderCont
     // gives no hint anything is missing.
     return { ...node, attributes: { ...node.attributes, keyref } };
   }
-  return { ...node, attributes: { ...node.attributes, href: keyHref } };
+  // The key's target is relative to the rendering document's folder (resolveKeyHref's contract), not
+  // to wherever an adopted copy was written (see adopt): the href is not written on the node, so the
+  // origin is shed and rebaseHref reads the path as given. (`origin` is a PlacedNode field.)
+  return { ...node, origin: undefined, attributes: { ...node.attributes, href: keyHref } } as DitaNode;
 }
 
-function resolveKeyrefForNode(node: DitaNode, context: RenderContext): DitaNode {
+export function resolveKeyrefForNode(node: DitaNode, context: RenderContext): DitaNode {
   const keyref = node.attributes?.keyref;
   if (!keyref || !context.resolveKey) return node;
   // An image's children are its alt text, not content to replace: the key
@@ -798,6 +864,19 @@ function renderEffectiveNode(
   return wrapProfilingHighlight(renderChildren(effectiveNode, childCtx), effectiveNode, undefined, context.extraProfilingAttrs);
 }
 
+/**
+ * The first member of a conrefend range, merged with the referencing element. The member may be a content
+ * reference itself; it is followed like any other target, or the element would come out empty.
+ */
+export function mergeRangeHead(
+  node: DitaNode,
+  member: DitaNode,
+  context: RenderContext,
+): { node: DitaNode; end: DitaNode; stopped?: { at: DitaNode; reason: 'cycle' | 'notFound' } } {
+  const { end, via, stopped } = followConrefChain(member, context);
+  return { node: mergeConrefTarget(node, end, context, via), end, stopped };
+}
+
 // conrefend replaces a *single* referencing element with a *run* of
 // elements pulled from the target document (the conref target through the
 // conrefend target, inclusive) — a fundamentally different shape from
@@ -818,12 +897,17 @@ function renderConrefRange(node: DitaNode, range: DitaNode[], context: RenderCon
     .map((rangeNode, i) => {
       // Each member is its own target in the source file, so each carries its
       // own jump position (the first one's merge keeps the referencing tag).
-      const mark = conrefMarkFor(rangeNode, context);
       if (i === 0) {
-        const merged = mergeConrefTarget(node, rangeNode);
-        return renderEffectiveNode(merged, context, conref, mark);
+        const { node: merged, end } = mergeRangeHead(node, rangeNode, context);
+        // A keyref on the referencing element (or carried from the target) resolves here exactly as on
+        // a single-target conref: the range path skips resolveConrefForNode, which is where the other
+        // path resolves keys.
+        return renderEffectiveNode(resolveKeyrefForNode(merged, context), context, conref, conrefMarkFor(end, context));
       }
-      return renderElement(stampSourceRange(rangeNode, node.sourceRange), context, mark);
+      const placed = context.adopt
+        ? context.adopt(rangeNode, rangeNode, node)
+        : stampSourceRange(rangeNode, node.sourceRange);
+      return renderElement(placed, context, conrefMarkFor(rangeNode, context));
     })
     .join('');
 }
@@ -867,14 +951,15 @@ export function renderElement(node: DitaNode, context: RenderContext, conrefMark
 
   const conref = node.attributes?.conref;
   const conrefend = node.attributes?.conrefend;
-  if (conref && conrefend && context.resolveConrefRange && !context.conrefChain?.has(conref)) {
-    const range = context.resolveConrefRange(conref, conrefend);
+  const rangeKey = conref ? (context.chainKey?.(conref, node) ?? conref) : '';
+  if (conref && conrefend && context.resolveConrefRange && !context.conrefChain?.has(rangeKey)) {
+    const range = context.resolveConrefRange(conref, conrefend, node);
     // A range that fails to resolve (e.g. the two ids aren't siblings, or
     // one doesn't exist) falls through to normal single-target conref
     // handling below instead — showing the conref target alone is a more
     // useful degradation than showing nothing.
     if (range && range.length > 0) {
-      return renderConrefRange(node, range, context, conref);
+      return renderConrefRange(node, range, context, rangeKey);
     }
   }
 

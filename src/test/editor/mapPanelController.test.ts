@@ -3,7 +3,7 @@ import { MapPanelController, MapPanelHost, PanelScheduler } from '../../editor/m
 import type { GeneratedMapHtml, RenderedMapContent, SiteManifestCache } from '../../editor/mapRenderTypes';
 import type { MapViewState } from '../../editor/mapViewState';
 import type { BookPart } from '../../editor/bookPatch';
-import { MSG_PATCH_CONTENT, MSG_SET_ACTIVE_SITE_PAGE, MSG_SWITCH_MODE, MSG_UPDATE_CONTENT, MSG_UPDATE_SIDEBAR } from '../../editor/mapMessages';
+import { MSG_PATCH_CONTENT, MSG_SET_ACTIVE_SITE_PAGE, MSG_SET_MAP_TITLE, MSG_SWITCH_MODE, MSG_UPDATE_CONTENT, MSG_UPDATE_SIDEBAR } from '../../editor/mapMessages';
 import { SITE_HOME_TARGET } from '../../editor/webview/toolbarScripts';
 
 /**
@@ -210,6 +210,22 @@ describe('MapPanelController: a source edit in outline and book mode', () => {
     assert.deepStrictEqual(f.posted, [{ type: MSG_UPDATE_CONTENT, html: '<content tree>' }]);
   });
 
+  it('sends a changed map title even when the outline content itself is unchanged', async () => {
+    const f = fake({
+      full: () => ({ html: '<full tree>', mapTitle: 'Console' }),
+      content: () => ({ html: '<content tree>', mapTitle: 'Portal' }),
+    });
+    const c = make(f);
+    await c.start();
+    c.requestUpdate('content');
+    assert.deepStrictEqual(f.posted, [
+      { type: MSG_SET_MAP_TITLE, title: 'Portal' },
+      { type: MSG_UPDATE_CONTENT, html: '<content tree>' },
+    ]);
+    c.requestUpdate('content');
+    assert.strictEqual(f.posted.filter((m) => m.type === MSG_SET_MAP_TITLE).length, 1, 'an unchanged title is not re-sent');
+  });
+
   it('a failed render falls back to a full reload', async () => {
     const f = fake();
     const c = make(f);
@@ -232,7 +248,19 @@ describe('MapPanelController: a source edit in outline and book mode', () => {
   });
 
   describe('book mode', () => {
-    const book = (parts: BookPart[], sidebar?: string): RenderedMapContent => ({ html: '<book>', parts, sidebarTreeHtml: sidebar });
+    const book = (parts: BookPart[], sidebar?: string, mapTitle?: string): RenderedMapContent => ({ html: '<book>', parts, sidebarTreeHtml: sidebar, mapTitle });
+
+    it('sends a changed map title even when no part or sidebar changed', async () => {
+      const f = fake({
+        stored: { mode: 'book' },
+        full: () => ({ html: '<book>', parts: [part('a', '1')], sidebarTreeHtml: '<ul/>', mapTitle: 'Console' }),
+        content: () => book([part('a', '1')], '<ul/>', 'Portal'),
+      });
+      const c = make(f);
+      await c.start();
+      c.requestUpdate('content');
+      assert.deepStrictEqual(f.posted, [{ type: MSG_SET_MAP_TITLE, title: 'Portal' }]);
+    });
 
     it('patches only what changed, and sends the sidebar only when it did', async () => {
       const f = fake({
@@ -346,6 +374,18 @@ describe('MapPanelController: site mode', () => {
     await c.start();
     c.requestUpdate('content');
     assert.deepStrictEqual(f.posted, []);
+  });
+
+  it('sends a changed map title when only the title differs', async () => {
+    const f = fake({
+      stored: { mode: 'site' },
+      full: () => ({ ...siteFull()('site'), mapTitle: 'Console' }),
+      content: () => ({ ...siteContent('<ul>1</ul>', '<p>a</p>'), mapTitle: 'Portal' }),
+    });
+    const c = make(f);
+    await c.start();
+    c.requestUpdate('content');
+    assert.deepStrictEqual(f.posted, [{ type: MSG_SET_MAP_TITLE, title: 'Portal' }]);
   });
 
   it('a render that cannot refresh in place reloads instead', async () => {

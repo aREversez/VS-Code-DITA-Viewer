@@ -17,7 +17,11 @@ import {
   keySourceMaps,
   isKeyContextAvailable,
 } from '@dita-viewer/core/internal';
+import { parseDitavalFilter } from '@dita-viewer/core';
+import type { DitavalFilter } from '@dita-viewer/core';
+import { readFileSync } from 'fs';
 import { dirname } from 'path';
+import { readDitaval } from './ditavalPayload';
 import { stampFiles, collectDitamapFilesUpward } from './ditaRenderUtils';
 import { getKeyContextMap, reportKeyContextMissing } from './keyContext';
 import { parseDocRoot } from './docPaths';
@@ -66,7 +70,39 @@ export function getKeySourceMaps(docUri: vscode.Uri): string[] {
   return keySourceMaps(getKeyContextMap(), () => findDitamapFiles(docUri, false));
 }
 
-export function buildKeyMap(docUri: vscode.Uri): Map<string, string> {
+/**
+ * The filter of a .ditaval, or none where the file cannot be applied: the
+ * Filter panel reports that, and hides nothing either.
+ */
+function filterOf(ditavalPath: string): DitavalFilter | undefined {
+  if (readDitaval(ditavalPath).problem) return undefined;
+  return parseDitavalFilter(readFileSync(ditavalPath, 'utf8').replace(/^\uFEFF/, ''));
+}
+
+// The targets behind each map buildKeyMap has handed out, for sameKeys.
+const defsByMap = new WeakMap<Map<string, string>, ReturnType<typeof buildKeySpace>['defs']>();
+
+/**
+ * True when two key maps give every key the same value and the same resource.
+ * The resource counts on its own: conkeyref, links and images follow it, and
+ * definitions without text give equal values whatever they point to.
+ */
+export function sameKeys(a: Map<string, string>, b: Map<string, string>): boolean {
+  const defsA = defsByMap.get(a);
+  const defsB = defsByMap.get(b);
+  return a.size === b.size && [...a].every(([key, value]) => {
+    const x = defsA?.get(key);
+    const y = defsB?.get(key);
+    return b.get(key) === value && x?.href === y?.href && x?.baseDir === y?.baseDir;
+  });
+}
+
+/**
+ * `ditavalPath` is the .ditaval a preview filters by: a definition it excludes
+ * is passed over, so the next definition of the key supplies the text. Hiding
+ * in the webview cannot do this, as the text is substituted here.
+ */
+export function buildKeyMap(docUri: vscode.Uri, ditavalPath?: string): Map<string, string> {
   const docDir = dirname(docUri.fsPath);
   const context = getKeyContextMap();
   // Scan all ancestor folders (not just the nearest one with a map) so keydef
@@ -77,8 +113,14 @@ export function buildKeyMap(docUri: vscode.Uri): Map<string, string> {
   const mapFiles = getKeySourceMaps(docUri);
   // A context's key space does not depend on which document asks, so it gets
   // one entry; the ancestor scan is per document directory.
-  const cacheKey = isKeyContextAvailable(context) ? `context:${context}` : docDir;
-  const mapFilesKey = `${context ?? ''}#${mapFiles.join('|')}`;
+  // Filtered and unfiltered maps are separate entries, so that two previews of
+  // one folder do not replace each other's Map, which the render caches compare
+  // by identity. The .ditaval's stamp is not a noted source dependency: a
+  // re-render on saving it would change the text and not what the panel hides.
+  const scope = isKeyContextAvailable(context) ? `context:${context}` : docDir;
+  const cacheKey = `${scope}\u0000${ditavalPath ?? ''}`;
+  const ditavalStamp = ditavalPath ? stampFiles([ditavalPath]) : '';
+  const mapFilesKey = `${context ?? ''}#${mapFiles.join('|')}#${ditavalStamp}`;
 
   const cached = keyMapCache.get(cacheKey);
   if (cached && cached.mapFilesKey === mapFilesKey && stampFiles(cached.files) === cached.stamps) {
@@ -89,9 +131,10 @@ export function buildKeyMap(docUri: vscode.Uri): Map<string, string> {
 
   const space = buildKeySpace(context, mapFiles, readSourceText, (mf, e) => {
     console.warn(`Failed to parse keymap from ${mf}:`, e instanceof Error ? e.message : e);
-  });
+  }, ditavalPath ? filterOf(ditavalPath) : undefined);
   if (space.status === 'missing' && context !== undefined) reportKeyContextMissing(context);
   const map = space.keys;
+  defsByMap.set(map, space.defs);
   const involvedFiles = [...new Set([...mapFiles, ...space.files])];
 
   if (keyMapCache.size >= KEY_MAP_CACHE_MAX && !keyMapCache.has(cacheKey)) {

@@ -18,12 +18,14 @@ import { stat } from './runtime/fs';
 import { dirname, resolve } from './runtime/path';
 import { DitaDocument } from './parser/domTypes';
 import { parseDitamap, preprocessEntities } from './parser/ditaParser';
-import { decodeHrefPart, expandDitamapRefs } from './editor/refResolvers';
+import { expandDitamapRefs } from './editor/refResolvers';
 import { readSourceText } from './editor/sourceText';
 import { renderTopicXml } from './editor/topicRender';
 import { collectMapEntries, getMapTitleText } from './render/mapTypeMap';
 import { topicPathOf } from './bookRender';
 import { ditavalProfileAttrs, pruneExcluded } from './profiling';
+import { assertReadAllowed, isReadAllowed } from './pathContainment';
+import { DEFAULT_REF_ERROR_TEXTS } from './render/refErrorTexts';
 import type { BookXmlRenderInput } from './bookRender';
 
 /** Input of `renderSiteXml`: like `BookXmlRenderInput`, plus the topic to show and a title cache. */
@@ -190,7 +192,7 @@ function buildSiteNav(
       dependencies.add(absPath);
 
       let title = entry.displayName;
-      if (!entry.displayNameExplicit) {
+      if (!entry.displayNameExplicit && isReadAllowed(absPath)) {
         try {
           const stamp = titleCache ? fileStamp(absPath) : undefined;
           const hit = stamp !== undefined ? titleCache?.get(absPath) : undefined;
@@ -246,6 +248,7 @@ export function renderSiteXml(input: SiteXmlRenderInput): SiteXmlRenderResult {
   const readFile = input.readFile ?? ((path: string) => readSourceText(path, 'utf-8'));
   const read = (path: string, _enc: 'utf-8'): string => {
     dependencies.add(resolve(path));
+    assertReadAllowed(path);
     return readFile(path);
   };
   expandDitamapRefs(doc.root, input.docDir, read);
@@ -284,11 +287,18 @@ export function renderSiteXml(input: SiteXmlRenderInput): SiteXmlRenderResult {
     };
   }
 
-  let xml: string;
-  try {
-    xml = readFile(current);
-  } catch {
-    const missing = input.labels?.missingTopic ?? 'Missing topic';
+  let xml: string | undefined;
+  let missing = input.labels?.missingTopic ?? 'Missing topic';
+  if (!isReadAllowed(current)) {
+    missing = input.refErrorTexts?.outsideWorkspace ?? DEFAULT_REF_ERROR_TEXTS.outsideWorkspace!;
+  } else {
+    try {
+      xml = readFile(current);
+    } catch {
+      // Reported below.
+    }
+  }
+  if (xml === undefined) {
     return {
       html:
         pageOpen(current, currentEntry?.depth) +
@@ -303,15 +313,11 @@ export function renderSiteXml(input: SiteXmlRenderInput): SiteXmlRenderResult {
   }
 
   const topicDir = dirname(current);
-  const asWebviewUri = (relPath: string): string => {
-    if (!input.toResourceUrl) return '';
-    return input.toResourceUrl(resolve(topicDir, decodeHrefPart(relPath)));
-  };
   const result = renderTopicXml({
     xml,
     docDir: topicDir,
     keyMap,
-    asWebviewUri,
+    toResourceUrl: input.toResourceUrl,
     // One topic per page: every topic is a top-level heading here, whatever
     // its nesting depth in the map (that depth is the sidebar's business).
     headingLevel: 1,

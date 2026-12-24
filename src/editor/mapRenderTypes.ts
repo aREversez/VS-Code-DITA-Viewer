@@ -27,6 +27,8 @@ export interface MapRenderStage {
   shellHtml: string;
   /** Whether this stage is a docsite/book shell (drives topbar--top). */
   isShell: boolean;
+  /** The map title this stage's chrome was rendered with. */
+  mapTitle?: string;
 }
 
 /** What renderMapContent produces: the content for a mode, or the error that replaces it. */
@@ -44,12 +46,14 @@ export type RenderedMapContent =
       files?: ReadonlySet<string>;
       /** Site mode only: the files the topic page alone read. */
       pageFiles?: ReadonlySet<string>;
+      /** The map title resolved through this render's key map. */
+      mapTitle?: string;
       error?: undefined;
     }
   | { html?: undefined; error: string };
 
 /** What generateHtml produces: a whole document for a (re)load, plus the state a render implies. */
-export type GeneratedMapHtml = { html: string; failed?: true; parts?: BookPart[]; sidebarTreeHtml?: string; resolvedSitePage?: string; siteManifest?: DocsiteNavEntry[]; siteKeyMap?: Map<string, string>; siteBookMembers?: ReadonlySet<string>; files?: ReadonlySet<string>; pageFiles?: ReadonlySet<string>; siteRender?: SiteRender; stage?: MapRenderStage };
+export type GeneratedMapHtml = { html: string; failed?: true; parts?: BookPart[]; sidebarTreeHtml?: string; resolvedSitePage?: string; siteManifest?: DocsiteNavEntry[]; siteKeyMap?: Map<string, string>; siteBookMembers?: ReadonlySet<string>; files?: ReadonlySet<string>; pageFiles?: ReadonlySet<string>; siteRender?: SiteRender; stage?: MapRenderStage; mapTitle?: string };
 
 /** The manifest and key map of the last whole-map site render, reused by page switches and searches. */
 export interface SiteManifestCache {

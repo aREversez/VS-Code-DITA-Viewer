@@ -4,7 +4,7 @@ import * as fsp from 'fs/promises';
 import * as vscode from 'vscode';
 import { updateAndSettle } from './updateAndSettle';
 
-const EXTENSION_ID = 'dita-viewer.dita-viewer';
+const EXTENSION_ID = 'aREversez.dita-viewer';
 // reverseSync.ts REVERSE_SYNC_KEY and mapViewState.ts MAP_VIEW_STATE_KEY: per map document.
 const REVERSE_SYNC_KEY = 'ditaViewer.sourceSyncByUri';
 const MAP_VIEW_STATE_KEY = 'ditaViewer.mapViewStateByUri';

@@ -36,7 +36,8 @@ import {
   renderSidebarHtml,
 } from './editor/templateExport';
 import { mapTitleFromXml } from './editor/templateChrome';
-import { makeFileTitleResolver } from './editor/ditaRenderUtils';
+import { makeFileCache, makeFileTitleResolver } from './editor/ditaRenderUtils';
+import { outputFilterOf } from './editor/profilingDitaval';
 import { ditaOtHomeFromExecutable, getPluginStatus, installPlugin, CJK_SPACING_PLUGIN_ID } from './editor/ditaOtPlugin';
 import { ensureCommandAllowed } from './editor/workspaceTrustGate';
 import { windowsSystemExe } from './editor/windowsExe';
@@ -127,11 +128,13 @@ function fixRootIndexLinks(outputDir: string, outputChannel: vscode.OutputChanne
   outputChannel.appendLine(vscode.l10n.t('\n[DITA-OT] Fixed root index.html topic links (removed stray ../ prefixes).'));
 }
 
-async function injectSiteChrome(
+export async function injectSiteChrome(
   extPath: string,
   mapPath: string,
   outputDir: string,
   features: SiteChromeFeatures,
+  /** The .ditaval DITA-OT published with: the navigation is built from the source map, so it applies it too. */
+  ditavalFile: string | undefined,
   outputChannel?: vscode.OutputChannel,
 ): Promise<void> {
   // Log to both the channel (survives after the run, user-facing) and the
@@ -140,7 +143,7 @@ async function injectSiteChrome(
     console.warn(message);
     outputChannel?.appendLine(message);
   };
-  const manifest = buildNavManifest(mapPath);
+  const manifest = buildNavManifest(mapPath, ditavalFile ? outputFilterOf(ditavalFile) : undefined);
   const jsTemplate = await readFile(join(extPath, 'media', 'transform-assets', 'site-chrome.js'), 'utf-8');
   const js = buildSiteChromeScript(jsTemplate, manifest, features);
   await writeFile(join(outputDir, 'dita-viewer-chrome.js'), js, 'utf-8');
@@ -241,12 +244,14 @@ async function injectSiteChrome(
  * its siteShell variant; the layout toggles are the template's job and never
  * fire. The legacy injectSiteChrome path is untouched by anything here.
  */
-async function injectTemplateChrome(
+export async function injectTemplateChrome(
   extPath: string,
   mapPath: string,
   outputDir: string,
   template: SiteTemplate,
   features: SiteChromeFeatures,
+  /** See injectSiteChrome. */
+  ditavalFile: string | undefined,
   outputChannel?: vscode.OutputChannel,
 ): Promise<void> {
   // Same dual-target logging as injectSiteChrome: the channel survives after
@@ -257,6 +262,8 @@ async function injectTemplateChrome(
   };
   const toPosix = (p: string) => p.replace(/\\/g, '/');
   const mapDir = dirname(mapPath);
+  // Before anything is written: a file that cannot be applied adds nothing.
+  const filter = ditavalFile ? outputFilterOf(ditavalFile) : undefined;
 
   // 1. Copy the template folder into the site. A file (not dir) already at
   //    that name means DITA-OT produced something that clashes -- refuse
@@ -282,16 +289,16 @@ async function injectTemplateChrome(
 
   // 4. Nav tree + reading-order pages, then the chrome script (manifest and
   //    the siteShell feature flags baked into its placeholders).
-  const keyMap = buildKeyMap(vscode.Uri.file(mapPath));
+  const keyMap = buildKeyMap(vscode.Uri.file(mapPath), ditavalFile);
   const resolveKey = (k: string) => keyMap.get(k);
-  const nav = buildTemplateNav({ mapPath, resolveKey, resolveTopicTitle: makeFileTitleResolver(mapDir, undefined, resolveKey) });
+  const nav = buildTemplateNav({ mapPath, resolveKey, resolveTopicTitle: makeFileTitleResolver(mapDir, makeFileCache(mapDir, filter), resolveKey), filter });
   const pageKeys = new Set(nav.pages.map((p) => p.file));
 
   const jsTemplate = readFileSync(join(extPath, 'media', 'transform-assets', 'site-chrome.js'), 'utf-8');
   const js = buildSiteChromeScript(jsTemplate, nav.pages, features);
   await writeFile(join(outputDir, 'dita-viewer-chrome.js'), js, 'utf-8');
 
-  const mapTitle = mapTitleFromXml(readFileSync(mapPath, 'utf-8'), basename(mapPath), resolveKey);
+  const mapTitle = mapTitleFromXml(readFileSync(mapPath, 'utf-8'), basename(mapPath), resolveKey, filter);
   const year = new Date().getFullYear();
   const headBootstrap = buildThemeBootstrapScript();
   const bodyBootstrap = '<script>' + buildTemplateDarkBootstrapScript(template.defaultDark) + '</script>';
@@ -911,10 +918,10 @@ export function registerTransformCommand(context: vscode.ExtensionContext): void
               if (transtype === 'html5' || transtype === 'xhtml') {
                 try {
                   if (template && siteChromeFeatures) {
-                    await injectTemplateChrome(extensionPath, mapPath, outputDir, template, siteChromeFeatures, outputChannel);
+                    await injectTemplateChrome(extensionPath, mapPath, outputDir, template, siteChromeFeatures, ditavalFile, outputChannel);
                     outputChannel.appendLine(vscode.l10n.t('\n[DITA-OT] Template "{0}" applied to the site.', template.id));
                   } else if (siteChromeFeatures) {
-                    await injectSiteChrome(extensionPath, mapPath, outputDir, siteChromeFeatures, outputChannel);
+                    await injectSiteChrome(extensionPath, mapPath, outputDir, siteChromeFeatures, ditavalFile, outputChannel);
                     outputChannel.appendLine(vscode.l10n.t('\n[DITA-OT] Site enhancements injected.'));
                   }
                 } catch (e) {

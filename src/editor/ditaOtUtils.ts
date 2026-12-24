@@ -3,7 +3,9 @@ import { homedir } from 'os';
 import { basename, dirname, isAbsolute, join, relative, resolve, sep } from 'path';
 import { parseDitamap, preprocessEntities } from '@dita-viewer/core';
 import { collectMapEntries } from '@dita-viewer/core/internal';
-import { expandDitamapRefs, decodeHrefPart } from './ditaRenderUtils';
+import { pruneExcluded } from '@dita-viewer/core';
+import type { DitaNode, ProfileFilter } from '@dita-viewer/core';
+import { expandDitamapRefs, decodeHrefPart, makeFileCache } from './ditaRenderUtils';
 import { windowsSystemExe } from './windowsExe';
 import { quoteCmdArg } from './cmdQuote';
 
@@ -45,7 +47,28 @@ function navHtmlOutPath(fromMapRelPosix: string): string {
   return dot > slash ? stripped.slice(0, dot) + '.html' : stripped + '.html';
 }
 
-export function buildNavManifest(mapPath: string): NavManifestEntry[] {
+/**
+ * The entries of an expanded map that DITA-OT writes under a DITAVAL: without the elements it excludes,
+ * and without the topics whose own root element it excludes, which get no page.
+ */
+export function filteredMapEntries(
+  root: DitaNode,
+  mapDir: string,
+  filter: ProfileFilter | undefined,
+  resolveKey?: (key: string) => string | undefined,
+): ReturnType<typeof collectMapEntries> {
+  pruneExcluded(root, filter);
+  const entries = collectMapEntries(root, resolveKey);
+  if (!filter) return entries;
+  const all = makeFileCache(mapDir);
+  const kept = makeFileCache(mapDir, filter);
+  return entries.filter((e) => {
+    const href = e.href?.split('#')[0];
+    return !href || !all.loadFile(href) || !!kept.loadFile(href);
+  });
+}
+
+export function buildNavManifest(mapPath: string, filter?: ProfileFilter): NavManifestEntry[] {
   const docDir = dirname(mapPath);
   const raw = readFileSync(mapPath, 'utf-8');
   const doc = parseDitamap(preprocessEntities(raw));
@@ -56,7 +79,7 @@ export function buildNavManifest(mapPath: string): NavManifestEntry[] {
   // topic reached only through a nested submap silently never reaches the
   // nav manifest at all (no prev/next on those pages).
   expandDitamapRefs(doc.root, docDir);
-  const entries = collectMapEntries(doc.root);
+  const entries = filteredMapEntries(doc.root, docDir, filter);
   return entries
     .filter((e) => !e.resourceOnly && e.href && !e.href.split('#')[0].toLowerCase().endsWith('.ditamap'))
     .map((e) => {

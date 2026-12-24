@@ -9,6 +9,7 @@
 // expandDitamapRefs). renderContext, keySpace and ditaRenderUtils now all sit
 // ABOVE this module; nothing below reaches back up. Behaviour is unchanged --
 // this is a pure move of code lifted verbatim from ditaRenderUtils.ts.
+import { excludesElement, pruneExcluded, type ProfileFilter } from '../profiling';
 import { exists, readHead, stat } from '../runtime/fs';
 import { bindRuntime, bindRuntimeMethods, stateSlot } from '../runtime';
 import { isReadAllowed } from '../pathContainment';
@@ -19,6 +20,7 @@ import { extractText, getMapTitleText, isDitamapRef } from '../render/mapTypeMap
 import { DEFAULT_REF_ERROR_TEXTS, RefErrorTexts } from '../render/refErrorTexts';
 import { URL_SCHEME_RE, isNonDitaTarget } from '../render/refTargets';
 import { readSourceText } from './sourceText';
+import { SUBMAP_KEYSCOPE_ATTR } from '../keyScopeNames';
 // ── Image dimensions (for reserving layout space before the image loads) ──
 //
 // <img loading="lazy"> with no width/height reserves zero space until the
@@ -228,7 +230,12 @@ export interface NodeOrigin {
   root: DitaNode;
 }
 
-export function makeFileCache(docDir: string) {
+/**
+ * `filter` prunes every file as it is parsed, so what it excludes cannot be reached by any reference:
+ * not as a target, not from inside an excluded ancestor, not by its title. A file whose root is
+ * excluded reads as missing.
+ */
+export function makeFileCache(docDir: string, filter?: ProfileFilter) {
   const cache = new Map<string, DitaNode | undefined>();
   // Which file each resolved target element came from. A reference chain
   // (A -> B -> C) needs it: B's own conref is relative to B's file, and a
@@ -269,8 +276,10 @@ export function makeFileCache(docDir: string) {
       const doc = /\.ditamap$/i.test(absPath)
         ? parseDitamap(preprocessEntities(content))
         : parseDita(preprocessEntities(content));
-      cache.set(absPath, doc.root);
-      return doc.root;
+      const root = excludesElement(doc.root, filter) ? undefined : doc.root;
+      if (root) pruneExcluded(root, filter);
+      cache.set(absPath, root);
+      return root;
     } catch {
       cache.set(absPath, undefined);
       return undefined;
@@ -382,10 +391,10 @@ export function makeConrefRangeResolver(
   docDir: string,
   ownRoot?: DitaNode,
   sharedCache?: ReturnType<typeof makeFileCache>,
-): (conref: string, conrefend: string) => DitaNode[] | undefined {
+): (conref: string, conrefend: string, from?: DitaNode) => DitaNode[] | undefined {
   const cache = sharedCache ?? makeFileCache(docDir);
 
-  function resolveRef(ref: string): { root: DitaNode; id: string; file?: string } | undefined {
+  function resolveRef(ref: string, origin: NodeOrigin | undefined): { root: DitaNode; id: string; file?: string } | undefined {
     const hashIdx = ref.indexOf('#');
     if (hashIdx < 0) return undefined;
     const filePath = ref.substring(0, hashIdx);
@@ -406,13 +415,13 @@ export function makeConrefRangeResolver(
     // "not found". Search the document already being rendered instead of
     // touching the filesystem at all.
     if (!filePath) {
-      if (!ownRoot) return undefined;
-      return { root: ownRoot, id };
+      const root = origin ? origin.root : ownRoot;
+      return root ? { root, id, file: origin?.file } : undefined;
     }
 
-    const root = cache.loadFile(filePath);
-    if (!root) return undefined;
-    return { root, id, file: resolve(docDir, decodeHrefPart(filePath)) };
+    const file = resolve(origin?.file ? dirname(origin.file) : docDir, decodeHrefPart(filePath));
+    const root = cache.loadAbsPath(file);
+    return root ? { root, id, file } : undefined;
   }
 
   function findWithParent(node: DitaNode, targetId: string, parent: DitaNode | undefined): { el: DitaNode; parent: DitaNode } | undefined {
@@ -424,9 +433,10 @@ export function makeConrefRangeResolver(
     return undefined;
   }
 
-  return bindRuntime((conref: string, conrefend: string): DitaNode[] | undefined => {
-    const start = resolveRef(conref);
-    const end = resolveRef(conrefend);
+  return bindRuntime((conref: string, conrefend: string, from?: DitaNode): DitaNode[] | undefined => {
+    const origin = from ? cache.originOf(from) : undefined;
+    const start = resolveRef(conref, origin);
+    const end = resolveRef(conrefend, origin);
     if (!start || !end) return undefined;
 
     const startFound = findWithParent(start.root, start.id, undefined);
@@ -482,10 +492,13 @@ export function makeRefErrorResolver(
   ownRoot?: DitaNode,
   sharedCache?: ReturnType<typeof makeFileCache>,
   texts: RefErrorTexts = DEFAULT_REF_ERROR_TEXTS,
-): (ref: string) => string | undefined {
+): (ref: string, from?: DitaNode) => string | undefined {
   const cache = sharedCache ?? makeFileCache(docDir);
 
-  return bindRuntime((ref: string): string | undefined => {
+  return bindRuntime((ref: string, from?: DitaNode): string | undefined => {
+    const origin = from ? cache.originOf(from) : undefined;
+    const selfRoot = origin ? origin.root : ownRoot;
+    const baseDir = origin?.file ? dirname(origin.file) : docDir;
     if (!ref) return undefined;
     const hashIdx = ref.indexOf('#');
     const filePath = hashIdx >= 0 ? ref.substring(0, hashIdx) : ref;
@@ -501,8 +514,8 @@ export function makeRefErrorResolver(
 
     if (!filePath) {
       // Same-document fragment: the id must exist in the document itself.
-      if (!idPart || !elementId || !ownRoot) return undefined;
-      return cache.findElementById(ownRoot, elementId) ? undefined : texts.missingId;
+      if (!idPart || !elementId || !selfRoot) return undefined;
+      return cache.findElementById(selfRoot, elementId) ? undefined : texts.missingId;
     }
 
     // No fragment: only a DITA-shaped file path is a file-level reference
@@ -511,7 +524,7 @@ export function makeRefErrorResolver(
     // targets are .dita/.xml in practice but the resolver loads any path.
     if (hashIdx < 0 && !/\.(dita|xml|ditamap)$/i.test(filePath)) return undefined;
 
-    const abs = resolve(docDir, decodeHrefPart(filePath));
+    const abs = resolve(baseDir, decodeHrefPart(filePath));
     const root = cache.loadAbsPath(abs);
     if (!root) {
       if (!exists(abs)) return texts.missingFile;
@@ -643,6 +656,12 @@ export function detectDraftCommentMetaLabels(root: DitaNode, uiLanguage?: string
 
 export type FileReader = (path: string, encoding: 'utf-8') => string;
 
+/**
+ * Set on a <topicmeta> that expandDitamapRefs took from the root of a referenced map. It sits among the
+ * reference's children but describes that map, not the reference.
+ */
+export const SUBMAP_META_ATTR = 'data-dvr-submap-meta';
+
 export { URL_SCHEME_RE };
 
 /**
@@ -740,6 +759,12 @@ export function expandDitamapRefs(
         const refChildren = (doc.root.children || []).filter(
           (c) => c.type === 'element',
         );
+        // The root element is dropped here, so its @keyscope has to travel on the reference.
+        const rootScope = doc.root.attributes?.keyscope;
+        if (rootScope) node.attributes![SUBMAP_KEYSCOPE_ATTR] = rootScope;
+        for (const rc of refChildren) {
+          if (rc.baseType === 'map/topicmeta') (rc.attributes ??= {})[SUBMAP_META_ATTR] = 'yes';
+        }
         if (refChildren.length > 0) {
           const refDir = dirname(targetPath);
           if (refDir !== resolve(docDir)) {

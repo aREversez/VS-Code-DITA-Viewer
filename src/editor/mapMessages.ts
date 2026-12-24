@@ -110,3 +110,8 @@ export const MSG_SET_REVERSE_SYNC = 'setReverseSync';
 // and the history exactly as a click would, but posts nothing back; the page's
 // content follows in the MSG_UPDATE_CONTENT the host sends right after.
 export const MSG_SET_ACTIVE_SITE_PAGE = 'setActiveSitePage';
+// host -> webview: the map title (resolved through the panel's key map) changed
+// during an in-place content update, e.g. choosing a DITAVAL changed a keyref
+// inside the map's <title>. Carries the new title text so the persistent
+// topbar/template header/webhelp title update without reloading the page.
+export const MSG_SET_MAP_TITLE = 'setMapTitle';

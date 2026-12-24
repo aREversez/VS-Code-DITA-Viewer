@@ -8,6 +8,7 @@ import { resolve } from './runtime/path';
 import { parseDitamap, preprocessEntities } from './parser/ditaParser';
 import { expandDitamapRefs } from './editor/refResolvers';
 import { readSourceText } from './editor/sourceText';
+import { assertReadAllowed } from './pathContainment';
 import { RoleLabelFormatter, renderMapDocument } from './render/mapTypeMap';
 
 /** Input of `renderMapXml`: the map's text and folder, and the optional key map for titles. */
@@ -31,6 +32,7 @@ export function renderMapXml(input: MapXmlRenderInput): string {
   const doc = parseDitamap(preprocessEntities(input.xml));
   const read = (path: string, enc: 'utf-8'): string => {
     input.collectDependencies?.add(resolve(path));
+    assertReadAllowed(path);
     return readSourceText(path, enc);
   };
   expandDitamapRefs(doc.root, input.docDir, read);

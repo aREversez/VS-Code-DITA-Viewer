@@ -6,6 +6,6 @@
 // Each module is self-contained: a factory only composes others in its own module,
 // and none of it reaches back through the ditaRenderUtils barrel.
 
-export { getInitialSidebarBodyClass, getSidebarUpdateScript, getSiteNavCollapseStateHelperScript, getSiteNavExpandCollapseAllButtonsScript, getSiteNavKeyboardScript, getSiteNavToggleScript } from './siteNavShared';
+export { getInitialSidebarBodyClass, getSidebarUpdateScript, getSiteNavCollapseStateHelperScript, getSiteNavExpandCollapseAllButtonsScript, getSiteNavKeyboardScript, getSiteNavRevealScript, getSiteNavToggleScript } from './siteNavShared';
 export { getSiteHistoryModelScript, getSiteNavClickHandlerScript } from './siteModeScripts';
 export { getBookNavClickHandlerScript, getBookScrollSyncScript, getOutlineSyncScript } from './bookModeScripts';

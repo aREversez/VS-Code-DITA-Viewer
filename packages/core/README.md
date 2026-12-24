@@ -182,6 +182,69 @@ if (!edits.some((e) => e.path === '/ws/guide.ditamap')) throw new Error('expecte
 console.log(edits.map((e) => `${e.path}: ${e.edits.length} edit(s)`).join('; '));
 ```
 
+**Resolve a topic against a chosen map.** `buildKeyMapForDocument` looks for maps in the folders above a topic. A host
+that already knows the map (a CMS, a build for one product) passes it to `buildKeyMapFromMap`, and gives the renderer
+that very Map: a copy of it loses the targets of `conkeyref` and `keyref`. A build that applies a DITAVAL also passes
+`{ filter: parseDitavalFilter(xml) }`, so that a definition the build excludes does not supply the text of a key.
+
+```ts run
+import { mkdtempSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { buildKeyMapFromMap, renderTopicXml } from '@dita-viewer/core';
+
+const dir = mkdtempSync(join(tmpdir(), 'dita-'));
+const mapPath = join(dir, 'pro.ditamap');
+writeFileSync(mapPath, '<map class="- map/map "><keydef class="+ map/topicref mapgroup-d/keydef " keys="notice" href="pro.dita"/></map>');
+writeFileSync(
+  join(dir, 'pro.dita'),
+  '<topic class="- topic/topic " id="n"><title class="- topic/title ">N</title>' +
+    '<body class="- topic/body "><p class="- topic/p " id="p1">Pro edition.</p></body></topic>',
+);
+
+const { html } = renderTopicXml({
+  xml: '<topic class="- topic/topic " id="a"><title class="- topic/title ">A</title>' +
+    '<body class="- topic/body "><p class="- topic/p " conkeyref="notice/p1"/>' +
+    '<image class="- topic/image " href="logo.png"/></body></topic>',
+  docDir: dir,
+  keyMap: buildKeyMapFromMap(mapPath),
+  headingLevel: 1,
+  toResourceUrl: (absPath) => '/files/' + encodeURIComponent(absPath),
+});
+if (!html.includes('Pro edition.') || !html.includes('src="/files/')) throw new Error(html);
+```
+
+**Read a topic as text.** `resolveTopicXml` gives the content as a tree instead of HTML, with references filled in.
+Every node names the `file` and `sourceRange` it is written in, content that a reference brought in has `reusedAt`,
+and `unresolved` lists what could not be filled in.
+
+```ts run
+import { resolveTopicXml, type ResolvedNode } from '@dita-viewer/core';
+import { mkdtempSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+
+const dir = mkdtempSync(join(tmpdir(), 'dita-'));
+writeFileSync(join(dir, 'lib.dita'), '<topic id="lib"><title>L</title><body><p id="p1">Shared text.</p></body></topic>');
+
+const { root, unresolved } = resolveTopicXml({
+  xml: '<topic id="a"><title>A</title><body><p>Own text.</p><p conref="lib.dita#lib/p1"/></body></topic>',
+  docFile: join(dir, 'a.dita'),
+});
+
+// Text that is written in this topic. Reused text is read where it is written. An element with a conref is written
+// here while its content is not, so test the text nodes: extractText would read the reused content too.
+const ownText = (node: ResolvedNode): string =>
+  node.reusedAt ? '' : node.type === 'text' ? (node.text ?? '') : node.children.map(ownText).join('');
+const paragraphs: string[] = [];
+const walk = (node: ResolvedNode): void => {
+  if (node.tagName === 'p' && ownText(node)) paragraphs.push(ownText(node));
+  node.children.forEach(walk);
+};
+walk(root!);
+if (paragraphs.join('|') !== 'Own text.' || unresolved.length > 0) throw new Error(paragraphs.join('|'));
+```
+
 **Ask a DITAVAL.** `parseDitaval` reads the file; `isExcluded`, `ditavalAction` and `ditavalFlagFor` answer for the
 values an element carries, and `createNodeEngine()` from `/node` is the engine on Node's file system for a host that
 wants the engine's methods (and a state of its own) rather than the functions.
@@ -245,7 +308,7 @@ exported from `@dita-viewer/core/internal` and `@dita-viewer/core/portable/inter
 - A deprecation is a `@deprecated` tag, which TypeScript shows in the editor, and a CHANGELOG entry. Core never logs, so a consumer that does not use TypeScript sees nothing; read the CHANGELOG before moving a minor version.
 - A deprecation lasts at least one minor release.
 - The output rules above (rendered HTML, what a check reports) and the lists that grow are minor-release matters, not major: they are not breaking changes, so a small fix to a rendered text or a finding does not need a new major version.
-- Import from `/internal` only with an exact version pin (`"@dita-viewer/core": "1.0.0"`), or accept that a minor release can break you.
+- Import from `/internal` only with an exact version pin (`"@dita-viewer/core": "1.6.0"`), or accept that a minor release can break you.
 
 Since 0.7.0 the internal names are exported by the internal entries only; CHANGELOG.md lists each one under "Breaking".
 

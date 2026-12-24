@@ -44,6 +44,7 @@ import {
   ROOT_NODE_ID,
   ExpansionDeviations,
   collapseAllIds,
+  visibleAnchorIndex,
   expansionFor,
   markExpanded,
   markCollapsed,
@@ -445,7 +446,7 @@ export class DitaMapTreeProvider implements vscode.TreeDataProvider<MapTreeNode>
     for (const id of this.collectBranchIds(target.node, true)) markExpanded(deviations, id);
     this.schedulePersist();
     this._onDidChangeTreeData.fire();
-    await this.revealTarget(target);
+    await this.revealAnchor(element, target);
   }
 
   /**
@@ -471,10 +472,46 @@ export class DitaMapTreeProvider implements vscode.TreeDataProvider<MapTreeNode>
     for (const id of ids) markCollapsed(deviations, id);
     this.schedulePersist();
     this._onDidChangeTreeData.fire();
-    await this.revealTarget(target);
+    await this.revealAnchor(element, target);
   }
 
-  /** Re-anchor the view on the node an expand/collapse-all acted on. */
+  /**
+   * Re-anchor the view after an expand/collapse-all. The refresh replaces
+   * every row whose state changed, which drops the selection, so it has to
+   * be restored -- onto what the user had selected, not onto the row the
+   * command acted on: the title-bar buttons act on the main map row, and
+   * selecting it every time threw the selection (and the scroll position)
+   * back to the top. A context-menu invocation (element passed) is the
+   * user pointing at that row, so it still lands there; a toolbar click
+   * with nothing selected has nothing to restore and reveals nothing.
+   */
+  private async revealAnchor(
+    element: MapTreeNode | undefined,
+    target: MapTreeNode,
+  ): Promise<void> {
+    if (!this.treeView) return;
+    const anchor = element ? target : this.selectionAnchor();
+    if (!anchor) return;
+    await this.revealTarget(anchor);
+  }
+
+  /**
+   * The row the current selection should be restored onto: the selected
+   * row, or -- when the collapse folded one of its ancestors -- that
+   * ancestor, since revealing a hidden row would re-open the fold.
+   */
+  private selectionAnchor(): MapTreeNode | undefined {
+    const selected = this.treeView?.selection[0];
+    if (!selected || this.nodeIds.get(selected.node) === undefined) return undefined;
+    const chain: MapTreeNode[] = [selected];
+    for (let parent = this.getParent(selected); parent; parent = this.getParent(parent)) {
+      chain.unshift(parent);
+    }
+    const ids = chain.map((n) => this.nodeIds.get(n.node) ?? ROOT_NODE_ID);
+    return chain[visibleAnchorIndex(ids, this.currentDeviations())];
+  }
+
+  /** Select a row and bring it into view without taking focus. */
   private async revealTarget(target: MapTreeNode): Promise<void> {
     if (!this.treeView) return;
     try {

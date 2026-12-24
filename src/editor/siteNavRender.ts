@@ -205,7 +205,12 @@ export function renderSiteNavTreeHtml(
     const childrenHtml = hasChildren
       ? `<ul class="site-nav-children" role="group">${node.children.map(renderNode).join('')}</ul>`
       : '';
-    const itemClass = hasChildren ? (isCollapsed ? ' has-children collapsed' : ' has-children') : '';
+    // A branch the reader folded but that holds the active page is rendered
+    // open anyway (ancestorsOfActive). Mark it the way the page script marks a
+    // row it reveals, so reportSiteNavCollapseState keeps reporting it as
+    // collapsed and the next chevron click does not erase the saved choice.
+    const autoExpanded = hasChildren && !isCollapsed && entry.id !== undefined && collapsedIds.has(entry.id);
+    const itemClass = hasChildren ? (isCollapsed ? ' has-children collapsed' : ` has-children${autoExpanded ? ' nav-auto-expanded' : ''}`) : '';
     // Webhelp mode (route B, step 4) doubles the tree classes onto the same
     // node: the WebHelp names a template's css reads (topicref / expanded /
     // active) sit alongside our own site-nav-* classes, which our behaviour JS

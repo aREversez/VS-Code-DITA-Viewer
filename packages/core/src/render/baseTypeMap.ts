@@ -450,7 +450,8 @@ function renderImageMapArea(area: DitaNode, ctx: RenderContext): string {
   const shape = shapeNode ? extractPlainText(shapeNode).trim().toLowerCase() : '';
   const coords = coordsNode ? extractPlainText(coordsNode).trim().replace(/\s+/g, ' ') : '';
 
-  const rawHref = xrefNode ? getAttr(xrefNode, 'href') || '' : '';
+  const writtenHref = xrefNode ? getAttr(xrefNode, 'href') || '' : '';
+  const rawHref = xrefNode ? (ctx.rebaseHref?.(writtenHref, xrefNode) ?? writtenHref) : '';
 
   // Three-way target resolution, mirroring topic/xref below so a hotspot
   // behaves like the same link would outside an imagemap:
@@ -867,7 +868,7 @@ export const BASE_TYPE_RENDERERS: Record<string, Renderer> = {
   },
 
   'topic/image': (node, ctx) => {
-    const href = getAttr(node, 'href') || '';
+    const href = ctx.rebaseHref?.(getAttr(node, 'href') || '', node) ?? (getAttr(node, 'href') || '');
     const placement = getAttr(node, 'placement') || 'inline';
     let width = getAttr(node, 'width');
     let height = getAttr(node, 'height');
@@ -1038,7 +1039,7 @@ export const BASE_TYPE_RENDERERS: Record<string, Renderer> = {
     // has no author-written label: it falls back to the resolved title / href
     // exactly as an empty one does, rather than showing the comment as its
     // link text. hasContentChildren() is the single place that says so.
-    const href = getAttr(node, 'href') || '';
+    const href = ctx.rebaseHref?.(getAttr(node, 'href') || '', node) ?? (getAttr(node, 'href') || '');
 
     // No target at all: an xref with neither @href nor a keyref that
     // resolves to one. Dropping the element silently (the old behaviour)
@@ -1132,7 +1133,8 @@ export const BASE_TYPE_RENDERERS: Record<string, Renderer> = {
   },
 
   'topic/link': (node, ctx, renderChildren) => {
-    const href = getAttr(node, 'href');
+    const written = getAttr(node, 'href');
+    const href = written ? (ctx.rebaseHref?.(written, node) ?? written) : written;
     const keyref = getAttr(node, 'keyref');
     const target = href || keyref || '';
     if (!target) return renderChildren(node, ctx);

@@ -23,7 +23,8 @@ const SETTLE_MS = 300;
 
 const uriOf = (fsPath: string) => ({ scheme: 'file', fsPath, path: fsPath, toString: () => `file://${fsPath}` });
 
-function fakeVscode() {
+function fakeVscode(workspaceRoot?: string) {
+  const workspaceFolders = workspaceRoot ? [{ uri: uriOf(workspaceRoot), name: 'tmp', index: 0 }] : undefined;
   const world = {
     editorListeners: [] as Array<(e: Editor | undefined) => void>,
     activeTextEditor: undefined as Editor | undefined,
@@ -57,9 +58,9 @@ function fakeVscode() {
     }),
     workspace: withFallback({
       textDocuments: [],
-      workspaceFolders: undefined,
+      workspaceFolders,
       getConfiguration: () => ({ get: (_k: string, d?: unknown) => d, inspect: () => undefined }),
-      getWorkspaceFolder: () => undefined,
+      getWorkspaceFolder: () => (workspaceFolders ? { uri: workspaceFolders[0].uri } : undefined),
       openTextDocument: () => Promise.reject(new Error('not in this fake')),
     }),
     commands: withFallback({
@@ -126,7 +127,7 @@ describe('preview follows source: provider wiring (vscode faked)', function () {
       stored(key: string): unknown;
     }) => Promise<void>,
   ): Promise<void> {
-    const { world, stub } = fakeVscode();
+    const { world, stub } = fakeVscode(dir);
     await withStubbedVscode('src/editor/MapViewerProvider.ts', stub, async (loaded) => {
       const mapUri = uriOf(at('m.ditamap'));
       const data: Record<string, unknown> = {

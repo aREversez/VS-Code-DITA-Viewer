@@ -21,19 +21,28 @@ export interface XNode {
 // rest of the group, so the map-level profiling checks must know it too.
 export const PROFILING_ATTRS = ['audience', 'platform', 'product', 'otherprops', 'deliveryTarget', 'props', 'rev'];
 
-/** Parses XML with sax into a light tree carrying 1-based line numbers. */
+/**
+ * Parses XML with sax into a light tree carrying 1-based line numbers. A node's line is the line its start tag
+ * begins on (the `<`). sax's own `parser.line` is where the parser is when the tag has been read in full, which is
+ * a later line for a start tag that spans lines: an element and the attribute that names a reference would then be
+ * reported on different lines by a tool that counts from the element and one that counts from the attribute.
+ */
 export function scanXml(raw: string): { root?: XNode; error?: { line: number; message: string } } {
   const pre = preprocessEntities(raw);
-  // stripDoctype can drop newlines (multi-line internal subset); keep line
-  // numbers aligned with the file the user sees.
-  const drift = Math.max(0, countNewlines(raw) - countNewlines(pre));
   const parser = sax.parser(true, { trim: false, normalize: false, position: true });
   let root: XNode | undefined;
   let cur: XNode | undefined;
   let nextUid = 0;
   let error: { line: number; message: string } | undefined;
+  // Start tags come in document order, so the newlines before each `<` are counted once, from where the last stopped.
+  let countedTo = 0;
+  let newlinesBefore = 0;
+  const lineOfOffset = (offset: number): number => {
+    for (; countedTo < offset; countedTo++) if (pre.charCodeAt(countedTo) === 10) newlinesBefore++;
+    return newlinesBefore + 1;
+  };
   parser.onerror = (err) => {
-    error = { line: parser.line + 1 + drift, message: err.message.split('\n')[0] };
+    error = { line: parser.line + 1, message: err.message.split('\n')[0] };
     // sax keeps going after error() unless we stop feeding it.
     parser.error = null as unknown as Error;
     throw err;
@@ -42,7 +51,8 @@ export function scanXml(raw: string): { root?: XNode; error?: { line: number; me
     const n: XNode = {
       tag: node.name,
       attrs: node.attributes as Record<string, string>,
-      line: parser.line + 1 + drift,
+      // `startTagPosition` is one past the offset of the `<` (sax counts a character before it handles it).
+      line: lineOfOffset(parser.startTagPosition - 1),
       uid: nextUid++,
       children: [],
       parent: cur,
@@ -65,12 +75,6 @@ export function scanXml(raw: string): { root?: XNode; error?: { line: number; me
   }
   if (!root) return { error: { line: 1, message: 'No root element found' } };
   return { root };
-}
-
-function countNewlines(s: string): number {
-  let n = 0;
-  for (let i = 0; i < s.length; i++) if (s.charCodeAt(i) === 10) n++;
-  return n;
 }
 
 /** Removes (in place) every descendant the DITAVAL filter would drop from the output. */

@@ -1719,3 +1719,133 @@ describe('completeness: subject schemes (corpus 4, J group)', () => {
     assert.deepStrictEqual(issues.filter((i) => i.category === 'subject-scheme-violation').map((i) => i.line), [1]);
   });
 });
+
+describe('completeness: valid DITA that was reported as a problem (test-dita-docs corpus)', () => {
+  it('accepts a ditabase file whose root is <dita>', async () => {
+    const issues = await check(
+      {
+        'root.ditamap': '<map><topicref href="bundle.dita"/></map>',
+        'bundle.dita':
+          '<dita><topic id="a"><title>A</title><body><p>x</p></body></topic>' +
+          '<topic id="b"><title>B</title><body><p>y</p></body></topic></dita>',
+      },
+      { batchValidate: true },
+    );
+    assert.deepStrictEqual(
+      issues.filter((i) => i.category === 'format-mismatch' || i.category === 'validation').map((i) => i.message),
+      [],
+    );
+  });
+
+  it('takes <glossterm> as the title of a glossary entry', async () => {
+    const issues = await check(
+      {
+        'root.ditamap': '<map><topicref href="g.dita"/><topicref href="bare.dita"/></map>',
+        'g.dita': '<glossentry id="g"><glossterm>term</glossterm><glossdef>meaning</glossdef></glossentry>',
+        'bare.dita': '<topic id="bare"><body><p>x</p></body></topic>',
+      },
+      { batchValidate: true },
+    );
+    // The entry is fine; a topic with neither <title> nor a specialization of it is still reported.
+    assert.deepStrictEqual(issues.filter((i) => i.message.includes('has no <title>')).map((i) => i.file), [P('bare.dita')]);
+  });
+
+  it('does not ask a ditavalref for a @format', async () => {
+    const issues = await check(
+      {
+        'root.ditamap': '<map><ditavalref href="filter.ditaval"/><topicref href="a.dita"/></map>',
+        'filter.ditaval': '<val><prop att="audience" val="x" action="exclude"/></val>',
+        'a.dita': topic('a'),
+      },
+      { checkNonDita: true },
+    );
+    assert.deepStrictEqual(issues.filter((i) => i.category === 'format-mismatch' || i.category === 'format-missing').map((i) => i.message), []);
+  });
+
+  it('accepts a map reference without @format on the elements that only reference maps', async () => {
+    const issues = await check(
+      {
+        'root.ditamap':
+          '<map><mapref href="a.ditamap"/><schemeref href="b.ditamap"/>' +
+          '<learningObjectMapRef href="c.ditamap"/><learningGroupMapRef href="d.ditamap"/>' +
+          '<topicref href="e.ditamap"/></map>',
+        'a.ditamap': '<map/>', 'b.ditamap': '<map/>', 'c.ditamap': '<map/>', 'd.ditamap': '<map/>', 'e.ditamap': '<map/>',
+      },
+      { checkNonDita: true },
+    );
+    // A plain topicref to a map still says nothing about the target kind: that one stays reported.
+    assert.deepStrictEqual(
+      issues.filter((i) => i.category === 'format-mismatch').map((i) => i.message),
+      ['Map reference is not declared as format="ditamap": e.ditamap'],
+    );
+  });
+});
+
+describe('completeness: xref and link fragments (test-dita-docs corpus)', () => {
+  const files = (xrefs: string): Record<string, string> => ({
+    'root.ditamap': '<map><topicref href="a.dita"/><topicref href="b.dita"/></map>',
+    'a.dita': topic('a', `<p>${xrefs}</p>`),
+    'b.dita': topic('b', '<p id="pb">y</p>'),
+  });
+  const bad = (issues: Issue[]) => issues.filter((i) => i.category === 'invalid-ref-topic-id').map((i) => i.message);
+
+  it('reports an xref or link to a topic id the other file does not have', async () => {
+    const issues = await check(
+      files('<xref href="b.dita#nope"/>\n<xref href="b.dita#nope/x"/>'),
+      { batchValidate: true },
+    );
+    assert.deepStrictEqual(bad(issues), ['Referenced topic id "nope" not found', 'Referenced topic id "nope" not found']);
+  });
+
+  it('accepts a fragment that names a topic, an element, or the topic and an element', async () => {
+    const issues = await check(
+      files('<xref href="b.dita#b"/><xref href="b.dita#b/pb"/><xref href="b.dita#pb"/><xref href="b.dita"/>'),
+      { batchValidate: true },
+    );
+    assert.deepStrictEqual(bad(issues), []);
+  });
+
+  it('reports a fragment inside the same file that names no topic or element', async () => {
+    const issues = await check(
+      {
+        'root.ditamap': '<map><topicref href="a.dita"/></map>',
+        'a.dita': topic('a', '<p id="pa">x</p>\n<p><xref href="#a/nowhere"/></p>\n<p><xref href="#nowhere"/></p>'),
+      },
+      { batchValidate: true, checkNonDita: true },
+    );
+    assert.deepStrictEqual(
+      issues.filter((i) => i.category === 'invalid-id-reference' || i.category === 'invalid-ref-topic-id').map((i) => [i.line, i.message]).sort((x, y) => Number(x[0]) - Number(y[0])),
+      [[2, 'Referenced ID path "a/nowhere" not found'], [3, 'Referenced topic id "nowhere" not found']],
+    );
+  });
+
+  it('accepts the forms of a same-file fragment that do resolve', async () => {
+    const issues = await check(
+      {
+        'root.ditamap': '<map><topicref href="a.dita"/><topicset id="ts"><topicref href="b.dita"/></topicset><topicsetref href="#ts"/></map>',
+        'a.dita': topic('a', '<p id="pa">x</p><p><xref href="#a"/><xref href="#pa"/><xref href="#a/pa"/><xref href="#./pa"/><xref href="#."/></p>'),
+        'b.dita': topic('b'),
+      },
+      { batchValidate: true, checkNonDita: true },
+    );
+    assert.deepStrictEqual(
+      issues.filter((i) => i.category === 'invalid-id-reference' || i.category === 'invalid-ref-topic-id'),
+      [],
+    );
+  });
+
+  it('reports an element path into a topic that has no element ids at all', async () => {
+    const issues = await check(
+      {
+        'root.ditamap': '<map><topicref href="a.dita"/><topicref href="b.dita"/></map>',
+        'a.dita': topic('a', '<p><xref href="b.dita#b/x"/></p>\n<p><xref href="#a/y"/></p>'),
+        'b.dita': topic('b', '<p>no ids here</p>'),
+      },
+      { batchValidate: true, checkNonDita: true },
+    );
+    assert.deepStrictEqual(
+      issues.filter((i) => i.category === 'invalid-id-reference').map((i) => i.message),
+      ['Referenced ID path "b/x" not found', 'Referenced ID path "a/y" not found'],
+    );
+  });
+});

@@ -5,12 +5,15 @@
 import * as vscode from 'vscode';
 import { readFileSync, writeFileSync } from 'fs';
 import { basename, dirname, join, resolve } from 'path';
-import { parseDitamap, preprocessEntities, getMapTitleText } from '@dita-viewer/core';
+import { parseDitamap, preprocessEntities, getMapTitleText, pruneExcluded } from '@dita-viewer/core';
+import type { ProfileFilter } from '@dita-viewer/core';
 import { collectMapEntries } from '@dita-viewer/core/internal';
 import { formatLocalizedRole } from '../language/bookRoleL10n';
 import { expandDitamapRefs, renderTopicToHtml, decodeHrefPart } from './ditaRenderUtils';
 import { buildKeyMap } from './DitaViewerProvider';
 import { getActiveDitaUri } from './activeDitaUri';
+import { ditavalPathForDocument, outputFilterOf } from './profilingDitaval';
+import { browseFiles } from './mapCheckShared';
 import { buildStandaloneHtml, makeDataUriInliner, buildBookHeading, classifyMapExportEntry } from './exportHtmlHelpers';
 
 // ── Pure helpers (re-exported from exportHtmlHelpers, unit-tested there) ──
@@ -28,8 +31,35 @@ function exportRoots(topicDir: string): string[] {
   return folders.length > 0 ? folders : [topicDir];
 }
 
-function buildTopicExport(fsPath: string): { title: string; bodyHtml: string; error?: string } {
-  const keyMap = buildKeyMap(vscode.Uri.file(fsPath));
+/** The .ditaval an export is filtered by, or none. */
+interface ExportFilter {
+  path?: string;
+  filter?: ProfileFilter;
+}
+
+/**
+ * Asks which .ditaval to export with, the Filter panel's file first. Undefined means the prompt was
+ * dismissed; a file that cannot be applied throws (outputFilterOf).
+ */
+async function askExportFilter(context: vscode.ExtensionContext, fsPath: string): Promise<ExportFilter | undefined> {
+  const panelPath = ditavalPathForDocument(context.globalState, vscode.Uri.file(fsPath));
+  const choose = { label: vscode.l10n.t('Choose a DITAVAL file…'), choice: 'choose' };
+  const none = { label: vscode.l10n.t('Export without a filter'), choice: 'none' };
+  const items = panelPath
+    ? [{ label: vscode.l10n.t('Use the Filter panel\'s file: {0}', basename(panelPath)), choice: 'panel' }, choose, none]
+    : [none, choose];
+  const picked = await vscode.window.showQuickPick(items, { placeHolder: vscode.l10n.t('Filter the export with a DITAVAL file?') });
+  if (!picked) return undefined;
+  if (picked.choice === 'none') return {};
+  const path = picked.choice === 'panel'
+    ? panelPath
+    : (await browseFiles(vscode.l10n.t('DITAVAL Filter Files'), ['ditaval'], false, panelPath || dirname(fsPath)))[0];
+  if (!path) return undefined;
+  return { path, filter: outputFilterOf(path) };
+}
+
+function buildTopicExport(fsPath: string, { path, filter }: ExportFilter): { title: string; bodyHtml: string; error?: string } {
+  const keyMap = buildKeyMap(vscode.Uri.file(fsPath), path);
   const result = renderTopicToHtml({
     filePath: fsPath,
     keyMap,
@@ -43,7 +73,11 @@ function buildTopicExport(fsPath: string): { title: string; bodyHtml: string; er
     // Draft comments are internal review notes: the DITA spec's default is
     // to strip them from published output so they are not shipped by mistake.
     suppressDraftComment: true,
+    filter,
   });
+  if (result.excluded) {
+    return { title: '', bodyHtml: '', error: vscode.l10n.t('The DITAVAL file excludes this whole topic.') };
+  }
   return {
     title: result.title || basename(fsPath),
     bodyHtml: result.html,
@@ -51,13 +85,14 @@ function buildTopicExport(fsPath: string): { title: string; bodyHtml: string; er
   };
 }
 
-function buildMapExport(fsPath: string): { title: string; bodyHtml: string; error?: string } {
+function buildMapExport(fsPath: string, { path, filter }: ExportFilter): { title: string; bodyHtml: string; error?: string } {
   const docDir = dirname(fsPath);
   const content = readFileSync(fsPath, 'utf-8');
   const doc = parseDitamap(preprocessEntities(content));
   expandDitamapRefs(doc.root, docDir);
+  pruneExcluded(doc.root, filter);
 
-  const keyMap = buildKeyMap(vscode.Uri.file(fsPath));
+  const keyMap = buildKeyMap(vscode.Uri.file(fsPath), path);
   const entries = collectMapEntries(doc.root, (k) => keyMap.get(k), formatLocalizedRole);
 
   const mapTitle = getMapTitleText(doc.root, (k) => keyMap.get(k)) || basename(fsPath);
@@ -84,7 +119,9 @@ function buildMapExport(fsPath: string): { title: string; bodyHtml: string; erro
         // The same scope Book mode renders the topic in (renderBookParts), so the
         // exported file shows what the preview shows.
         keyScope: entry.scopeChains,
+        filter,
       });
+      if (result.excluded) continue;
       if (result.error) {
         parts.push(heading(entry.displayName, entry.depth, entry.role));
       } else {
@@ -111,7 +148,9 @@ function buildMapExport(fsPath: string): { title: string; bodyHtml: string; erro
 export async function exportFsPathToHtml(context: vscode.ExtensionContext, fsPath: string): Promise<void> {
   try {
     const isMap = fsPath.toLowerCase().endsWith('.ditamap');
-    const built = isMap ? buildMapExport(fsPath) : buildTopicExport(fsPath);
+    const chosen = await askExportFilter(context, fsPath);
+    if (!chosen) return;
+    const built = isMap ? buildMapExport(fsPath, chosen) : buildTopicExport(fsPath, chosen);
     if (built.error) {
       vscode.window.showErrorMessage(vscode.l10n.t('Export failed: {0}', built.error));
       return;

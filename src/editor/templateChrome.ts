@@ -5,7 +5,8 @@
  * content pane. Pure -- the webview-URI mapping is injected -- so it is unit
  * tested, including that nothing a template says can become markup.
  */
-import { parseDitamap, preprocessEntities, getMapTitleText } from '@dita-viewer/core';
+import { parseDitamap, preprocessEntities, getMapTitleText, pruneExcluded } from '@dita-viewer/core';
+import type { ProfileFilter } from '@dita-viewer/core';
 import type { SiteTemplate, TemplateDom, TemplateFooter, TemplateHeader, TemplateLink } from './siteTemplates';
 import { buildWebhelpShell, escapeAttribute, escapeText } from './webhelpShell';
 
@@ -31,7 +32,7 @@ function renderLinks(links: readonly TemplateLink[]): string {
 export function renderTemplateHeader(h: TemplateHeader, ctx: { title: string; year: number }, toUri: (abs: string) => string): string {
   const logo = h.logo ? `<img class="tpl-logo" src="${escapeAttribute(toUri(h.logo))}" alt="">` : '';
   const title = h.title !== undefined ? h.title : '{title}';
-  const titleHtml = title ? `<span class="tpl-title">${escapeText(fillPlaceholders(title, ctx))}</span>` : '';
+  const titleHtml = title ? `<span class="tpl-title"${title.includes('{title}') ? ' data-map-title' : ''}>${escapeText(fillPlaceholders(title, ctx))}</span>` : '';
   const tagline = h.tagline ? `<span class="tpl-tagline">${escapeText(fillPlaceholders(h.tagline, ctx))}</span>` : '';
   const style = h.banner ? ` style="background-image:url(&quot;${escapeAttribute(cssUrlSafe(toUri(h.banner)))}&quot;)"` : '';
   const cls = h.banner ? 'tpl-header tpl-header--banner' : 'tpl-header';
@@ -40,7 +41,7 @@ export function renderTemplateHeader(h: TemplateHeader, ctx: { title: string; ye
 
 export function renderTemplateFooter(f: TemplateFooter, ctx: { title: string; year: number }, toUri: (abs: string) => string): string {
   const logo = f.logo ? `<img class="tpl-logo tpl-logo--footer" src="${escapeAttribute(toUri(f.logo))}" alt="">` : '';
-  const text = f.text ? `<span class="tpl-footer-text">${escapeText(fillPlaceholders(f.text, ctx))}</span>` : '';
+  const text = f.text ? `<span class="tpl-footer-text"${f.text.includes('{title}') ? ' data-map-title' : ''}>${escapeText(fillPlaceholders(f.text, ctx))}</span>` : '';
   return `<footer class="tpl-footer"><div class="tpl-footer-brand">${logo}${text}</div>${renderLinks(f.links)}</footer>`;
 }
 
@@ -52,10 +53,14 @@ export function renderTemplateFooter(f: TemplateFooter, ctx: { title: string; ye
  * instead of nothing. Without a resolver, or when the key does not resolve,
  * there is no text and the file name stands in, as it always did.
  */
-export function mapTitleFromXml(xml: string, fileName: string, resolveKey?: (key: string) => string | undefined): string {
+export function mapTitleFromXml(xml: string, fileName: string, resolveKey?: (key: string) => string | undefined, filter?: ProfileFilter): string {
   try {
-    const parsed = getMapTitleText(parseDitamap(preprocessEntities(xml)).root, resolveKey);
+    const root = parseDitamap(preprocessEntities(xml)).root;
+    pruneExcluded(root, filter);
+    const parsed = getMapTitleText(root, resolveKey);
     if (parsed) return parsed.replace(/\s+/g, ' ');
+    // The scan below reads the text as written, excluded or not.
+    if (filter) return fileName;
   } catch {
     // Unparseable while being typed: the tolerant scan below still finds a plain title.
   }
