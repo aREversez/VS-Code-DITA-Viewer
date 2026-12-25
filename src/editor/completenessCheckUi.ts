@@ -60,6 +60,7 @@ export function localizeMsg(m: Msg): string {
     case 'ref.remoteUnreachable': return vscode.l10n.t('Remote resource could not be reached: {0}', ...a);
     case 'ref.outsideFolder': return vscode.l10n.t('Reference points outside the map folder: {0}', ...a);
     case 'ref.linkNotInMap': return vscode.l10n.t('Link target is not referenced in any map: {0}', ...a);
+    case 'ref.linkFiltered': return vscode.l10n.t('Link target is removed from the maps by the profiling filters: {0}', ...a);
     case 'ref.multiple': return vscode.l10n.t('Topic referenced more than once ({1} times): {0}', ...a);
     case 'ref.invalidTopicId': return vscode.l10n.t('Referenced topic id "{0}" not found', ...a);
     case 'ref.filteredTarget': return vscode.l10n.t('Referenced ID path "{0}" is located in content excluded by the profiling filters', ...a);
@@ -84,6 +85,7 @@ export function localizeMsg(m: Msg): string {
     case 'ref.wrongCase': return vscode.l10n.t('File name capitalization does not match the file on disk ("{1}"): {0}', ...a);
     case 'ref.folder': return vscode.l10n.t('Reference points to a folder, not a file: {0}', ...a);
     case 'ref.recursiveMap': return vscode.l10n.t('Map reference closes a cycle; this map is already being processed: {0}', ...a);
+    case 'ref.recursiveConref': return vscode.l10n.t('Content references form a loop: {0}', ...a);
     case 'key.invalidSlash': return vscode.l10n.t('Key reference has more than one "/" (expected key/element): {0}', ...a);
     case 'key.invalidWhitespace': return vscode.l10n.t('Key reference contains whitespace: {0}', ...a);
     case 'id.invalid': return vscode.l10n.t('ID "{0}" is not a valid DITA ID (XML NCName)', ...a);

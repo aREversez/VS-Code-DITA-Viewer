@@ -55,6 +55,7 @@ export async function crawlMaps(rootMaps: string[], host: AnalysisHost, opts: Cr
     conrefTargetValues: [],
     linksWithoutTarget: [],
     keyLinksWithoutTarget: [],
+    excludedMapTargets: [],
     conkeyrefTargets: [],
     keyElementPaths: [],
     tables: [],
@@ -252,7 +253,14 @@ export async function crawlMaps(rootMaps: string[], host: AnalysisHost, opts: Cr
   async function walkMapNode(n: XNode, ctx: MapCtx, chain: string[]): Promise<void> {
     if (host.cancelled?.()) { result.cancelled = true; return; }
     // Branch filtering
-    if (opts.filter && opts.filter.excludes(n.attrs)) return;
+    if (opts.filter && opts.filter.excludes(n.attrs)) {
+      // What the branch would have published, so that a link to it can say why it is in no map.
+      for (const gone of walk(n)) {
+        const local = gone.attrs['href']?.split('#')[0];
+        if (local && !URL_RE.test(local)) result.excludedMapTargets.push(resolve(dirname(ctx.file), decodeHrefPart(local)));
+      }
+      return;
+    }
 
     const tag = n.tag;
     const id = n.attrs['id'];
@@ -474,9 +482,12 @@ export async function crawlMaps(rootMaps: string[], host: AnalysisHost, opts: Cr
     // Every @id (id syntax, duplicate element ids) and every reusable element
     // (unreferenced-reusable, conref range checks), with the enclosing topic id
     // and the element's place among its parent's children.
+    // The topic each element sits in, so that a content reference knows how it is itself addressed.
+    const enclosingTopic = new Map<XNode, string | undefined>();
     const visitIds = (n: XNode, topicId: string | undefined, parentKey: string, order: number, shadowed: boolean): void => {
       const isTopic = isTopicElement(n);
       const currentTopic = isTopic ? (n.attrs['id'] ?? topicId) : topicId;
+      enclosingTopic.set(n, currentTopic);
       const id = n.attrs['id'];
       if (id) {
         result.ids.push({ file: path, line: n.line, id, tag: n.tag, idType: isTopic ? 'ID' : 'NMTOKEN', topicId: currentTopic });
@@ -518,6 +529,8 @@ export async function crawlMaps(rootMaps: string[], host: AnalysisHost, opts: Cr
         const end = conrefend ? contentTarget(conrefend, path) : undefined;
         result.conrefShapes.push({
           file: path, line: n.line, tag: n.tag, conref, conrefend, conkeyref,
+          topicId: enclosingTopic.get(n), elementId: isTopicElement(n) ? undefined : n.attrs['id'],
+          isTopic: isTopicElement(n) || undefined,
           targetFile: start?.file, targetTopicId: start?.topicId, targetElementId: start?.elementId,
           endTargetFile: end?.file, endTopicId: end?.topicId, endElementId: end?.elementId,
           classValue: effectiveClassOf(n.tag, n.attrs['class'], side),
@@ -928,10 +941,11 @@ export async function crawlMaps(rootMaps: string[], host: AnalysisHost, opts: Cr
         continue;
       }
       if (!def.target) {
-        // A text-only key: defined, but there is no resource to link to. A key that
+        // No local file behind the key. With an href of its own (a web page, a mail address) the
+        // link still has a target; without one it is a text-only key with nothing to link to. A key that
         // redirects to another key is left alone: this crawl does not follow
         // redirect chains, so it cannot tell where the chain ends.
-        if (!def.keyref && (use.kind === 'xref' || use.kind === 'link')) {
+        if (!def.keyref && !def.href && (use.kind === 'xref' || use.kind === 'link')) {
           result.keyLinksWithoutTarget.push({
             file: use.file, line: use.line, key: use.key, value: use.value ?? use.key, tag: use.tag,
           });

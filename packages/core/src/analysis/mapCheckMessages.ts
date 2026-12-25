@@ -22,6 +22,7 @@ export const MESSAGE_TEMPLATES = {
   'ref.remoteUnreachable': 'Remote resource could not be reached: {0}',
   'ref.outsideFolder': 'Reference points outside the map folder: {0}',
   'ref.linkNotInMap': 'Link target is not referenced in any map: {0}',
+  'ref.linkFiltered': 'Link target is removed from the maps by the profiling filters: {0}',
   'ref.multiple': 'Topic referenced more than once ({1} times): {0}',
   'ref.invalidTopicId': 'Referenced topic id "{0}" not found',
   'ref.filteredTarget': 'Referenced ID path "{0}" is located in content excluded by the profiling filters',
@@ -48,6 +49,7 @@ export const MESSAGE_TEMPLATES = {
   'ref.unencoded': 'Reference contains characters that must be percent-encoded: {0}',
   'ref.wrongCase': 'File name capitalization does not match the file on disk ("{1}"): {0}',
   'ref.folder': 'Reference points to a folder, not a file: {0}',
+  'ref.recursiveConref': 'Content references form a loop: {0}',
   'ref.recursiveMap': 'Map reference closes a cycle; this map is already being processed: {0}',
   // key and id syntax
   'key.invalidSlash': 'Key reference has more than one "/" (expected key/element): {0}',

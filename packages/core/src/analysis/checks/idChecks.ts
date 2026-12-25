@@ -256,6 +256,49 @@ function isInIndex(index: IdIndex, norm: (p: string) => string, file: string | u
   return !!index.byTopic.get(`${key}\u0000${topicId}`)?.has(id);
 }
 
+/**
+ * Content references that lead back to where they started, so that none of them can ever be resolved.
+ * Each loop is reported once, on its first member by file and line. `@conkeyref` is not followed:
+ * what it names depends on the key scope it is read in.
+ */
+export function conrefLoopIssues(crawl: CrawlResult, norm: (p: string) => string): Array<Omit<Issue, 'message'>> {
+  const address = (file: string, topicId: string, elementId: string | undefined): string =>
+    `${norm(file)}\u0000${topicId}\u0000${elementId ?? ''}`;
+  // Every element has at most one @conref, so each address has at most one way on.
+  const next = new Map<string, { to: string; from: CrawlResult['conrefShapes'][number] }>();
+  for (const s of crawl.conrefShapes) {
+    if (s.conref === undefined || !s.targetFile || !s.topicId || !(s.isTopic || s.elementId)) continue;
+    // `#./element` names no topic: it means the one the reference is written in.
+    const topicId = s.targetTopicId ?? s.topicId;
+    next.set(address(s.file, s.topicId, s.elementId), { to: address(s.targetFile, topicId, s.targetElementId), from: s });
+  }
+  const out: Array<Omit<Issue, 'message'>> = [];
+  const done = new Set<string>();
+  for (const start of next.keys()) {
+    const path: string[] = [];
+    const onPath = new Set<string>();
+    let at: string | undefined = start;
+    while (at !== undefined && next.has(at) && !done.has(at) && !onPath.has(at)) {
+      path.push(at);
+      onPath.add(at);
+      at = next.get(at)?.to;
+    }
+    if (at !== undefined && onPath.has(at)) {
+      const members = path.slice(path.indexOf(at)).map((k) => next.get(k)!.from);
+      const first = members.reduce((a, b) => (b.file < a.file || (b.file === a.file && b.line < a.line) ? b : a));
+      const turn = members.indexOf(first);
+      const names = [...members.slice(turn), ...members.slice(0, turn), first]
+        .map((m) => (m.elementId ? `${m.topicId}/${m.elementId}` : m.topicId));
+      out.push({
+        category: 'recursive-reference', severity: 'error', file: first.file, line: first.line,
+        msg: msg('ref.recursiveConref', names.join(' → ')),
+      });
+    }
+    for (const k of path) done.add(k);
+  }
+  return out;
+}
+
 /** Elements the active DITAVAL filter drops (Oxygen's dmv.ref.filtered). */
 function excludedIndex(crawl: CrawlResult, norm: (p: string) => string): IdIndex {
   const index: IdIndex = { byTopic: new Map(), byFile: new Map() };

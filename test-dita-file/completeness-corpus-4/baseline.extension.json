@@ -165,6 +165,6 @@
     "severity": "warning",
     "file": "topics/k-ref-filtered-pos.dita",
     "line": 10,
-    "message": "Link target is not referenced in any map: k-filtered-target-pos.dita#kftp"
+    "message": "Link target is removed from the maps by the profiling filters: k-filtered-target-pos.dita#kftp"
   }
 ]

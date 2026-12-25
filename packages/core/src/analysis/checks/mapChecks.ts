@@ -16,7 +16,7 @@ import type { CrawlResult, Reference, SubjectEnumeration } from '../mapCrawlType
 import { comparablePath } from '../pathKey';
 import { formatMessage, msg } from '../mapCheckMessages';
 import { CheckEnv, CompletenessOptions, Issue } from './checkTypes';
-import { conrefFormIssues, duplicateElementIdIssues, duplicateFilterConditionIssues, filteredReferenceIssues, idReferenceIssues, invalidRefTopicIds, keyLinkIssues, namesElement, resourceOnlyTargetIssues, topicrefToElementIssues, unreferencedReusable } from './idChecks';
+import { conrefFormIssues, conrefLoopIssues, duplicateElementIdIssues, duplicateFilterConditionIssues, filteredReferenceIssues, idReferenceIssues, invalidRefTopicIds, keyLinkIssues, namesElement, resourceOnlyTargetIssues, topicrefToElementIssues, unreferencedReusable } from './idChecks';
 import { classFormatIssues, conrefClassIssues, copyToKey, ditaParseIssues, domainsFormatIssues, missingCode, missingNavTitleIssues, scopeKey, sectionStructureIssues, typeClassIssues } from './structureChecks';
 import { externalScopeIssues, folderReferenceIssues, formatIssues, incorrectCaseIssues, invalidIdSyntaxIssues, invalidKeySyntaxIssues, linkTargetIssues, referenceDocumentIssues, referenceSyntaxIssues } from './syntaxChecks';
 
@@ -182,6 +182,7 @@ export async function runChecks(
     issues.push(...conrefFormIssues(crawl, norm));
     issues.push(...idReferenceIssues(crawl, norm));
     issues.push(...filteredReferenceIssues(crawl, norm));
+    issues.push(...conrefLoopIssues(crawl, norm));
     issues.push(...topicrefToElementIssues(crawl));
     issues.push(...keyLinkIssues(crawl));
     issues.push(...linkTargetIssues(crawl));
@@ -199,13 +200,14 @@ export async function runChecks(
         inMap.add(norm(ref.target));
       }
     }
+    const filteredOut = new Set(crawl.excludedMapTargets.map(norm));
     for (const ref of crawl.refs) {
       const isLink = ref.kind === 'xref' || ref.kind === 'link' || (ref.inReltable && ref.kind === 'topicref');
       if (!isLink || !ref.dita || !ref.target || ref.remote) continue;
       if (!inMap.has(norm(ref.target))) {
         issues.push({
           category: 'unreferenced-link', severity: 'warning', file: ref.file, line: ref.line,
-          msg: msg('ref.linkNotInMap', ref.href),
+          msg: msg(filteredOut.has(norm(ref.target)) ? 'ref.linkFiltered' : 'ref.linkNotInMap', ref.href),
         });
       }
     }
