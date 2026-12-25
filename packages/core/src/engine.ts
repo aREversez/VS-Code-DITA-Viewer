@@ -38,6 +38,8 @@ export interface EngineFunctions {
   collectReferenceableFiles: (typeof api)['collectReferenceableFiles'];
   /** True when `target` is `root` itself or somewhere below it. */
   isPathInside: (typeof api)['isPathInside'];
+  /** The titles of the files of one crawl, as a reader of that publication meets them. */
+  makeCrawlTitleResolver: (typeof api)['makeCrawlTitleResolver'];
   /** Renders a map and every topic it reaches as one HTML page, in reading order. */
   renderBookXml: (typeof api)['renderBookXml'];
   /** Renders the outline of a map (its topicref tree) as HTML, without the content of the topics. */

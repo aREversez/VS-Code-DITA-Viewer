@@ -10,6 +10,7 @@
 // ABOVE this module; nothing below reaches back up. Behaviour is unchanged --
 // this is a pure move of code lifted verbatim from ditaRenderUtils.ts.
 import { excludesElement, pruneExcluded, type ProfileFilter } from '../profiling';
+import type { DitavalFilter } from '../analysis/ditaval';
 import { exists, readHead, stat } from '../runtime/fs';
 import { bindRuntime, bindRuntimeMethods, stateSlot } from '../runtime';
 import { isReadAllowed } from '../pathContainment';
@@ -223,6 +224,28 @@ export function readImageDimensions(filePath: string): { width: number; height: 
 
 // ── Cross-file helpers (conref + title resolver share file cache) ──
 
+/**
+ * Removes from a parsed tree what a filter leaves out, and returns the tree, or undefined when the filter
+ * leaves out the root itself. Takes a render filter, or the predicate a crawl was filtered by.
+ */
+export function filterTree(root: DitaNode, filter: ProfileFilter | DitavalFilter | undefined): DitaNode | undefined {
+  if (!filter) return root;
+  if (!('excludes' in filter)) {
+    if (excludesElement(root, filter)) return undefined;
+    pruneExcluded(root, filter);
+    return root;
+  }
+  const excluded = (node: DitaNode): boolean => node.type === 'element' && filter.excludes(node.attributes ?? {});
+  const prune = (node: DitaNode): void => {
+    if (!node.children) return;
+    node.children = node.children.filter((child) => !excluded(child));
+    node.children.forEach(prune);
+  };
+  if (excluded(root)) return undefined;
+  prune(root);
+  return root;
+}
+
 /** Where a resolved reference target lives: the parsed file it came from. */
 export interface NodeOrigin {
   /** Absolute path of the file; undefined for the document being rendered. */
@@ -235,7 +258,7 @@ export interface NodeOrigin {
  * not as a target, not from inside an excluded ancestor, not by its title. A file whose root is
  * excluded reads as missing.
  */
-export function makeFileCache(docDir: string, filter?: ProfileFilter) {
+export function makeFileCache(docDir: string, filter?: ProfileFilter | DitavalFilter) {
   const cache = new Map<string, DitaNode | undefined>();
   // Which file each resolved target element came from. A reference chain
   // (A -> B -> C) needs it: B's own conref is relative to B's file, and a
@@ -276,8 +299,7 @@ export function makeFileCache(docDir: string, filter?: ProfileFilter) {
       const doc = /\.ditamap$/i.test(absPath)
         ? parseDitamap(preprocessEntities(content))
         : parseDita(preprocessEntities(content));
-      const root = excludesElement(doc.root, filter) ? undefined : doc.root;
-      if (root) pruneExcluded(root, filter);
+      const root = filterTree(doc.root, filter);
       cache.set(absPath, root);
       return root;
     } catch {

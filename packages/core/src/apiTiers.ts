@@ -52,6 +52,7 @@ export const STABLE_RUNTIME = [
   'isExcluded',
   'isPathInside',
   'issueToDiagnostic',
+  'makeCrawlTitleResolver',
   'offsetToLineCol',
   'optionsFromSettings',
   'parseDita',

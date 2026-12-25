@@ -7,6 +7,8 @@
 
 import { dirname, resolve } from './runtime/path';
 import { buildRenderContext, PlacedNode } from './editor/renderContext';
+import { filterTree } from './editor/refResolvers';
+import type { DitavalFilter } from './analysis/ditaval';
 import { mergeRangeHead, RenderContext, resolveConrefForNode, resolveKeyrefForNode } from './render/renderer';
 import { parseDita, preprocessEntities } from './parser/ditaParser';
 import { DitaNode, SourceRange } from './parser/domTypes';
@@ -84,6 +86,19 @@ const hasContent = (node: DitaNode): boolean =>
  * text (note labels, the title an empty link takes from its target) is not added.
  */
 export function resolveTopicXml(input: ResolveTopicInput): ResolvedTopic {
+  return resolveTopicPart(input);
+}
+
+/**
+ * `resolveTopicXml` under a DITAVAL, for one element of the topic: `select` names it in the parsed, filtered
+ * tree (the whole topic by default). References are filled in as they are for the whole topic. `root` is
+ * absent without an `error` when the filter leaves the topic out or `select` finds nothing.
+ */
+export function resolveTopicPart(
+  input: ResolveTopicInput,
+  filter?: DitavalFilter,
+  select: (root: DitaNode) => DitaNode | undefined = (root) => root,
+): ResolvedTopic {
   const docFile = resolve(input.docFile);
   const docDir = dirname(docFile);
   let root: DitaNode;
@@ -93,6 +108,9 @@ export function resolveTopicXml(input: ResolveTopicInput): ResolvedTopic {
     const message = err instanceof Error ? err.message : String(err);
     return { unresolved: [], files: [docFile], error: `Error parsing topic: ${message}` };
   }
+
+  const kept = filterTree(root, filter);
+  if (!kept) return { unresolved: [], files: [docFile] };
 
   const { ctx, touchedFiles } = buildRenderContext({
     docDir,
@@ -106,6 +124,7 @@ export function resolveTopicXml(input: ResolveTopicInput): ResolvedTopic {
     keepSourceRanges: true,
     // For conrefSource: the file a target is in.
     markConrefs: true,
+    filter,
   });
   const unresolved: UnresolvedRef[] = [];
 
@@ -212,6 +231,8 @@ export function resolveTopicXml(input: ResolveTopicInput): ResolvedTopic {
   }
 
   // A conref on the root element itself is not a range, so there is exactly one node.
-  const [out] = walk(root, new Set());
+  const selected = select(root);
+  if (!selected) return { unresolved, files: [docFile] };
+  const [out] = walk(selected, new Set());
   return { root: out, unresolved, files: [...new Set([docFile, ...touchedFiles()])] };
 }

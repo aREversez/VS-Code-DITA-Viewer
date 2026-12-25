@@ -19,6 +19,7 @@ import { decodeHrefPart } from '../editor/refResolvers';
 import { comparablePath } from './pathKey';
 import { Msg, msg } from './mapCheckMessages';
 import { createSubjectSchemeCollector, isSubjectDef } from './subjectScheme';
+import { crawlSettings } from './crawlSettings';
 import { chainHas, classElementTag, ClassSide, classSyntaxProblem, declaresGrammar, Doctype, effectiveClassOf, readDoctype, sideOfRoot } from './ditaClass';
 import type { AnalysisHost } from './host';
 import { CrawlOptions, CrawlResult, KeyDef, KeyUse, Location, RefKind, Reference } from './mapCrawlTypes';
@@ -71,6 +72,7 @@ export async function crawlMaps(rootMaps: string[], host: AnalysisHost, opts: Cr
     cancelled: false,
   };
   const norm = (p: string) => comparablePath(p, host.path.caseSensitive);
+  crawlSettings.set(result, { caseSensitive: host.path.caseSensitive, filter: opts.filter });
   const seenMaps = new Map<string, Set<string>>();
   /** A key definition by its element (file + scan uid), so a map's second scope
    * extends it instead of cloning it. */

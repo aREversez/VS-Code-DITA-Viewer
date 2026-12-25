@@ -22,6 +22,7 @@
 //   - suppressIndexterm: only the export path sets it.
 
 import type { ProfileFilter } from '../profiling';
+import type { DitavalFilter } from '../analysis/ditaval';
 import { bindRuntimeMethods } from '../runtime';
 import { exists } from '../runtime/fs';
 import { resolve, relative, isAbsolute, dirname } from '../runtime/path';
@@ -103,7 +104,7 @@ export interface BuildRenderContextInput {
   /** See RenderContext.extraProfilingAttrs. */
   extraProfilingAttrs?: readonly string[];
   /** Applied to every referenced file as it is read (makeFileCache). The caller prunes `ownRoot`. */
-  filter?: ProfileFilter;
+  filter?: ProfileFilter | DitavalFilter;
   /** Book / docsite only: the set of files that make up the current book. */
   bookMembers?: ReadonlySet<string>;
   /**

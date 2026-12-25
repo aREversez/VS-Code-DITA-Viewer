@@ -186,6 +186,7 @@ export const RUNTIME_DEPENDENT = [
   'keySourceMaps',
   'makeConrefRangeResolver',
   'makeConrefResolver',
+  'makeCrawlTitleResolver',
   'makeFileCache',
   'makeFileTitleResolver',
   'makeIsInCurrentBook',

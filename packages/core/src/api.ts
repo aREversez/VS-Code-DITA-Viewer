@@ -68,6 +68,7 @@ export type { DitavalFilter } from './analysis/ditaval';
 // The reference crawler and the host it reads through (DESIGN.md 4.4, step 4).
 // The crawl's MapEntry is CrawlMapEntry here: the root already exports the map renderer's MapEntry.
 export { crawlMaps } from './analysis/mapCrawl';
+export { makeCrawlTitleResolver } from './analysis/crawlTitles';
 export { analysisHostFromFileSystem } from './analysis/host';
 export type { AnalysisHost } from './analysis/host';
 export { buildReferenceGraph } from './analysis/referenceGraph';

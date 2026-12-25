@@ -16,14 +16,24 @@ import { analyseCallableReturns } from './helpers/returnsCallable';
 // is active when it is called: none (the portable shape), the default Node one,
 // or another engine's. See bindRuntime in src/runtime.ts.
 
+import { analysisHostFromFileSystem } from '../src/analysis/host';
+import { crawlMaps } from '../src/analysis/mapCrawl';
+import type { CrawlResult } from '../src/analysis/mapCrawlTypes';
+
 const coreRoot = path.resolve(__dirname, '..', '..');
 
 /** Every export that returns a function (or an object of them), and the test below that exercises it. */
-const HANDS_OUT_FUNCTIONS = ['buildRenderContext', 'makeConrefRangeResolver', 'makeConrefResolver', 'makeFileCache', 'makeFileTitleResolver', 'makeIsInCurrentBook', 'makeRefErrorResolver'];
+const HANDS_OUT_FUNCTIONS = ['buildRenderContext', 'makeConrefRangeResolver', 'makeConrefResolver', 'makeCrawlTitleResolver', 'makeFileCache', 'makeFileTitleResolver', 'makeIsInCurrentBook', 'makeRefErrorResolver'];
 
 const files = {
   '/p/a.dita': '<topic id="a"><title>Title A</title><body><p id="x">one</p><p id="y">two</p></body></topic>',
+  '/p/m.ditamap': '<map><topicref href="a.dita"/></map>',
 };
+
+let crawl: CrawlResult;
+before(async () => {
+  crawl = await crawlMaps(['/p/m.ditamap'], analysisHostFromFileSystem({ fs: createMemoryFileSystem(files), path: posixPath }));
+});
 
 const ownRoot = parseDita(files['/p/a.dita']).root;
 const engineOnMemory = (): InternalEngine => asInternal(createEngine({ fs: createMemoryFileSystem(files), path: posixPath }));
@@ -43,6 +53,8 @@ function useWhatTheEngineHandsOut(engine: InternalEngine): void {
   const refError = engine.makeRefErrorResolver('/p');
   assert.ok(refError('nope.dita#a/x'), 'makeRefErrorResolver: a missing file is reported');
   assert.strictEqual(refError('a.dita#a/x'), undefined, 'makeRefErrorResolver: a present target is not');
+
+  assert.strictEqual(engine.makeCrawlTitleResolver(crawl)('/p/a.dita'), 'Title A', 'makeCrawlTitleResolver');
 
   const asWebviewUri = (p: string): string => p;
   const { ctx } = engine.buildRenderContext({ docDir: '/p', ownRoot, titleMap: new Map(), keyMap: new Map(), asWebviewUri, headingLevel: 1, refErrors: true, docFile: '/p/a.dita' });

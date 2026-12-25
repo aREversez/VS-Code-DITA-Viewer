@@ -11,6 +11,12 @@ minor release.
 
 Releases before 0.6.0 are recorded in the git history and the tags `core-0.2.1` to `core-0.5.0`.
 
+## Unreleased
+
+### Added
+
+- `makeCrawlTitleResolver(crawl)`: the titles of the files of one `crawlMaps` run as a reader of that publication meets them. Keys come from the key space of the root map that reaches the file, content references are resolved, the crawl's DITAVAL applies, and a bookmap gives its main book title. A file the crawl did not parse, one that is not UTF-8, one the DITAVAL leaves out and one without a title give undefined. It is an engine method too.
+
 ## 1.7.0 - 2026-12-24
 
 ### Added

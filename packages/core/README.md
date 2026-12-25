@@ -214,6 +214,32 @@ const { html } = renderTopicXml({
 if (!html.includes('Pro edition.') || !html.includes('src="/files/')) throw new Error(html);
 ```
 
+**Name files by their titles.** `makeCrawlTitleResolver` takes the result of `crawlMaps` and gives the title of a file
+in that publication: keys filled in, content references resolved, the crawl's DITAVAL applied. Make one per crawl,
+since a file can have another title in another publication.
+
+```ts run
+import { mkdtempSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { analysisHostFromFileSystem, crawlMaps, makeCrawlTitleResolver } from '@dita-viewer/core';
+import { nodePlatform } from '@dita-viewer/core/node';
+
+const mapPath = join(mkdtempSync(join(tmpdir(), 'dita-')), 'book.ditamap');
+writeFileSync(
+  mapPath,
+  '<bookmap><booktitle><mainbooktitle><ph keyref="product"/> Guide</mainbooktitle></booktitle>' +
+    '<frontmatter><keydef keys="product"><topicmeta><keywords><keyword>Solver</keyword></keywords></topicmeta></keydef></frontmatter></bookmap>',
+);
+
+const crawl = await crawlMaps([mapPath], analysisHostFromFileSystem(nodePlatform));
+const titleOf = makeCrawlTitleResolver(crawl);
+if (titleOf(mapPath) !== 'Solver Guide') throw new Error(titleOf(mapPath));
+```
+
+It reads through the file system of the active runtime, not through `host`, and inside the folders of `setReadRoots`
+as they are when it is called.
+
 **Read a topic as text.** `resolveTopicXml` gives the content as a tree instead of HTML, with references filled in.
 Every node names the `file` and `sourceRange` it is written in, content that a reference brought in has `reusedAt`,
 and `unresolved` lists what could not be filled in.
