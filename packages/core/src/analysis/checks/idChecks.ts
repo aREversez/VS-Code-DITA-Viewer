@@ -122,7 +122,7 @@ export function conrefFormIssues(crawl: CrawlResult, norm: (p: string) => string
         msg: msg('conref.missingId', conref),
       });
     }
-    if (end !== undefined && conref === undefined) {
+    if (end !== undefined && conref === undefined && s.conkeyref === undefined) {
       out.push({
         category: 'invalid-conref-form', severity: 'error', file: s.file, line: s.line,
         msg: msg('conref.endNoStart', end),

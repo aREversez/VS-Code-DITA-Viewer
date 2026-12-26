@@ -4,7 +4,7 @@
 
 ### Fixes
 
-- **Check for Completeness:** a link to a key that points at a web page or mail address is no longer reported as having no target; content references that form a loop are now reported; a link to a topic the DITAVAL removed says so.
+- **Check for Completeness:** a link to a key that points at a web page or mail address is no longer reported as having no target; content references that form a loop are now reported; `conrefend` used with `conkeyref` is no longer an error; a link to a topic the DITAVAL removed says so.
 
 ## 1.0.13 (2026-12-24)
 

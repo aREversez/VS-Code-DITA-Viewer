@@ -97,3 +97,19 @@ describe('link to a topic that the DITAVAL removes from every map', () => {
     ]);
   });
 });
+
+describe('conrefend on a content reference made with a key (DITA 1.3, the conrefend attribute)', () => {
+  const run = async (attrs: string) => of(await check({
+    'root.ditamap': map('<keydef keys="lib" href="lib.dita"/><topicref href="t.dita"/>'),
+    'lib.dita': topic('l', '<p id="a"/><p id="b"/>'),
+    't.dita': topic('t', `<p ${attrs}/>`),
+  }), 'invalid-conref-form');
+
+  it('accepts conkeyref with conrefend', async () => {
+    assert.deepStrictEqual(await run('conkeyref="lib/a" conrefend="lib.dita#l/b"'), []);
+  });
+
+  it('still reports a conrefend with neither conref nor conkeyref', async () => {
+    assert.strictEqual((await run('conrefend="lib.dita#l/b"')).length, 1);
+  });
+});

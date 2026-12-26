@@ -17,6 +17,7 @@ Releases before 0.6.0 are recorded in the git history and the tags `core-0.2.1` 
 
 - `runChecks`: a link to a key that has an `href` but no local file (a web page, a mail address) is no longer reported as `link-key-without-target`.
 - `runChecks`: content references that form a loop are reported as `recursive-reference`. `@conkeyref` is not followed.
+- `runChecks`: `conrefend` together with `conkeyref` is no longer reported as `invalid-conref-form`.
 - `runChecks`: an `unreferenced-link` whose target the DITAVAL removed from the maps now says so (`ref.linkFiltered`).
 - `CrawlResult` has `excludedMapTargets`; `ConrefShape` has `topicId`, `elementId` and `isTopic`.
 
