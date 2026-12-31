@@ -11,6 +11,12 @@ minor release.
 
 Releases before 0.6.0 are recorded in the git history and the tags `core-0.2.1` to `core-0.5.0`.
 
+## 1.10.0 - 2026-12-31
+
+### Output
+
+- `runChecks`: a link to a topic that only a DITAVAL-excluded `reltable` row named is no longer called removed from the maps by the filters; its `unreferenced-link` says the topic is not referenced in any map. `CrawlResult.excludedMapTargets` now lists only targets that map navigation would have published.
+
 ## 1.9.0 - 2026-12-31
 
 ### Added
