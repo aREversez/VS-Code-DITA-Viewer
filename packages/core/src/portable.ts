@@ -15,6 +15,7 @@ export { crawlMaps } from './analysis/mapCrawl';
 export { analysisHostFromFileSystem } from './analysis/host';
 export { buildReferenceGraph } from './analysis/referenceGraph';
 export { runChecks } from './analysis/checks/mapChecks';
+export { conrefCycleIssues } from './analysis/checks/conrefCycles';
 export { issueToDiagnostic } from './analysis/checks/issueToDiagnostic';
 export { CHECK_IDS, DEFAULT_COMPLETENESS_OPTIONS, ISSUE_CATEGORIES, optionsFromSettings } from './analysis/checks/checkTypes';
 export { buildFileIndex, findBrokenRefs, parseGitmodules, proposeFixes } from './analysis/brokenRefs';

@@ -49,7 +49,7 @@ export const MESSAGE_TEMPLATES = {
   'ref.unencoded': 'Reference contains characters that must be percent-encoded: {0}',
   'ref.wrongCase': 'File name capitalization does not match the file on disk ("{1}"): {0}',
   'ref.folder': 'Reference points to a folder, not a file: {0}',
-  'ref.recursiveConref': 'Content references form a loop: {0}',
+  'ref.conrefCycle': 'Content reference closes a cycle: {0}',
   'ref.recursiveMap': 'Map reference closes a cycle; this map is already being processed: {0}',
   // key and id syntax
   'key.invalidSlash': 'Key reference has more than one "/" (expected key/element): {0}',

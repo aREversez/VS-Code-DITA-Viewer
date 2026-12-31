@@ -16,7 +16,8 @@ import type { CrawlResult, Reference, SubjectEnumeration } from '../mapCrawlType
 import { comparablePath } from '../pathKey';
 import { formatMessage, msg } from '../mapCheckMessages';
 import { CheckEnv, CompletenessOptions, Issue } from './checkTypes';
-import { conrefFormIssues, conrefLoopIssues, duplicateElementIdIssues, duplicateFilterConditionIssues, filteredReferenceIssues, idReferenceIssues, invalidRefTopicIds, keyLinkIssues, namesElement, resourceOnlyTargetIssues, topicrefToElementIssues, unreferencedReusable } from './idChecks';
+import { conrefFormIssues, duplicateElementIdIssues, duplicateFilterConditionIssues, filteredReferenceIssues, idReferenceIssues, invalidRefTopicIds, keyLinkIssues, namesElement, resourceOnlyTargetIssues, topicrefToElementIssues, unreferencedReusable } from './idChecks';
+import { conrefCycleIssues } from './conrefCycles';
 import { classFormatIssues, conrefClassIssues, copyToKey, ditaParseIssues, domainsFormatIssues, missingCode, missingNavTitleIssues, scopeKey, sectionStructureIssues, typeClassIssues } from './structureChecks';
 import { externalScopeIssues, folderReferenceIssues, formatIssues, incorrectCaseIssues, invalidIdSyntaxIssues, invalidKeySyntaxIssues, linkTargetIssues, referenceDocumentIssues, referenceSyntaxIssues } from './syntaxChecks';
 
@@ -182,7 +183,7 @@ export async function runChecks(
     issues.push(...conrefFormIssues(crawl, norm));
     issues.push(...idReferenceIssues(crawl, norm));
     issues.push(...filteredReferenceIssues(crawl, norm));
-    issues.push(...conrefLoopIssues(crawl, norm));
+    if (env.conrefCycles) issues.push(...(await conrefCycleIssues(crawl, env.host, env.conrefCycles)));
     issues.push(...topicrefToElementIssues(crawl));
     issues.push(...keyLinkIssues(crawl));
     issues.push(...linkTargetIssues(crawl));

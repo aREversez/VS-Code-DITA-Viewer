@@ -17,11 +17,12 @@ Releases before 0.6.0 are recorded in the git history and the tags `core-0.2.1` 
 
 - `parseGitmodules(text)`: the submodule folders a `.gitmodules` file declares, relative to the folder that holds it. Pure; the host reads the file.
 - `proposeFixes` accepts `protectedFolders`: a target inside one is returned with `protected: true` and is never preselected, so a missing file inside a git submodule is not repaired by name to a file of this repository.
+- `conrefCycleIssues(crawl, host, services)`: content-reference loop detection with host-supplied key-map and topic-resolution callbacks, a separate judgement per root-map publication and the active DITAVAL filter; `runChecks` runs it when `CheckEnv.conrefCycles` is supplied.
 
 ### Output
 
+- `runChecks`: content references that form a loop are now reported as `conref-cycle`, one finding per reference that closes the loop, instead of `recursive-reference`. `@conkeyref` is followed through the publication's key map, shared topics are judged per publication, and loops inside DITAVAL-excluded content are left out. Baseline migration: old `recursive-reference` entries for content-reference loops become `conref-cycle` (their message is now `Content reference closes a cycle: …`); `recursive-reference` remains for map-reference cycles. `conref-cycle` entries may change count or line as the fuller rule replaces the old one-finding-per-loop rule.
 - `runChecks`: a link to a key that has an `href` but no local file (a web page, a mail address) is no longer reported as `link-key-without-target`.
-- `runChecks`: content references that form a loop are reported as `recursive-reference`. `@conkeyref` is not followed.
 - `runChecks`: `conrefend` together with `conkeyref` is no longer reported as `invalid-conref-form`.
 - `runChecks`: an `unreferenced-link` whose target the DITAVAL removed from the maps now says so (`ref.linkFiltered`).
 - `CrawlResult` has `excludedMapTargets`; `ConrefShape` has `topicId`, `elementId` and `isTopic`.

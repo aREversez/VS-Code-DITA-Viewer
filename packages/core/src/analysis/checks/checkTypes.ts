@@ -5,6 +5,7 @@
 import type { AnalysisHost } from '../host';
 import type { Location } from '../mapCrawlTypes';
 import type { Msg } from '../mapCheckMessages';
+import type { ConrefCycleServices } from './conrefCycles';
 
 /** The settings of the completeness check: which checks run and which DITAVAL files to filter by. */
 export interface CompletenessOptions {
@@ -102,6 +103,7 @@ export const ISSUE_CATEGORIES = [
   'incorrect-case-reference',
   'folder-reference',
   'recursive-reference',
+  'conref-cycle',
   'invalid-key-syntax',
   'invalid-id-syntax',
   'format-missing',
@@ -175,4 +177,6 @@ export interface CheckEnv {
   /** HEAD-style existence probe for remote URLs; only called when includeRemote is on. */
   checkRemote?: (url: string) => Promise<boolean>;
   preferences?: ProfilingPreferences;
+  /** Host callbacks for content-reference loop detection; omitted, no `conref-cycle` findings are produced. */
+  conrefCycles?: ConrefCycleServices;
 }

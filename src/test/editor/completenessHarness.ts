@@ -12,7 +12,7 @@ import { nodePlatform } from '@dita-viewer/core/node';
 import { access, readFile, readdir, stat } from 'fs/promises';
 import { basename, relative, resolve, sep } from 'path';
 import { DitavalFilter } from '@dita-viewer/core';
-import { AnalysisHost, crawlMaps, parseDitavalFilter } from '@dita-viewer/core';
+import { AnalysisHost, buildKeyMapFromMap, crawlMaps, parseDitavalFilter, resolveTopicXml } from '@dita-viewer/core';
 import {
   CompletenessOptions,
   Issue,
@@ -245,7 +245,15 @@ export async function collectExtensionFindings(
   const seen = new Set<string>();
   for (const filter of filters) {
     const crawl = await crawlMaps([rootMap], host, { filter, extraProfilingAttributes });
-    const found = await runChecks(crawl, options, { host, preferences });
+    const found = await runChecks(crawl, options, {
+      host,
+      preferences,
+      conrefCycles: {
+        filter,
+        buildKeyMap: (map, f) => buildKeyMapFromMap(map, { filter: f }),
+        resolveTopic: (input) => resolveTopicXml(input),
+      },
+    });
     for (const i of found) {
       const key = `${i.category}\u0000${i.file}\u0000${i.line}\u0000${i.message}`;
       if (!seen.has(key)) {

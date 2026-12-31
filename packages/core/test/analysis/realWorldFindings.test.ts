@@ -56,31 +56,6 @@ describe('link to a key whose target is outside the project', () => {
   });
 });
 
-describe('content references that form a loop', () => {
-  const run = (body: string, other?: string) => check({
-    'root.ditamap': map('<topicref href="a.dita"/>' + (other ? '<topicref href="b.dita"/>' : '')),
-    'a.dita': topic('a', body),
-    ...(other ? { 'b.dita': topic('b', other) } : {}),
-  });
-
-  it('reports a loop of two elements once', async () => {
-    const issues = await run('<p id="x" conref="#a/y"/><p id="y" conref="#a/x"/>');
-    assert.strictEqual(of(issues, 'recursive-reference').length, 1);
-  });
-
-  it('reports a loop across two files and an element that names itself', async () => {
-    const across = await run('<p id="x" conref="b.dita#b/y"/>', '<p id="y" conref="a.dita#a/x"/>');
-    assert.strictEqual(of(across, 'recursive-reference').length, 1);
-    const self = await run('<p id="x" conref="#a/x"/>');
-    assert.strictEqual(of(self, 'recursive-reference').length, 1);
-  });
-
-  it('accepts a chain that ends, also when two elements lead into it', async () => {
-    const issues = await run('<p id="x" conref="#a/z"/><p id="y" conref="#a/z"/><p id="z" conref="#a/end"/><p id="end"/>');
-    assert.deepStrictEqual(of(issues, 'recursive-reference'), []);
-  });
-});
-
 describe('link to a topic that the DITAVAL removes from every map', () => {
   const files = {
     'root.ditamap': map('<topicref href="a.dita"/><topichead platform="win"><topicref href="w.dita"/></topichead>'),

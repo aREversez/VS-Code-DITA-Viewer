@@ -12,7 +12,7 @@
 import * as vscode from 'vscode';
 import { promises as fsp } from 'fs';
 import { basename, dirname } from 'path';
-import { crawlMaps, parseDitavalFilter } from '@dita-viewer/core';
+import { buildKeyMapFromMap, crawlMaps, parseDitavalFilter, resolveTopicXml } from '@dita-viewer/core';
 import { DitavalFilter } from '@dita-viewer/core';
 import {
   CompletenessOptions,
@@ -85,7 +85,7 @@ export function localizeMsg(m: Msg): string {
     case 'ref.wrongCase': return vscode.l10n.t('File name capitalization does not match the file on disk ("{1}"): {0}', ...a);
     case 'ref.folder': return vscode.l10n.t('Reference points to a folder, not a file: {0}', ...a);
     case 'ref.recursiveMap': return vscode.l10n.t('Map reference closes a cycle; this map is already being processed: {0}', ...a);
-    case 'ref.recursiveConref': return vscode.l10n.t('Content references form a loop: {0}', ...a);
+    case 'ref.conrefCycle': return vscode.l10n.t('Content reference closes a cycle: {0}', ...a);
     case 'key.invalidSlash': return vscode.l10n.t('Key reference has more than one "/" (expected key/element): {0}', ...a);
     case 'key.invalidWhitespace': return vscode.l10n.t('Key reference contains whitespace: {0}', ...a);
     case 'id.invalid': return vscode.l10n.t('ID "{0}" is not a valid DITA ID (XML NCName)', ...a);
@@ -188,6 +188,7 @@ function categoryLabel(c: IssueCategory): string {
     case 'incorrect-case-reference': return vscode.l10n.t('Incorrect file name capitalization');
     case 'folder-reference': return vscode.l10n.t('References to folders');
     case 'recursive-reference': return vscode.l10n.t('Recursive map references');
+    case 'conref-cycle': return vscode.l10n.t('Content reference cycles');
     case 'invalid-key-syntax': return vscode.l10n.t('Invalid key reference syntax');
     case 'invalid-id-syntax': return vscode.l10n.t('Invalid ID syntax');
     case 'format-missing': return vscode.l10n.t('References missing @format');
@@ -271,7 +272,16 @@ export async function runCompleteness(map: string, options: CompletenessOptions,
   for (const filter of filters) {
     if (token?.isCancellationRequested) break;
     const crawl = await crawlMaps([map], host, { filter, extraProfilingAttributes: extra });
-    const issues = await runChecks(crawl, options, { host, checkRemote: options.includeRemote ? checkRemote : undefined, preferences: prefs });
+    const issues = await runChecks(crawl, options, {
+      host,
+      checkRemote: options.includeRemote ? checkRemote : undefined,
+      preferences: prefs,
+      conrefCycles: {
+        filter,
+        buildKeyMap: (map, f) => buildKeyMapFromMap(map, { filter: f }),
+        resolveTopic: (input) => resolveTopicXml(input),
+      },
+    });
     for (const i of issues) {
       const key = `${i.category}\u0000${i.file}\u0000${i.line}\u0000${i.message}`;
       if (!seen.has(key)) {

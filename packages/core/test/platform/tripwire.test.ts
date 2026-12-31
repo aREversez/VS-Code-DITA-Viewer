@@ -88,6 +88,16 @@ describe('tripwire: every pure export works with no platform', () => {
         portable.computeRefEdits({ renames: [{ oldPath: '/p/a.dita', newPath: '/p/b.dita' }], files: [{ path: '/p/m.ditamap', text: '<map><topicref href="a.dita"/></map>' }], pathOps: posixPath }).length,
         1,
       ),
+    conrefCycleIssues: async () => {
+      const files = { '/p/root.ditamap': '<map><topicref href="a.dita"/></map>', '/p/a.dita': '<topic id="a"><title>A</title><body><p id="x"/></body></topic>' };
+      const host = portable.analysisHostFromFileSystem({ fs: createMemoryFileSystem(files), path: posixPath });
+      const crawl = await portable.crawlMaps(['/p/root.ditamap'], host);
+      const issues = await portable.conrefCycleIssues(crawl, host, {
+        buildKeyMap: () => new Map(),
+        resolveTopic: () => ({ root: undefined, unresolved: [] }) as never,
+      });
+      assert.deepStrictEqual(issues, []);
+    },
     computeUnreferencedFiles: () => assert.deepStrictEqual(portable.computeUnreferencedFiles(['/a', '/b'], ['/a'], true), ['/b']),
     findBrokenRefs: () => assert.strictEqual(portable.findBrokenRefs({ file: { path: '/p/m.ditamap', text: '<map><topicref href="gone.dita"/></map>' }, exists: () => false, pathOps: posixPath }).length, 1),
     hrefMatchesTarget: () => assert.strictEqual(portable.hrefMatchesTarget(posixPath, '/p', 'a.dita', '/p/a.dita'), true),

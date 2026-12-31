@@ -84,6 +84,8 @@ export type {
 // (DESIGN.md 4.4, step 5). The checks' paths come from the host a CheckEnv carries; the
 // settings-storage helpers that need real path arithmetic stayed in the extension.
 export { runChecks } from './analysis/checks/mapChecks';
+export { conrefCycleIssues } from './analysis/checks/conrefCycles';
+export type { ConrefCycleServices } from './analysis/checks/conrefCycles';
 export { issueToDiagnostic } from './analysis/checks/issueToDiagnostic';
 export { CHECK_IDS, DEFAULT_COMPLETENESS_OPTIONS, ISSUE_CATEGORIES, optionsFromSettings } from './analysis/checks/checkTypes';
 export type { CheckEnv, CompletenessOptions, Issue, IssueCategory, ProfilingPreferences } from './analysis/checks/checkTypes';

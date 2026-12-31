@@ -53,6 +53,7 @@ export const PORTABLE_PURE = [
   'collectUnknownElements',
   'comparablePath',
   'complete',
+  'conrefCycleIssues',
   'computeKeyrefSpacing',
   'computeRefEdits',
   'computeUnreferencedFiles',
