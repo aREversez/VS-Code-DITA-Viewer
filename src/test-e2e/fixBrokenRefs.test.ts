@@ -173,6 +173,97 @@ describe('Fix Broken References — Quick Fix and command', () => {
     await vscode.commands.executeCommand('workbench.action.revertAndCloseActiveEditor');
   });
 
+  it('skips a closed GBK topic without rewriting its bytes, and still repairs a UTF-8 control', async () => {
+    const only = name('gbk-target', 'dita');
+    const gbkName = name('gbk-topic', 'dita');
+    const utf8Name = name('utf8-control', 'dita');
+    const dirRel = 'encoding-fix';
+    const gbkPath = abs(`${dirRel}/topics/${gbkName}`);
+    const utf8Path = abs(`${dirRel}/topics/${utf8Name}`);
+    const ref = `old/${only}`;
+    const gbkBytes = Buffer.concat([
+      Buffer.from(`<?xml version="1.0" encoding="GBK"?>\n<topic id="gbk"><title>`, 'ascii'),
+      Buffer.from([0xd6, 0xd0, 0xce, 0xc4]),
+      Buffer.from(`</title><body>\n  <p><xref href="${ref}"/></p>\n</body></topic>\n`, 'ascii'),
+    ]);
+    await fsp.mkdir(path.dirname(gbkPath), { recursive: true });
+    await fsp.writeFile(gbkPath, gbkBytes);
+    await write(
+      `${dirRel}/topics/${utf8Name}`,
+      `<topic id="utf8"><title>中文</title><body>\n  <p><xref href="${ref}"/></p>\n</body></topic>\n`,
+    );
+    await write(`${dirRel}/moved/${only}`, '<topic id="moved"><title>Moved</title></topic>\n');
+
+    // The candidate index is backed by the workspace search: wait for it to see the moved file.
+    let seen: vscode.Uri[] = [];
+    for (let i = 0; i < 40 && seen.length === 0; i++) {
+      seen = await vscode.workspace.findFiles(`**/${only}`, '**/{node_modules,.git}/**');
+      if (seen.length === 0) await new Promise((r) => setTimeout(r, 200));
+    }
+    assert.strictEqual(seen.length, 1, `findFiles saw: ${seen.map((u) => u.fsPath).join(', ') || 'nothing'}`);
+
+    const api = vscode.extensions.getExtension(EXTENSION_ID)?.exports as {
+      _test: {
+        fixBrokenRefs: (opts: { scope: string }) => Promise<{
+          updated: number;
+          files: number;
+          skipped: Array<{ path: string; reason: string }>;
+        }>;
+      };
+    };
+    const result = await api._test.fixBrokenRefs({ scope: abs(dirRel) });
+
+    assert.strictEqual(result.updated, 1, 'only the UTF-8 control is repaired');
+    assert.strictEqual(result.files, 1);
+    const skipped = result.skipped.find((s) => path.normalize(s.path) === path.normalize(gbkPath));
+    assert.ok(skipped, `expected the GBK topic in skipped, got: ${JSON.stringify(result.skipped)}`);
+    assert.strictEqual(skipped!.reason, 'not-utf8');
+
+    const after = await fsp.readFile(gbkPath);
+    assert.deepStrictEqual(after, gbkBytes, 'the GBK file bytes must be unchanged');
+    assert.ok(!after.includes(Buffer.from([0xef, 0xbf, 0xbd])), 'must not contain U+FFFD bytes');
+    assert.ok(after.includes(Buffer.from([0xd6, 0xd0, 0xce, 0xc4])), 'the GBK Chinese text must survive');
+
+    const control = await textOf(utf8Path, (text) => text.includes(`moved/${only}`));
+    assert.ok(control.includes(`href="../moved/${only}"`), control);
+  });
+
+  it('offers no Quick Fix for an open GBK topic and leaves its bytes unchanged', async () => {
+    const only = name('gbk-quickfix-target', 'dita');
+    const gbkName = name('gbk-quickfix-topic', 'dita');
+    const dirRel = 'encoding-quickfix';
+    const gbkPath = abs(`${dirRel}/topics/${gbkName}`);
+    const ref = `old/${only}`;
+    const gbkBytes = Buffer.concat([
+      Buffer.from(`<?xml version="1.0" encoding="GBK"?>\n<topic id="gbk"><title>`, 'ascii'),
+      Buffer.from([0xd6, 0xd0, 0xce, 0xc4]),
+      Buffer.from(`</title><body>\n  <p><xref href="${ref}"/></p>\n</body></topic>\n`, 'ascii'),
+    ]);
+    await fsp.mkdir(path.dirname(gbkPath), { recursive: true });
+    await fsp.writeFile(gbkPath, gbkBytes);
+    await write(`${dirRel}/moved/${only}`, '<topic id="moved"><title>Moved</title></topic>\n');
+
+    let seen: vscode.Uri[] = [];
+    for (let i = 0; i < 40 && seen.length === 0; i++) {
+      seen = await vscode.workspace.findFiles(`**/${only}`, '**/{node_modules,.git}/**');
+      if (seen.length === 0) await new Promise((r) => setTimeout(r, 200));
+    }
+    assert.strictEqual(seen.length, 1, `findFiles saw: ${seen.map((u) => u.fsPath).join(', ') || 'nothing'}`);
+
+    const doc = await vscode.workspace.openTextDocument(vscode.Uri.file(gbkPath));
+    await vscode.window.showTextDocument(doc);
+    await waitFor(() => missingFileDiagnostics(doc.uri).length > 0);
+
+    const actions = await codeActionsFor(doc, missingFileDiagnostics(doc.uri)[0]);
+    assert.strictEqual(actions.length, 0, actions.map((a) => a.title).join(', '));
+
+    const after = await fsp.readFile(gbkPath);
+    assert.deepStrictEqual(after, gbkBytes, 'the GBK file bytes must be unchanged');
+    assert.ok(!after.includes(Buffer.from([0xef, 0xbf, 0xbd])), 'must not contain U+FFFD bytes');
+
+    await vscode.commands.executeCommand('workbench.action.revertAndCloseActiveEditor');
+  });
+
   it('repairs a folder that moved, in one edit, across the files that reference it', async () => {
     const one = name('one', 'dita');
     const two = name('two', 'dita');

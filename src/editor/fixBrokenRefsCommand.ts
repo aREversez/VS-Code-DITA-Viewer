@@ -15,7 +15,6 @@
 import { hostPath, hostPathKey } from '../hostPath';
 import * as vscode from 'vscode';
 import { existsSync } from 'fs';
-import { readFile } from 'fs/promises';
 import {
   type FixPlan,
   type FixProposal,
@@ -30,8 +29,16 @@ import {
   toRenames,
 } from '@dita-viewer/core/internal';
 import { type FileInput, computeRefEdits } from '@dita-viewer/core';
-import { stripBom } from '@dita-viewer/core/internal';
-import { dirtyFileDocuments, openFileDocuments, saveRefEdits, workspaceEditForRefEdits } from './refEditWorkspaceEdit';
+import {
+  type SkippedNonUtf8,
+  dirtyFileDocuments,
+  openDocumentUtf8Text,
+  openFileDocuments,
+  readUtf8Source,
+  saveRefEdits,
+  skippedNonUtf8Warning,
+  workspaceEditForRefEdits,
+} from './refEditWorkspaceEdit';
 
 const FIX_CMD = 'ditaViewer.fixBrokenReferences';
 const SCAN_GLOB = '**/*.{dita,ditamap,xml}';
@@ -57,6 +64,8 @@ interface Scan {
   openDocs: Map<string, vscode.TextDocument>;
   plan: FixPlan;
   truncated: boolean;
+  /** Files whose bytes are not valid UTF-8: neither searched nor rewritten. */
+  skipped: SkippedNonUtf8[];
   /** False when the workspace had more files than the candidate index holds. */
   indexComplete: boolean;
 }
@@ -104,23 +113,33 @@ async function scanFiles(scope: vscode.Uri[] | undefined): Promise<{ uris: vscod
 async function readScannedFiles(
   uris: vscode.Uri[],
   openDocs: Map<string, vscode.TextDocument>,
-): Promise<FileInput[]> {
+): Promise<{ files: FileInput[]; skipped: SkippedNonUtf8[] }> {
   const files: FileInput[] = [];
-  const readOne = async (uri: vscode.Uri): Promise<FileInput | undefined> => {
+  const skipped: SkippedNonUtf8[] = [];
+  type ReadOne = { file: FileInput } | { skipped: SkippedNonUtf8 } | undefined;
+  const readOne = async (uri: vscode.Uri): Promise<ReadOne> => {
     const normPath = hostPathKey(uri.fsPath);
     const openDoc = openDocs.get(normPath);
-    if (openDoc) return { path: uri.fsPath, text: openDoc.getText() };
-    try {
-      return { path: uri.fsPath, text: stripBom(await readFile(uri.fsPath, 'utf8')) };
-    } catch {
-      return undefined;
+    if (openDoc) {
+      const read = await openDocumentUtf8Text(openDoc);
+      if (!read.ok) return { skipped: { path: uri.fsPath, reason: 'not-utf8' } };
+      return { file: { path: uri.fsPath, text: read.text } };
     }
+    const read = await readUtf8Source(uri.fsPath);
+    if (!read.ok) {
+      return read.reason === 'not-utf8' ? { skipped: { path: uri.fsPath, reason: 'not-utf8' } } : undefined;
+    }
+    return { file: { path: uri.fsPath, text: read.text } };
   };
   for (let i = 0; i < uris.length; i += READ_CONCURRENCY) {
     const batch = await Promise.all(uris.slice(i, i + READ_CONCURRENCY).map(readOne));
-    for (const file of batch) if (file) files.push(file);
+    for (const item of batch) {
+      if (!item) continue;
+      if ('file' in item) files.push(item.file);
+      else skipped.push(item.skipped);
+    }
   }
-  return files;
+  return { files, skipped };
 }
 
 /** `exists` memoized per scan: one missing file is asked about by every reference to it. */
@@ -148,7 +167,7 @@ async function scan(scope: vscode.Uri[] | undefined): Promise<Scan | undefined> 
       const { uris, truncated } = await scanFiles(scope);
       if (token.isCancellationRequested) return undefined;
 
-      const files = await readScannedFiles(uris, openDocs);
+      const { files, skipped } = await readScannedFiles(uris, openDocs);
       if (token.isCancellationRequested) return undefined;
 
       const exists = memoizedExists();
@@ -156,7 +175,7 @@ async function scan(scope: vscode.Uri[] | undefined): Promise<Scan | undefined> 
         findBrokenRefs({ file, exists, pathOps: hostPath }),
       );
       if (broken.length === 0) {
-        return { files, textBySource: new Map(), openDocs, plan: { proposals: [], moves: [] }, truncated, indexComplete: true };
+        return { files, textBySource: new Map(), openDocs, plan: { proposals: [], moves: [] }, truncated, skipped, indexComplete: true };
       }
 
       // One index for the whole workspace: candidates are matched by name only,
@@ -182,7 +201,7 @@ async function scan(scope: vscode.Uri[] | undefined): Promise<Scan | undefined> 
       for (const file of files) {
         textBySource.set(hostPathKey(file.path), file.text);
       }
-      return { files, textBySource, openDocs, plan, truncated, indexComplete };
+      return { files, textBySource, openDocs, plan, truncated, skipped, indexComplete };
     },
   );
 }
@@ -338,6 +357,17 @@ function lineOf(text: string, offset: number): number {
   return line;
 }
 
+/** Lists the files left out because their bytes are not valid UTF-8. */
+function reportSkipped(scanResult: Scan): void {
+  if (scanResult.skipped.length === 0) return;
+  const out = output();
+  for (const skipped of scanResult.skipped) {
+    out.appendLine(vscode.l10n.t('Skipped (not valid UTF-8): {0}', relLabel(skipped.path)));
+  }
+  out.appendLine('');
+  void vscode.window.showWarningMessage(skippedNonUtf8Warning(scanResult.skipped.map((s) => s.path)));
+}
+
 /** The targets no file of that name could be found for, where they are written. */
 function reportUnmatched(scanResult: Scan): number {
   const unmatched = scanResult.plan.proposals.filter((p) => p.kind === 'none');
@@ -384,6 +414,8 @@ async function fixBrokenRefs(scope: vscode.Uri[] | undefined): Promise<{ updated
       ),
     );
   }
+
+  reportSkipped(scanResult);
 
   const answerable = scanResult.plan.proposals.filter((p) => p.kind !== 'none');
   if (answerable.length === 0) {
@@ -465,6 +497,7 @@ export interface BrokenRefFixResult {
   proposals: Array<{ target: string; kind: string; candidates: string[]; preselect?: string }>;
   updated: number;
   files: number;
+  skipped: SkippedNonUtf8[];
 }
 
 export async function fixBrokenRefsForTesting(opts: {
@@ -472,7 +505,7 @@ export async function fixBrokenRefsForTesting(opts: {
   choose?: Record<string, string>;
 }): Promise<BrokenRefFixResult> {
   const scanResult = await scan([vscode.Uri.file(opts.scope)]);
-  if (!scanResult) return { proposals: [], updated: 0, files: 0 };
+  if (!scanResult) return { proposals: [], updated: 0, files: 0, skipped: [] };
 
   const chosen: ChosenFix[] = [];
   for (const p of scanResult.plan.proposals) {
@@ -492,6 +525,7 @@ export async function fixBrokenRefsForTesting(opts: {
       candidates: p.candidates.map((c) => c.path),
       preselect: p.preselect,
     })),
+    skipped: scanResult.skipped,
     ...result,
   };
 }

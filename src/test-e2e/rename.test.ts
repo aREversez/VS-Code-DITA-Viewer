@@ -166,6 +166,37 @@ describe('rename reference updates', () => {
     assert.match(map!.newText, /href="b\/a\/t1\.dita"/);
   });
 
+  it('skips a GBK file without edits and still updates a UTF-8 control', async () => {
+    const gbkRel = path.join('encoding', 'gbk.dita');
+    const utf8Rel = path.join('encoding', 'utf8.dita');
+    const gbkPath = abs(gbkRel);
+    const gbkBytes = Buffer.concat([
+      Buffer.from(`<?xml version="1.0" encoding="GBK"?>\n<topic id="gbk"><title>`, 'ascii'),
+      Buffer.from([0xd6, 0xd0, 0xce, 0xc4]),
+      Buffer.from(`</title><body><p><xref href="../b/t2.dita"/></p></body></topic>\n`, 'ascii'),
+    ]);
+    await fsp.mkdir(path.dirname(gbkPath), { recursive: true });
+    await fsp.writeFile(gbkPath, gbkBytes);
+    await write(utf8Rel, '<topic id="utf8"><title>中文</title><body><p><xref href="../b/t2.dita"/></p></body></topic>\n');
+
+    const deadline = Date.now() + 15000;
+    for (;;) {
+      const found = await vscode.workspace.findFiles('**/*.{dita,ditamap}', '**/{node_modules,.git}/**');
+      const ours = found.filter((u) => path.normalize(u.fsPath).startsWith(path.normalize(e2eDir)));
+      const seenGbk = ours.some((u) => path.normalize(u.fsPath) === path.normalize(gbkPath));
+      const seenUtf8 = ours.some((u) => path.normalize(u.fsPath) === path.normalize(abs(utf8Rel)));
+      if ((seenGbk && seenUtf8) || Date.now() > deadline) break;
+      await new Promise((r) => setTimeout(r, 200));
+    }
+
+    const results = await computeRenameEdits([{ oldPath: abs('b', 't2.dita'), newPath: abs('b', 't2x.dita') }]);
+
+    assert.equal(bySource(results, gbkRel), undefined, 'a non-UTF-8 file must not be edited');
+    const control = bySource(results, utf8Rel);
+    assert.ok(control, 'expected the UTF-8 control file to be updated');
+    assert.match(control!.newText, /href="\.\.\/b\/t2x\.dita"/);
+  });
+
   it('percent-encodes a renamed file name as UTF-8, not UTF-16 units (case 6)', async () => {
     const results = await computeRenameEdits([{ oldPath: abs('b', 'new x.dita'), newPath: abs('b', '新 x.dita') }]);
 

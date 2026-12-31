@@ -424,6 +424,8 @@
   "This command starts an external program and is disabled in untrusted workspaces. Trust this workspace to enable it.": "This command starts an external program and is disabled in untrusted workspaces. Trust this workspace to enable it.",
   "Updated {0} references in {1} files": "Updated {0} references in {1} files",
   "Rename reference update exceeded file limit of {0}": "Rename reference update exceeded file limit of {0}",
+  "Skipped (not valid UTF-8): {0}": "Skipped (not valid UTF-8): {0}",
+  "Skipped {0} file(s) that are not valid UTF-8 (neither searched for references nor rewritten): {1}": "Skipped {0} file(s) that are not valid UTF-8 (neither searched for references nor rewritten): {1}",
   "Open the referenced content in its source file": "Open the referenced content in its source file",
   "Reusable content. Press Enter to open the referenced content in its source file.": "Reusable content. Press Enter to open the referenced content in its source file.",
   "Reference claims DITA content, but the target is not a DITA document: {0}": "Reference claims DITA content, but the target is not a DITA document: {0}",

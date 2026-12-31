@@ -21,7 +21,7 @@ import { hostPath, hostPathKey } from '../hostPath';
 import * as vscode from 'vscode';
 import { type BrokenRef, buildFileIndex, findBrokenRefs, proposeFixes } from '@dita-viewer/core';
 import { computeRefEdits } from '@dita-viewer/core';
-import { workspaceEditForRefEdits } from './refEditWorkspaceEdit';
+import { openDocumentUtf8Text, workspaceEditForRefEdits } from './refEditWorkspaceEdit';
 
 const MISSING_FILE_CODE = 'missing-file';
 const EXCLUDE_GLOB = '**/{node_modules,.git}/**';
@@ -103,6 +103,9 @@ export class BrokenRefCodeActions implements vscode.CodeActionProvider {
   ): Promise<vscode.CodeAction[]> {
     const diagnostics = context.diagnostics.filter((d) => d.code === MISSING_FILE_CODE);
     if (diagnostics.length === 0) return [];
+
+    const read = await openDocumentUtf8Text(document);
+    if (!read.ok) return [];
 
     const broken = brokenRefsIn(document);
     const actions: vscode.CodeAction[] = [];

@@ -4,6 +4,7 @@
 
 ### Fixes
 
+- **Fix Broken References and rename reference updates leave non-UTF-8 files alone.** A topic saved as GBK or another encoding was read as UTF-8, so its text became replacement characters and saving the updated reference corrupted the file while its declaration still named the original encoding. Files whose bytes are not valid UTF-8 (closed or open) are now skipped with a warning, neither searched for references nor rewritten; UTF-8 files behave as before.
 - **Check for Completeness:** a link to a key that points at a web page or mail address is no longer reported as having no target; content references that form a loop are now reported; `conrefend` used with `conkeyref` is no longer an error; a link to a topic the DITAVAL removed says so.
 
 ## 1.0.13 (2026-12-24)

@@ -18,7 +18,6 @@
 
 import { hostPath, hostPathKey } from '../hostPath';
 import * as vscode from 'vscode';
-import { readFile } from 'fs/promises';
 import {
   computeRefEdits,
   type RenameEntry,
@@ -26,10 +25,16 @@ import {
 } from '@dita-viewer/core';
 import {
   mayReferenceRenamed,
-  stripBom,
 } from '@dita-viewer/core/internal';
 import { MAX_SCANNED_FILES } from '@dita-viewer/core/internal';
-import { openFileDocuments, workspaceEditForRefEdits } from './refEditWorkspaceEdit';
+import {
+  type SkippedNonUtf8,
+  openDocumentUtf8Text,
+  openFileDocuments,
+  readUtf8Source,
+  skippedNonUtf8Warning,
+  workspaceEditForRefEdits,
+} from './refEditWorkspaceEdit';
 
 export function registerRefRenameParticipant(context: vscode.ExtensionContext): void {
   // Open documents touched by the refactor are left dirty by VS Code once the
@@ -101,7 +106,11 @@ async function handleRename(
 
   // Gather candidate files (real findFiles, honouring the exclude glob and the
   // truncation cap) and compute the reference edits against them.
-  const { files, truncated } = await collectCandidates(renames);
+  const { files, truncated, skipped } = await collectCandidates(renames);
+
+  if (skipped.length > 0) {
+    vscode.window.showWarningMessage(skippedNonUtf8Warning(skipped.map((s) => s.path)));
+  }
 
   if (files.length === 0) {
     if (truncated) {
@@ -160,7 +169,7 @@ async function handleRename(
 // live participant and by the test seam so the two never drift.
 async function collectCandidates(
   renames: RenameEntry[],
-): Promise<{ files: FileInput[]; truncated: boolean }> {
+): Promise<{ files: FileInput[]; truncated: boolean; skipped: SkippedNonUtf8[] }> {
   // The exclude glob must start with ** — a bare `node_modules/**` only matches
   // the workspace root, leaving nested node_modules unexcluded.
   const candidateUris = await vscode.workspace.findFiles(
@@ -179,29 +188,31 @@ async function collectCandidates(
   // need rewriting (the edit is applied to its current location, before the move).
   const openDocs = openFileDocuments();
   const files: FileInput[] = [];
-  const readOne = async (uri: vscode.Uri): Promise<FileInput | undefined> => {
+  const skipped: SkippedNonUtf8[] = [];
+  type ReadOne = { file: FileInput } | { skipped: SkippedNonUtf8 } | undefined;
+  const readOne = async (uri: vscode.Uri): Promise<ReadOne> => {
     const normPath = hostPathKey(uri.fsPath);
     // Prefer unsaved editor content (VS Code's text has no BOM), else disk.
     const openDoc = openDocs.get(normPath);
-    let text: string;
-    if (openDoc) {
-      text = openDoc.getText();
-    } else {
-      try {
-        text = stripBom(await readFile(uri.fsPath, 'utf8'));
-      } catch {
-        return undefined;
-      }
+    const read = openDoc ? await openDocumentUtf8Text(openDoc) : await readUtf8Source(uri.fsPath);
+    if (!read.ok) {
+      return read.reason === 'not-utf8'
+        ? { skipped: { path: uri.fsPath, reason: 'not-utf8' } }
+        : undefined;
     }
-    if (!mayReferenceRenamed(uri.fsPath, text, renames, hostPath)) return undefined;
-    return { path: uri.fsPath, text };
+    if (!mayReferenceRenamed(uri.fsPath, read.text, renames, hostPath)) return undefined;
+    return { file: { path: uri.fsPath, text: read.text } };
   };
   for (let i = 0; i < workingUris.length; i += READ_CONCURRENCY) {
     const batch = await Promise.all(workingUris.slice(i, i + READ_CONCURRENCY).map(readOne));
-    for (const fi of batch) if (fi) files.push(fi);
+    for (const item of batch) {
+      if (!item) continue;
+      if ('file' in item) files.push(item.file);
+      else skipped.push(item.skipped);
+    }
   }
 
-  return { files, truncated };
+  return { files, truncated, skipped };
 }
 
 // Test seam: run the participant's real candidate gathering (vscode.workspace
