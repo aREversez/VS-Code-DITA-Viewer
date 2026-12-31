@@ -425,7 +425,7 @@
   "Updated {0} references in {1} files": "已更新 {1} 个文件中的 {0} 处引用",
   "Rename reference update exceeded file limit of {0}": "重命名引用更新超出 {0} 个文件的限制",
   "Skipped (not valid UTF-8): {0}": "已跳过（不是有效的 UTF-8）：{0}",
-  "Skipped {0} file(s) that are not valid UTF-8 (neither searched for references nor rewritten): {1}": "已跳过 {0} 个不是有效 UTF-8 的文件（既不搜索其中的引用，也不改写它们）：{1}",
+  "Skipped {0} file(s) that are not valid UTF-8 (left unchanged): {1}": "已跳过 {0} 个不是有效 UTF-8 的文件（保持原样）：{1}",
   "in a git submodule; not repaired by name": "位于 git 子模块；不按名字修复",
   "In a git submodule — not repaired by name ({0})": "位于 git 子模块 — 不按名字修复（{0}）",
   "Not applied: {0} target(s) are in a git submodule and are not repaired by name.": "未应用：{0} 个目标位于 git 子模块，不按名字修复。",

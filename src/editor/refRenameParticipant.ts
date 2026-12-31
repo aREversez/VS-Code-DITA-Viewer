@@ -199,6 +199,8 @@ async function collectCandidates(
     const read = openDoc ? await openDocumentUtf8Text(openDoc) : await readUtf8Source(uri.fsPath);
     if (!read.ok) {
       if (read.reason !== 'not-utf8') return undefined;
+      // Unsaved changes may mention a renamed target only in the editor text.
+      if (openDoc?.isDirty) return { skipped: { path: uri.fsPath, reason: 'not-utf8' } };
       // Only a file that may mention a renamed target is worth a warning.
       let bytes: Buffer;
       try {

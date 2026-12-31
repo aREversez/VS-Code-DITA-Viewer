@@ -61,7 +61,7 @@ export async function openDocumentUtf8Text(doc: vscode.TextDocument): Promise<So
 export function skippedNonUtf8Warning(paths: string[]): string {
   const names = paths.map((p) => vscode.workspace.asRelativePath(p, false)).join(', ');
   return vscode.l10n.t(
-    'Skipped {0} file(s) that are not valid UTF-8 (neither searched for references nor rewritten): {1}',
+    'Skipped {0} file(s) that are not valid UTF-8 (left unchanged): {1}',
     String(paths.length),
     names,
   );

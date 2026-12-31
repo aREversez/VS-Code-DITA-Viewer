@@ -35,4 +35,13 @@ describe('nonUtf8MayReference', () => {
     assert.strictEqual(may(gbk('<p/>', 'x-nope'), '中.dita'), true);
     assert.strictEqual(may(gbk('<p/>', 'x-nope'), 'b.dita'), false);
   });
+
+  it('warns for UTF-32 BOM and BOM-less UTF-16 that cannot be decoded reliably', () => {
+    const utf32le = Buffer.concat([Buffer.from([0xff, 0xfe, 0x00, 0x00]), Buffer.from('<p/>', 'utf16le')]);
+    const utf32be = Buffer.concat([Buffer.from([0x00, 0x00, 0xfe, 0xff]), Buffer.from([0, 0, 0, 0x3c])]);
+    const utf16NoBom = Buffer.from('<p/>', 'utf16le');
+    assert.strictEqual(may(utf32le, 'b.dita'), true);
+    assert.strictEqual(may(utf32be, 'b.dita'), true);
+    assert.strictEqual(may(utf16NoBom, 'b.dita'), true);
+  });
 });
