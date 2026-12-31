@@ -21,7 +21,7 @@ Releases before 0.6.0 are recorded in the git history and the tags `core-0.2.1` 
 
 ### Output
 
-- `runChecks`: content references that form a loop are now reported as `conref-cycle`, one finding per reference that closes the loop, instead of `recursive-reference`. `@conkeyref` is followed through the publication's key map, shared topics are judged per publication, and loops inside DITAVAL-excluded content are left out. Baseline migration: old `recursive-reference` entries for content-reference loops become `conref-cycle` (their message is now `Content reference closes a cycle: …`); `recursive-reference` remains for map-reference cycles. `conref-cycle` entries may change count or line as the fuller rule replaces the old one-finding-per-loop rule.
+- `runChecks`: when `CheckEnv.conrefCycles` is supplied, content references that form a loop are reported as `conref-cycle`, one finding per reference that closes the loop; without it no loop is reported. `@conkeyref` is followed through the publication's key map, shared topics are judged per publication, and loops inside DITAVAL-excluded content are left out. 1.8.0 reported no content-reference loops, so no baseline from it needs migrating.
 - `runChecks`: a link to a key that has an `href` but no local file (a web page, a mail address) is no longer reported as `link-key-without-target`.
 - `runChecks`: `conrefend` together with `conkeyref` is no longer reported as `invalid-conref-form`.
 - `runChecks`: an `unreferenced-link` whose target the DITAVAL removed from the maps now says so (`ref.linkFiltered`).
