@@ -266,6 +266,16 @@ export interface KeyElementPath extends Location {
   targetFile?: string;
   /** Topic id from the key definition's `@href` fragment, if any. */
   topicId?: string;
+  /** True for a `@conkeyref`: the conkeyref rule judges it, not the plain keyref check. */
+  viaConkeyref?: boolean;
+}
+
+/** A `@longdescref` attribute or `<longdescref href>` element the crawl found, outside excluded content. */
+export interface LongdescRef extends Location {
+  /** The attribute or element value as written. */
+  value: string;
+  /** The `@scope` of the element that carries it, if any. */
+  scope?: string;
 }
 
 /** A table found by the crawl, its kind (CALS or simple) and the problems in its layout. */
@@ -397,6 +407,8 @@ export interface CrawlResult {
   keyLinksWithoutTarget: KeyLinkWithoutTarget[];
   conkeyrefTargets: ConkeyrefTarget[];
   keyElementPaths: KeyElementPath[];
+  /** `@longdescref` and `<longdescref href>` targets the crawl saw, content excluded by the filter left out. */
+  longdescRefs: LongdescRef[];
   tables: TableInfo[];
   profilingConflicts: ProfilingConflict[];
   profilingValues: ProfilingValueUse[];
@@ -409,7 +421,7 @@ export interface CrawlResult {
   emptyProfilingValues: EmptyProfilingValue[];
   /** Elements dropped from the crawled tree by the DITAVAL filter. */
   excludedElements: ExcludedElement[];
-  /** Absolute paths that map branches removed by the DITAVAL filter referred to. */
+  /** Absolute paths of map-navigation targets in branches the DITAVAL filter removed. */
   excludedMapTargets: string[];
   fileIssues: FileIssue[];
   /** Written @class values the class syntax rejects, and elements no DTD gives a class. */
@@ -422,5 +434,7 @@ export interface CrawlResult {
   fileRoots: FileRoot[];
   /** Normalized path -> original path, for every file the crawl opened. */
   visited: Map<string, string>;
+  /** Files whose text as read held U+FFFD, so the host's `isUtf8` decides whether the bytes were lost. */
+  encodingSuspects: string[];
   cancelled: boolean;
 }

@@ -301,6 +301,8 @@
   "Profiling attribute @{0} on <{1}> has an empty value": "Profiling attribute @{0} on <{1}> has an empty value",
   "Duplicate condition in the filter file for \"{0}\"; only the first encountered condition is used": "Duplicate condition in the filter file for \"{0}\"; only the first encountered condition is used",
   "File could not be read": "File could not be read",
+  "File is not valid UTF-8 (a GBK or UTF-16 file, perhaps), so the other dita tools neither read its text nor rewrite it": "File is not valid UTF-8 (a GBK or UTF-16 file, perhaps), so the other dita tools neither read its text nor rewrite it",
+  "Files that are not UTF-8": "Files that are not UTF-8",
   "XML error: {0}": "XML error: {0}",
   "Root element <{0}> is not a DITA map": "Root element <{0}> is not a DITA map",
   "Root element <{0}> is not a DITA topic": "Root element <{0}> is not a DITA topic",

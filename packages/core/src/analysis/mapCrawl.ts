@@ -16,6 +16,8 @@
 
 import { qualifiedNamesMulti, resolveKeyInScope, scopeKeyIndexKey } from '../editor/keySpace';
 import { decodeHrefPart } from '../editor/refResolvers';
+import { collectRefEntries, offsetToLineCol } from '../language/ditaLanguageUtils';
+import { parseDita, preprocessEntities } from '../parser/ditaParser';
 import { comparablePath } from './pathKey';
 import { Msg, msg } from './mapCheckMessages';
 import { createSubjectSchemeCollector, isSubjectDef } from './subjectScheme';
@@ -26,7 +28,10 @@ import { CrawlOptions, CrawlResult, KeyDef, KeyUse, Location, RefKind, Reference
 import { PROFILING_ATTRS, TOPICREF_TAGS, URL_RE, XNode, classOf, hasNavTitle, isDitaHref, isMapTag, keyrefSyntax, profileValueOf, pruneExcludedXNodes, scanXml, walk } from './mapXmlScan';
 import { nestScopes, scopeNames } from '../keyScopeNames';
 
-export type { ClassIssue, ConkeyrefTarget, ConrefShape, ConrefTargetValue, ConrefUse, CrawlOptions, CrawlResult, DomainsIssue, EmptyProfilingValue, ExcludedElement, FileIssue, FileRoot, IdUse, IgnoredMaprefContent, KeyDef, KeyElementPath, KeyLinkWithoutTarget, KeyUse, LinkWithoutTarget, Location, MapEntry, ProfilingConflict, ProfilingValueUse, RecursiveRef, RefKind, Reference, ReusableCandidate, SectionIssue, SubjectEnumeration, TableInfo, TopicId, UndefinedKey } from './mapCrawlTypes';
+export type { ClassIssue, ConkeyrefTarget, ConrefShape, ConrefTargetValue, ConrefUse, CrawlOptions, CrawlResult, DomainsIssue, EmptyProfilingValue, ExcludedElement, FileIssue, FileRoot, IdUse, IgnoredMaprefContent, KeyDef, KeyElementPath, KeyLinkWithoutTarget, KeyUse, LinkWithoutTarget, Location, LongdescRef, MapEntry, ProfilingConflict, ProfilingValueUse, RecursiveRef, RefKind, Reference, ReusableCandidate, SectionIssue, SubjectEnumeration, TableInfo, TopicId, UndefinedKey } from './mapCrawlTypes';
+
+const LONGDESC_EXTENSIONS = /\.(dita|ditamap|bookmap|xml)$/i;
+const LONGDESC_ATTRS = new Set(['longdescref', 'href']);
 
 /**
  * Follows every reference from the root maps (topicrefs, submaps, key definitions, and inside topics images,
@@ -58,6 +63,7 @@ export async function crawlMaps(rootMaps: string[], host: AnalysisHost, opts: Cr
     excludedMapTargets: [],
     conkeyrefTargets: [],
     keyElementPaths: [],
+    longdescRefs: [],
     tables: [],
     profilingConflicts: [],
     profilingValues: [],
@@ -70,9 +76,12 @@ export async function crawlMaps(rootMaps: string[], host: AnalysisHost, opts: Cr
     sectionIssues: [],
     fileRoots: [],
     visited: new Map(),
+    encodingSuspects: [],
     cancelled: false,
   };
   const norm = (p: string) => comparablePath(p, host.path.caseSensitive);
+  const seenEncoding = new Set<string>();
+  const seenLongdesc = new Set<string>();
   crawlSettings.set(result, { caseSensitive: host.path.caseSensitive, filter: opts.filter });
   const seenMaps = new Map<string, Set<string>>();
   /** A key definition by its element (file + scan uid), so a map's second scope
@@ -99,6 +108,59 @@ export async function crawlMaps(rootMaps: string[], host: AnalysisHost, opts: Cr
     m.set(JSON.stringify(chains), chains);
   };
 
+  /**
+   * `@longdescref` on an element and a `<longdescref href=…>` element both name a resource. The crawl records
+   * them here, with the run's DITAVAL applied, so the target check reads every file only once.
+   */
+  function collectLongdesc(text: string, path: string): void {
+    const entries = collectRefEntries(text, LONGDESC_ATTRS).filter(
+      (e) => e.attr === 'longdescref' || e.tagName === 'longdescref',
+    );
+    if (entries.length === 0) return;
+    let excluded: boolean[] | undefined;
+    if (opts.filter !== undefined) {
+      try {
+        const doc = parseDita(preprocessEntities(text));
+        if (doc?.root !== undefined) {
+          const flags: Array<{ element: boolean; value: string; excluded: boolean }> = [];
+          const visit = (node: typeof doc.root, parentExcluded: boolean): void => {
+            const attrs = node.attributes;
+            const here = parentExcluded || (attrs !== undefined && opts.filter!.excludes(attrs));
+            if (attrs?.longdescref !== undefined) flags.push({ element: false, value: attrs.longdescref, excluded: here });
+            if (node.tagName === 'longdescref' && attrs?.href !== undefined) flags.push({ element: true, value: attrs.href, excluded: here });
+            for (const child of node.children ?? []) visit(child, here);
+          };
+          visit(doc.root, false);
+          excluded = entries.map(() => false);
+          let at = 0;
+          for (let i = 0; i < entries.length; i++) {
+            const entry = entries[i];
+            const element = entry.attr === 'href';
+            for (let j = at; j < flags.length; j++) {
+              if (flags[j].element === element && flags[j].value === entry.value) {
+                excluded[i] = flags[j].excluded;
+                at = j + 1;
+                break;
+              }
+            }
+          }
+        }
+      } catch {
+        // A file that does not parse is reported by validation; its references are scanned unfiltered.
+      }
+    }
+    for (let i = 0; i < entries.length; i++) {
+      if (excluded?.[i] === true) continue;
+      const entry = entries[i];
+      result.longdescRefs.push({
+        file: path,
+        line: offsetToLineCol(text, entry.valueStart).line + 1,
+        value: entry.value,
+        scope: entry.scope,
+      });
+    }
+  }
+
   /** Reads and scans a file, recording read/parse problems as file issues. */
   async function load(path: string, from?: Location, prune = false): Promise<{ root: XNode; doctype?: Doctype; grammar: boolean } | undefined> {
     if (host.cancelled?.()) {
@@ -113,6 +175,15 @@ export async function crawlMaps(rootMaps: string[], host: AnalysisHost, opts: Cr
       // A missing target is reported by the reference check, not here.
       if (!from) result.fileIssues.push({ file: path, line: 1, severity: 'error', msg: msg('val.unreadable'), structural: false });
       return undefined;
+    }
+    const key = norm(path);
+    if (!seenEncoding.has(key)) {
+      seenEncoding.add(key);
+      if (text.includes('\uFFFD')) result.encodingSuspects.push(path);
+    }
+    if (!seenLongdesc.has(key) && LONGDESC_EXTENSIONS.test(path) && /longdescref/i.test(text)) {
+      seenLongdesc.add(key);
+      collectLongdesc(text, path);
     }
     const scanned = scanXml(text);
     if (scanned.error) {
@@ -254,11 +325,30 @@ export async function crawlMaps(rootMaps: string[], host: AnalysisHost, opts: Cr
     if (host.cancelled?.()) { result.cancelled = true; return; }
     // Branch filtering
     if (opts.filter && opts.filter.excludes(n.attrs)) {
-      // What the branch would have published, so that a link to it can say why it is in no map.
-      for (const gone of walk(n)) {
-        const local = gone.attrs['href']?.split('#')[0];
-        if (local && !URL_RE.test(local)) result.excludedMapTargets.push(resolve(dirname(ctx.file), decodeHrefPart(local)));
-      }
+      // What the branch would have published as map navigation, so that a link to it can
+      // say why it is in no map. A reltable lists relationships, not navigation: its rows
+      // publish no topic into the map, so they must not make a link look filter-removed.
+      const collect = (gone: XNode, inReltable: boolean): void => {
+        const inRel = inReltable || gone.tag === 'reltable';
+        const href = gone.attrs['href'];
+        if (!inRel && href) {
+          const pathPart = href.split('#')[0];
+          const scope = gone.attrs['scope'];
+          const remote = scope === 'external' || scope === 'peer';
+          const isKeydef = gone.tag === 'keydef' || /\bmap\/keydef\b/.test(classOf(gone));
+          const frag = href.indexOf('#');
+          const segs = frag >= 0 ? href.slice(frag + 1).split('/') : [];
+          const namesElement = segs.length > 1 && segs[1] !== '';
+          if (
+            pathPart && !remote && !URL_RE.test(pathPart) && !namesElement &&
+            isDitaHref(pathPart, gone.attrs['format']) && (isKeydef || !isMapHref(gone, href))
+          ) {
+            result.excludedMapTargets.push(resolve(dirname(ctx.file), decodeHrefPart(pathPart)));
+          }
+        }
+        for (const c of gone.children) collect(c, inRel);
+      };
+      collect(n, ctx.inReltable);
       return;
     }
 
@@ -923,6 +1013,7 @@ export async function crawlMaps(rootMaps: string[], host: AnalysisHost, opts: Cr
         result.keyElementPaths.push({
           file: use.file, line: use.line, value: use.value ?? use.key,
           elementPath: suffix, targetFile: def.target, topicId: keyTopic || undefined,
+          viaConkeyref: use.attribute === 'conkeyref',
         });
       }
       // The key is defined, so the element's own @href is not used.

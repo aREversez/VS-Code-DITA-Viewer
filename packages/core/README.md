@@ -334,7 +334,9 @@ Core never writes. How it reads depends on which part you call:
   API is asynchronous loads the files first and passes them to `createMemoryFileSystem`.
 - **Promise-based: `AnalysisHost` and the project analysis.** `crawlMaps` and the other whole-project functions
   take an `AnalysisHost`, whose `readFile`, `exists` and folder listing return Promises and which may report
-  cancellation. `analysisHostFromFileSystem(platform)` makes one from a synchronous platform.
+  cancellation. A host may also supply `isUtf8`, which the `non-utf8-file` check uses to test the bytes of a file
+  whose text held U+FFFD; without it that check reports nothing. `analysisHostFromFileSystem(platform)` makes one
+  from a synchronous platform.
 - **The promise.** The synchronous methods stay synchronous for the whole 1.x line: a stable function that returns a
   value does not start returning a Promise, and `Platform.fs` does not become asynchronous. A host that cannot preload
   its files would need a new entry point next to the current ones, not a change to them. `AnalysisHost` stays
@@ -357,7 +359,7 @@ exported from `@dita-viewer/core/internal` and `@dita-viewer/core/portable/inter
 - A deprecation is a `@deprecated` tag, which TypeScript shows in the editor, and a CHANGELOG entry. Core never logs, so a consumer that does not use TypeScript sees nothing; read the CHANGELOG before moving a minor version.
 - A deprecation lasts at least one minor release.
 - The output rules above (rendered HTML, what a check reports) and the lists that grow are minor-release matters, not major: they are not breaking changes, so a small fix to a rendered text or a finding does not need a new major version.
-- Import from `/internal` only with an exact version pin (`"@dita-viewer/core": "1.9.0"`), or accept that a minor release can break you.
+- Import from `/internal` only with an exact version pin (`"@dita-viewer/core": "1.11.0"`), or accept that a minor release can break you.
 
 Since 0.7.0 the internal names are exported by the internal entries only; CHANGELOG.md lists each one under "Breaking".
 

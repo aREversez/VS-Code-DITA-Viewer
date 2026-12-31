@@ -110,6 +110,8 @@ export const MESSAGE_TEMPLATES = {
   'val.notTopic': 'Root element <{0}> is not a DITA topic',
   'val.noId': 'Topic <{0}> has no id attribute',
   'val.noTitle': 'Topic <{0}> has no <title>',
+  // a file whose bytes are not UTF-8 (a GBK or UTF-16 file, perhaps)
+  'file.notUtf8': 'File is not valid UTF-8 (a GBK or UTF-16 file, perhaps), so the other dita tools neither read its text nor rewrite it',
   // tables
   'tbl.cals.colsInvalid': 'CALS table: @cols "{0}" is not a valid column count',
   'tbl.cals.attrNotNumeric': 'CALS table: @{0} "{1}" is not numeric',

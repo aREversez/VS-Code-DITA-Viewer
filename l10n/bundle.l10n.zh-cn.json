@@ -301,6 +301,8 @@
   "Profiling attribute @{0} on <{1}> has an empty value": "<{1}> 上的过滤属性 @{0} 取值为空",
   "Duplicate condition in the filter file for \"{0}\"; only the first encountered condition is used": "过滤文件中“{0}”的条件重复出现；仅使用最先遇到的那个条件",
   "File could not be read": "无法读取文件",
+  "File is not valid UTF-8 (a GBK or UTF-16 file, perhaps), so the other dita tools neither read its text nor rewrite it": "文件不是有效的 UTF-8（可能是 GBK 或 UTF-16 文件），因此其他 DITA 工具既不会读取其文本，也不会重写它",
+  "Files that are not UTF-8": "非 UTF-8 文件",
   "XML error: {0}": "XML 错误：{0}",
   "Root element <{0}> is not a DITA map": "根元素 <{0}> 不是 DITA Map",
   "Root element <{0}> is not a DITA topic": "根元素 <{0}> 不是 DITA 主题",

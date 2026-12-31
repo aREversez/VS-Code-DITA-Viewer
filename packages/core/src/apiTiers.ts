@@ -161,6 +161,7 @@ export const STABLE_TYPES = [
   'KeyUse',
   'LinkWithoutTarget',
   'Location',
+  'LongdescRef',
   'MapXmlRenderInput',
   'MemoryFileContent',
   'MemoryFileSystem',

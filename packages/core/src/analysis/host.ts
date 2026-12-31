@@ -24,6 +24,11 @@ export interface AnalysisHost {
   readDir?(absPath: string): Promise<string[] | undefined>;
   /** Entries of a folder with their kind, or undefined when it cannot be listed (resource search). */
   listDir?(absPath: string): Promise<WalkEntry[] | undefined>;
+  /**
+   * Whether the bytes of a file are valid UTF-8, for the `non-utf8-file` check: undefined when the host cannot
+   * tell (unreadable, or no access to bytes). Optional; without it that check reports nothing.
+   */
+  isUtf8?(absPath: string): Promise<boolean | undefined>;
   /** Polled between files; returning true stops the work early. */
   cancelled?(): boolean;
   /** Told about non-fatal problems (src/warnings.ts); without it they are dropped. */
@@ -69,6 +74,22 @@ export function analysisHostFromFileSystem(
         return fs.readDir(p);
       } catch {
         return undefined;
+      }
+    },
+    isUtf8: async (p) => {
+      const size = fs.stat(p)?.size;
+      if (size === undefined) return undefined;
+      let bytes: Uint8Array;
+      try {
+        bytes = fs.readHead(p, size);
+      } catch {
+        return undefined;
+      }
+      try {
+        new TextDecoder('utf-8', { fatal: true }).decode(bytes);
+        return true;
+      } catch {
+        return false;
       }
     },
     cancelled: options.cancelled,

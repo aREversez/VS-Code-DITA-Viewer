@@ -16,8 +16,9 @@ import type { CrawlResult, Reference, SubjectEnumeration } from '../mapCrawlType
 import { comparablePath } from '../pathKey';
 import { formatMessage, msg } from '../mapCheckMessages';
 import { CheckEnv, CompletenessOptions, Issue } from './checkTypes';
-import { conrefFormIssues, duplicateElementIdIssues, duplicateFilterConditionIssues, filteredReferenceIssues, idReferenceIssues, invalidRefTopicIds, keyLinkIssues, namesElement, resourceOnlyTargetIssues, topicrefToElementIssues, unreferencedReusable } from './idChecks';
+import { conkeyrefAddressIssues, conrefFormIssues, duplicateElementIdIssues, duplicateFilterConditionIssues, filteredReferenceIssues, idReferenceIssues, invalidRefTopicIds, keyLinkIssues, namesElement, resourceOnlyTargetIssues, topicrefToElementIssues, unreferencedReusable } from './idChecks';
 import { conrefCycleIssues } from './conrefCycles';
+import { encodingIssues, longdescrefIssues } from './fileChecks';
 import { classFormatIssues, conrefClassIssues, copyToKey, ditaParseIssues, domainsFormatIssues, missingCode, missingNavTitleIssues, scopeKey, sectionStructureIssues, typeClassIssues } from './structureChecks';
 import { externalScopeIssues, folderReferenceIssues, formatIssues, incorrectCaseIssues, invalidIdSyntaxIssues, invalidKeySyntaxIssues, linkTargetIssues, referenceDocumentIssues, referenceSyntaxIssues } from './syntaxChecks';
 
@@ -182,14 +183,21 @@ export async function runChecks(
     issues.push(...missingNavTitleIssues(crawl));
     issues.push(...conrefFormIssues(crawl, norm));
     issues.push(...idReferenceIssues(crawl, norm));
+    issues.push(...conkeyrefAddressIssues(crawl, norm));
     issues.push(...filteredReferenceIssues(crawl, norm));
-    if (env.conrefCycles) issues.push(...(await conrefCycleIssues(crawl, env.host, env.conrefCycles)));
+    issues.push(...(await longdescrefIssues(crawl, env)));
     issues.push(...topicrefToElementIssues(crawl));
     issues.push(...keyLinkIssues(crawl));
     issues.push(...linkTargetIssues(crawl));
     issues.push(...resourceOnlyTargetIssues(crawl, norm));
   }
   if (opts.batchValidate) issues.push(...invalidIdSyntaxIssues(crawl));
+  // Content reference loops are reported whichever way checkNonDita is set, as dita-project has always
+  // reported them; core needs the host callbacks to follow them at all.
+  if (env.conrefCycles) issues.push(...(await conrefCycleIssues(crawl, env.host, env.conrefCycles)));
+  // A file whose bytes are not UTF-8 is reported whichever checks are on: the other tools cannot read or
+  // rewrite its text, and a host that cannot test the bytes reports nothing here.
+  issues.push(...(await encodingIssues(crawl, env)));
 
   // 4. Links to topics that no map references.
   if (opts.reportUnreferencedLinks) {

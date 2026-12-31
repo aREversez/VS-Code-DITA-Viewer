@@ -220,7 +220,113 @@ export function idReferenceIssues(crawl: CrawlResult, norm: (p: string) => strin
   }
   // `key/element` appends an element id to whatever topic the key resolves to.
   for (const k of crawl.keyElementPaths) {
+    if (k.viaConkeyref) continue;
     check(k.file, k.line, k.targetFile, k.topicId, k.elementPath);
+  }
+  return out;
+}
+
+/** The fragment part after `#` of a key definition's href, if it has one. */
+function hrefFragment(href: string): string | undefined {
+  const at = href.indexOf('#');
+  if (at < 0) return undefined;
+  const part = href.slice(at + 1).split('/')[0];
+  return part === '' || part === '.' ? undefined : part;
+}
+
+/** Topic ids and element ids of the files the crawl read, by normalized path. */
+function idsByFile(crawl: CrawlResult, norm: (p: string) => string): Map<string, TopicIds> {
+  const files = new Map<string, TopicIds>();
+  const of = (file: string): TopicIds => {
+    const k = norm(file);
+    let entry = files.get(k);
+    if (!entry) files.set(k, (entry = { topics: [], elements: new Map(), excluded: new Set() }));
+    return entry;
+  };
+  for (const t of crawl.topicIds) {
+    const entry = of(t.topicFile);
+    entry.topics.push({ id: t.id, line: t.line });
+    let ids = entry.elements.get(t.id);
+    if (!ids) entry.elements.set(t.id, (ids = new Set()));
+    ids.add(t.id);
+  }
+  for (const el of crawl.reusable) {
+    if (el.topicId === undefined) continue;
+    of(el.topicFile).elements.get(el.topicId)?.add(el.id);
+  }
+  for (const el of crawl.excludedElements) {
+    if (el.topicId !== undefined) of(el.file).excluded.add(`${el.topicId}\u0000${el.id}`);
+  }
+  return files;
+}
+
+interface TopicIds {
+  /** In document order: the root topic first, a nested topic where it is written. */
+  topics: Array<{ id: string; line: number }>;
+  /** topic id -> every element id written inside that topic, the topic's own id included. */
+  elements: Map<string, Set<string>>;
+  /** Elements the DITAVAL excluded, by topic id and element id. */
+  excluded: Set<string>;
+}
+
+/**
+ * A `@conkeyref`'s address after the key: the element (or topic and element) must exist in the topic the key
+ * resolves to, as a direct `@conref` target must. A key whose href names no fragment addresses the target's
+ * root topic; a target file the crawl did not read as a topic is left to the checks that report why.
+ */
+export function conkeyrefAddressIssues(crawl: CrawlResult, norm: (p: string) => string): Array<Omit<Issue, 'message'>> {
+  const out: Array<Omit<Issue, 'message'>> = [];
+  const files = idsByFile(crawl, norm);
+  const targets = new Map<string, CrawlResult['conkeyrefTargets']>();
+  for (const t of crawl.conkeyrefTargets) {
+    const key = `${norm(t.file)}\u0000${t.line}`;
+    const list = targets.get(key);
+    if (list) list.push(t);
+    else targets.set(key, [t]);
+  }
+  for (const shape of crawl.conrefShapes) {
+    const raw = shape.conkeyref;
+    if (raw === undefined) continue;
+    const value = raw.trim();
+    const slash = value.indexOf('/');
+    if (slash < 0) continue;
+    const suffix = value.slice(slash + 1);
+    if (suffix === '') continue;
+    const hits = targets.get(`${norm(shape.file)}\u0000${shape.line}`);
+    if (hits === undefined) continue;
+    for (const hit of hits) {
+      if (!hit.dita) continue;
+      const ids = files.get(norm(hit.target));
+      if (ids === undefined || ids.topics.length === 0) continue;
+      const fragment = hrefFragment(hit.href);
+      // A key whose href names a topic id the target does not declare is not this finding: the topic is
+      // resolved by name here, and a wrong name is reported elsewhere (or is a key definition's own problem).
+      const anchor = fragment === undefined ? ids.topics[0].id : ids.topics.some((t) => t.id === fragment) ? fragment : undefined;
+      if (anchor === undefined) continue;
+      // `key/topic/element` names the topic after the key as well: both spellings reach the same element.
+      const segments = suffix.split('/');
+      const namedTopic = segments.length > 1 && ids.topics.some((t) => t.id === segments[0]) ? segments[0] : undefined;
+      const topicId = namedTopic ?? anchor;
+      const path = namedTopic === undefined ? suffix : segments.slice(1).join('/');
+      if (path === '') continue;
+      const known = ids.elements.get(topicId);
+      if (known === undefined) continue;
+      if (path.includes('/')) {
+        out.push({
+          category: 'invalid-id-reference', severity: 'error', file: shape.file, line: shape.line,
+          msg: msg('id.pathNotFound', `${topicId}/${path}`),
+        });
+      } else if (!known.has(path)) {
+        // An element the filter drops is not a missing one; content references into excluded content are
+        // core's `filtered-reference` finding for links, and are left alone here.
+        if (!ids.excluded.has(`${topicId}\u0000${path}`)) {
+          out.push({
+            category: 'invalid-id-reference', severity: 'error', file: shape.file, line: shape.line,
+            msg: msg('id.pathNotFound', `${topicId}/${path}`),
+          });
+        }
+      }
+    }
   }
   return out;
 }

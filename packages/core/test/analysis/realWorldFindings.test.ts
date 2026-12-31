@@ -71,6 +71,26 @@ describe('link to a topic that the DITAVAL removes from every map', () => {
       'Link target is not referenced in any map: loose.dita',
     ]);
   });
+
+  for (const rel of [
+    '<reltable><relrow platform="win"><relcell><topicref href="a.dita"/></relcell><relcell><topicref href="r.dita"/></relcell></relrow></reltable>',
+    '<reltable platform="win"><relrow><relcell><topicref href="a.dita"/></relcell><relcell><topicref href="r.dita"/></relcell></relrow></reltable>',
+  ]) {
+    it('does not call a topic that only a filtered reltable row names filter-removed', async () => {
+      const messages = of(
+        await check(
+          {
+            'root.ditamap': `<map><topicref href="a.dita"/>${rel}</map>`,
+            'a.dita': topic('a', '<p><xref href="r.dita"/></p>'),
+            'r.dita': topic('r'),
+          },
+          '<val><prop att="platform" val="win" action="exclude"/></val>',
+        ),
+        'unreferenced-link',
+      ).map((i) => i.message);
+      assert.deepStrictEqual(messages, ['Link target is not referenced in any map: r.dita']);
+    });
+  }
 });
 
 describe('conrefend on a content reference made with a key (DITA 1.3, the conrefend attribute)', () => {
