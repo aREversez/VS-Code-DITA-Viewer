@@ -18,6 +18,7 @@
 
 import { hostPath, hostPathKey } from '../hostPath';
 import * as vscode from 'vscode';
+import { readFile } from 'fs/promises';
 import {
   computeRefEdits,
   type RenameEntry,
@@ -35,6 +36,7 @@ import {
   skippedNonUtf8Warning,
   workspaceEditForRefEdits,
 } from './refEditWorkspaceEdit';
+import { nonUtf8MayReference } from './nonUtf8Mention';
 
 export function registerRefRenameParticipant(context: vscode.ExtensionContext): void {
   // Open documents touched by the refactor are left dirty by VS Code once the
@@ -196,7 +198,15 @@ async function collectCandidates(
     const openDoc = openDocs.get(normPath);
     const read = openDoc ? await openDocumentUtf8Text(openDoc) : await readUtf8Source(uri.fsPath);
     if (!read.ok) {
-      return read.reason === 'not-utf8'
+      if (read.reason !== 'not-utf8') return undefined;
+      // Only a file that may mention a renamed target is worth a warning.
+      let bytes: Buffer;
+      try {
+        bytes = await readFile(uri.fsPath);
+      } catch {
+        return undefined;
+      }
+      return nonUtf8MayReference(uri.fsPath, bytes, renames, hostPath)
         ? { skipped: { path: uri.fsPath, reason: 'not-utf8' } }
         : undefined;
     }

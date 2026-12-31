@@ -587,7 +587,7 @@ location for verification.
 ### Rename / reference updates
 
 - **Reference updates on rename only work for renames initiated within VS Code.** External renames (e.g. `git mv`, terminal `mv`) are not detected — run **DITA: Fix Broken References…** afterwards: it finds the references that are broken now and offers the file each one probably meant. A target is matched by file name only, so a file renamed to a different name is reported (in the Output panel) rather than guessed at.
-- **Files that are not valid UTF-8 are not rewritten.** Rename reference updates, **Fix Broken References…** and its Quick Fix skip files whose bytes are not valid UTF-8 (for example a topic saved as GBK) and warn which files were skipped, so the text and encoding of those files stay untouched.
+- **Files that are not valid UTF-8 are not rewritten.** Rename reference updates, **Fix Broken References…** and its Quick Fix skip files whose bytes are not valid UTF-8 (for example a topic saved as GBK) and warn which files were skipped, so the text and encoding of those files stay untouched. A rename names only the skipped files that may mention what was renamed.
 - **A missing file inside a git submodule is not repaired by name.** A target under a folder declared in `.gitmodules` is listed in **Fix Broken References…** with a warning, never preselected or applied, and its Quick Fix is not offered, because the file belongs to another repository.
 
 ## Localization
