@@ -120,6 +120,7 @@ export const PORTABLE_PURE = [
   'parseDitaval',
   'parseDitavalFilter',
   'parseDitavalRules',
+  'parseGitmodules',
   'preprocessEntities',
   'profileGroups',
   'profileKey',

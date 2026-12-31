@@ -22,6 +22,7 @@ import * as vscode from 'vscode';
 import { type BrokenRef, buildFileIndex, findBrokenRefs, proposeFixes } from '@dita-viewer/core';
 import { computeRefEdits } from '@dita-viewer/core';
 import { openDocumentUtf8Text, workspaceEditForRefEdits } from './refEditWorkspaceEdit';
+import { protectedFoldersFor } from './submoduleProtection';
 
 const MISSING_FILE_CODE = 'missing-file';
 const EXCLUDE_GLOB = '**/{node_modules,.git}/**';
@@ -137,9 +138,10 @@ export class BrokenRefCodeActions implements vscode.CodeActionProvider {
       index: buildFileIndex(found, hostPath),
       pathOps: hostPath,
       roots: (vscode.workspace.workspaceFolders ?? []).map((f) => f.uri.fsPath),
+      protectedFolders: await protectedFoldersFor([targetPath]),
     });
     const proposal = plan.proposals[0];
-    if (!proposal) return [];
+    if (!proposal || proposal.protected) return [];
 
     const actions: vscode.CodeAction[] = [];
     for (const candidate of proposal.candidates) {

@@ -39,10 +39,11 @@ import {
   skippedNonUtf8Warning,
   workspaceEditForRefEdits,
 } from './refEditWorkspaceEdit';
+import { protectedFoldersFor } from './submoduleProtection';
 
 const FIX_CMD = 'ditaViewer.fixBrokenReferences';
-const SCAN_GLOB = '**/*.{dita,ditamap,xml}';
-const SCAN_FILE_RE = /\.(dita|ditamap|xml)$/i;
+const SCAN_GLOB = '**/*.{dita,ditamap,bookmap,xml}';
+const SCAN_FILE_RE = /\.(dita|ditamap|bookmap|xml)$/i;
 const EXCLUDE_GLOB = '**/{node_modules,.git}/**';
 const READ_CONCURRENCY = 32;
 
@@ -78,7 +79,7 @@ async function fileTypeOf(uri: vscode.Uri): Promise<vscode.FileType | undefined>
   }
 }
 
-/** The .dita / .ditamap / .xml files in scope, capped like the rename scan. */
+/** The .dita / .ditamap / .bookmap / .xml files in scope, capped like the rename scan. */
 async function scanFiles(scope: vscode.Uri[] | undefined): Promise<{ uris: vscode.Uri[]; truncated: boolean }> {
   const found: vscode.Uri[] = [];
   const seen = new Set<string>();
@@ -186,6 +187,8 @@ async function scan(scope: vscode.Uri[] | undefined): Promise<Scan | undefined> 
       const indexComplete = indexUris.length <= MAX_INDEXED_FILES;
       const indexed = indexComplete ? indexUris : indexUris.slice(0, MAX_INDEXED_FILES);
       const roots = (vscode.workspace.workspaceFolders ?? []).map((f) => f.uri.fsPath);
+      const protectedFolders = await protectedFoldersFor(broken.map((r) => r.targetPath));
+      if (token.isCancellationRequested) return undefined;
       const plan = proposeFixes({
         broken,
         index: buildFileIndex(
@@ -195,6 +198,7 @@ async function scan(scope: vscode.Uri[] | undefined): Promise<Scan | undefined> 
         pathOps: hostPath,
         roots,
         indexComplete,
+        protectedFolders,
       });
 
       const textBySource = new Map<string, string>();
@@ -223,6 +227,14 @@ function counts(p: FixProposal): string {
 function itemFor(p: FixProposal): FixPickItem {
   const label = relLabel(p.target.targetPath);
   const base = { proposal: p, label, description: counts(p) };
+  if (p.protected) {
+    return {
+      ...base,
+      description: `${counts(p)} · ${vscode.l10n.t('in a git submodule; not repaired by name')}`,
+      detail: p.candidates.length > 0 ? p.candidates.slice(0, 3).map((c) => relLabel(c.path)).join(' · ') : undefined,
+      iconPath: new vscode.ThemeIcon('warning'),
+    };
+  }
   switch (p.kind) {
     case 'unique':
       return {
@@ -259,8 +271,10 @@ function pickItems(plan: FixPlan): FixPickItem[] {
     items.push({ label, kind: vscode.QuickPickItemKind.Separator });
   };
   const moves = new Map(plan.moves.map((m) => [m.key, m]));
+  const protectedItems = plan.proposals.filter((p) => p.protected);
+  const repairable = plan.proposals.filter((p) => !p.protected);
 
-  const fixable = plan.proposals.filter((p) => p.kind === 'unique' || p.kind === 'case');
+  const fixable = repairable.filter((p) => p.kind === 'unique' || p.kind === 'case');
   if (fixable.length > 0) {
     section(vscode.l10n.t('Can be fixed ({0})', String(fixable.length)));
     let shownMove: string | undefined;
@@ -278,16 +292,21 @@ function pickItems(plan: FixPlan): FixPickItem[] {
     }
   }
 
-  const undecided = plan.proposals.filter((p) => p.kind === 'multiple');
+  const undecided = repairable.filter((p) => p.kind === 'multiple');
   if (undecided.length > 0) {
     section(vscode.l10n.t('Needs a choice ({0})', String(undecided.length)));
     for (const p of undecided) items.push(itemFor(p));
   }
 
-  const missing = plan.proposals.filter((p) => p.kind === 'none');
+  const missing = repairable.filter((p) => p.kind === 'none');
   if (missing.length > 0) {
     section(vscode.l10n.t('Not found in the workspace ({0})', String(missing.length)));
     for (const p of missing) items.push(itemFor(p));
+  }
+
+  if (protectedItems.length > 0) {
+    section(vscode.l10n.t('In a git submodule — not repaired by name ({0})', String(protectedItems.length)));
+    for (const p of protectedItems) items.push(itemFor(p));
   }
   return items;
 }
@@ -313,6 +332,7 @@ async function chooseCandidate(p: FixProposal): Promise<string | undefined> {
 
 /** What a proposal resolves to without asking, or undefined when it must ask. */
 function silentPath(p: FixProposal): string | undefined {
+  if (p.protected) return undefined;
   if (p.preselect) return p.preselect;
   return p.kind === 'case' ? p.candidates[0]?.path : undefined;
 }
@@ -445,9 +465,14 @@ async function fixBrokenRefs(scope: vscode.Uri[] | undefined): Promise<{ updated
   if (!picked || picked.length === 0) return { updated: 0, files: 0 };
 
   const chosen: ChosenFix[] = [];
+  let skippedProtected = 0;
   for (const item of picked) {
     const proposal = item.proposal;
     if (!proposal || proposal.kind === 'none') continue;
+    if (proposal.protected) {
+      skippedProtected++;
+      continue;
+    }
     const targetPath = proposal.target.targetPath;
     if (proposal.kind === 'multiple') {
       const answer = await chooseCandidate(proposal);
@@ -457,6 +482,14 @@ async function fixBrokenRefs(scope: vscode.Uri[] | undefined): Promise<{ updated
     }
     const silent = silentPath(proposal);
     if (silent) chosen.push({ targetPath, newPath: silent });
+  }
+  if (skippedProtected > 0) {
+    void vscode.window.showWarningMessage(
+      vscode.l10n.t(
+        'Not applied: {0} target(s) are in a git submodule and are not repaired by name.',
+        String(skippedProtected),
+      ),
+    );
   }
 
   const result = await applyChosen(scanResult, chosen);
@@ -494,7 +527,7 @@ export function registerFixBrokenRefsCommand(context: vscode.ExtensionContext): 
 // that differs in case), which is how the suite covers the "needs a choice" path.
 
 export interface BrokenRefFixResult {
-  proposals: Array<{ target: string; kind: string; candidates: string[]; preselect?: string }>;
+  proposals: Array<{ target: string; kind: string; candidates: string[]; preselect?: string; protected?: boolean }>;
   updated: number;
   files: number;
   skipped: SkippedNonUtf8[];
@@ -512,6 +545,7 @@ export async function fixBrokenRefsForTesting(opts: {
     // What Enter alone would do: the preselected target only. A name that differs in case
     // is listed but unticked in the picker, so the seam leaves it alone unless a test
     // chooses it, exactly as the picker does.
+    if (p.protected) continue;
     const override = opts.choose?.[p.target.targetPath];
     const picked = override ?? p.preselect;
     if (picked) chosen.push({ targetPath: p.target.targetPath, newPath: picked });
@@ -524,6 +558,7 @@ export async function fixBrokenRefsForTesting(opts: {
       kind: p.kind,
       candidates: p.candidates.map((c) => c.path),
       preselect: p.preselect,
+      protected: p.protected,
     })),
     skipped: scanResult.skipped,
     ...result,

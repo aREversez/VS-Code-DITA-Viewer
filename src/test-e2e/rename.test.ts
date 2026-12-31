@@ -76,15 +76,18 @@ describe('rename reference updates', () => {
     await write(path.join('node_modules', 'pkg', 'm.ditamap'), '<map><topicref href="../../b/t2.dita"/></map>\n');
     // Leading UTF-8 BOM before a first-line reference (case 8).
     await write('bom.ditamap', '\uFEFF<map><topicref href="b/t2.dita"/></map>\n');
+    // The same reference in the other scanned extensions.
+    await write('book.bookmap', '<bookmap><chapter href="b/t2.dita"/></bookmap>\n');
+    await write('other.xml', '<map><topicref href="b/t2.dita"/></map>\n');
     // findFiles is backed by the search service, which indexes the workspace
     // asynchronously; freshly written files are not always visible on the very
     // first query. Poll until every scratch file the suite depends on shows up
     // so no test races the indexer (otherwise, e.g., the percent-encoding test
     // intermittently sees no reference to rewrite).
-    const expected = 6; // map, a/t1, b/t2, b/new x, outside, bom (node_modules excluded)
+    const expected = 8; // map, a/t1, b/t2, b/new x, outside, bom, book.bookmap, other.xml (node_modules excluded)
     const deadline = Date.now() + 15000;
     for (;;) {
-      const found = await vscode.workspace.findFiles('**/*.{dita,ditamap}', '**/{node_modules,.git}/**');
+      const found = await vscode.workspace.findFiles('**/*.{dita,ditamap,bookmap,xml}', '**/{node_modules,.git}/**');
       const ours = found.filter((u) => path.normalize(u.fsPath).startsWith(path.normalize(e2eDir)));
       if (ours.length >= expected || Date.now() > deadline) break;
       await new Promise((r) => setTimeout(r, 200));
@@ -108,6 +111,14 @@ describe('rename reference updates', () => {
     assert.ok(t1, 'expected a/t1.dita outbound reference to be updated');
     assert.match(t1!.newText, /href="..\/b\/t2x\.dita"/);
     assert.match(t1!.newText, /href="..\/outside\.dita"/, 'reference to a file that did not move stays');
+
+    const bookmap = bySource(results, 'book.bookmap');
+    assert.ok(bookmap, 'expected book.bookmap to be scanned and updated');
+    assert.match(bookmap!.newText, /href="b\/t2x\.dita"/);
+
+    const xml = bySource(results, 'other.xml');
+    assert.ok(xml, 'expected other.xml to be scanned and updated');
+    assert.match(xml!.newText, /href="b\/t2x\.dita"/);
 
     assert.equal(anyUnder(results, path.join('node_modules')).length, 0, 'nested node_modules must be excluded');
   });
@@ -181,7 +192,7 @@ describe('rename reference updates', () => {
 
     const deadline = Date.now() + 15000;
     for (;;) {
-      const found = await vscode.workspace.findFiles('**/*.{dita,ditamap}', '**/{node_modules,.git}/**');
+      const found = await vscode.workspace.findFiles('**/*.{dita,ditamap,bookmap,xml}', '**/{node_modules,.git}/**');
       const ours = found.filter((u) => path.normalize(u.fsPath).startsWith(path.normalize(e2eDir)));
       const seenGbk = ours.some((u) => path.normalize(u.fsPath) === path.normalize(gbkPath));
       const seenUtf8 = ours.some((u) => path.normalize(u.fsPath) === path.normalize(abs(utf8Rel)));

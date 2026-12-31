@@ -163,7 +163,7 @@ async function handleRename(
   return applied.edit;
 }
 
-// Collect the .dita/.ditamap files that might reference the renamed targets,
+// Collect the .dita/.ditamap/.bookmap/.xml files that might reference the renamed targets,
 // reading each (preferring an open document's unsaved text, else disk with the
 // BOM stripped) and pre-filtering with mayReferenceRenamed. Used both by the
 // live participant and by the test seam so the two never drift.
@@ -173,7 +173,7 @@ async function collectCandidates(
   // The exclude glob must start with ** — a bare `node_modules/**` only matches
   // the workspace root, leaving nested node_modules unexcluded.
   const candidateUris = await vscode.workspace.findFiles(
-    '**/*.{dita,ditamap}',
+    '**/*.{dita,ditamap,bookmap,xml}',
     '**/{node_modules,.git}/**',
   );
 

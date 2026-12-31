@@ -182,6 +182,29 @@ if (!edits.some((e) => e.path === '/ws/guide.ditamap')) throw new Error('expecte
 console.log(edits.map((e) => `${e.path}: ${e.edits.length} edit(s)`).join('; '));
 ```
 
+```ts run
+import { buildFileIndex, findBrokenRefs, parseGitmodules, proposeFixes } from '@dita-viewer/core';
+import { posixPath } from '@dita-viewer/core/portable';
+
+// A .gitmodules file names its submodules; a missing target inside one is
+// protected, so a same-named file of this repository is not preselected.
+const protectedFolders = parseGitmodules('[submodule "vendor"]\n\tpath = vendor\n').map((p) => `/ws/${p}`);
+const broken = findBrokenRefs({
+  file: { path: '/ws/topic.dita', text: '<topic><body><xref href="vendor/gone.dita"/></body></topic>' },
+  exists: () => false,
+  pathOps: posixPath,
+});
+const plan = proposeFixes({
+  broken,
+  index: buildFileIndex(['/ws/other/gone.dita'], posixPath),
+  pathOps: posixPath,
+  protectedFolders,
+});
+if (!plan.proposals[0].protected || plan.proposals[0].preselect !== undefined) {
+  throw new Error('expected the submodule target to be protected and not preselected');
+}
+```
+
 **Resolve a topic against a chosen map.** `buildKeyMapForDocument` looks for maps in the folders above a topic. A host
 that already knows the map (a CMS, a build for one product) passes it to `buildKeyMapFromMap`, and gives the renderer
 that very Map: a copy of it loses the targets of `conkeyref` and `keyref`. A build that applies a DITAVAL also passes

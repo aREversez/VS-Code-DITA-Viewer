@@ -17,7 +17,7 @@ export { buildReferenceGraph } from './analysis/referenceGraph';
 export { runChecks } from './analysis/checks/mapChecks';
 export { issueToDiagnostic } from './analysis/checks/issueToDiagnostic';
 export { CHECK_IDS, DEFAULT_COMPLETENESS_OPTIONS, ISSUE_CATEGORIES, optionsFromSettings } from './analysis/checks/checkTypes';
-export { buildFileIndex, findBrokenRefs, proposeFixes } from './analysis/brokenRefs';
+export { buildFileIndex, findBrokenRefs, parseGitmodules, proposeFixes } from './analysis/brokenRefs';
 export { parseDitavalFilter } from './analysis/ditaval';
 export { computeRefEdits } from './analysis/refRenameEdits';
 export { findUnreferencedResources } from './analysis/unreferencedResources';

@@ -102,6 +102,8 @@ describe('Fix Broken References — Quick Fix and command', () => {
     await ext?.activate();
     await fsp.rm(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 });
     await fsp.mkdir(dir, { recursive: true });
+    await fsp.mkdir(abs('submodule'), { recursive: true });
+    await write('.gitmodules', '[submodule "mod"]\n\tpath = submodule\n');
   });
 
   after(async () => {
@@ -262,6 +264,104 @@ describe('Fix Broken References — Quick Fix and command', () => {
     assert.ok(!after.includes(Buffer.from([0xef, 0xbf, 0xbd])), 'must not contain U+FFFD bytes');
 
     await vscode.commands.executeCommand('workbench.action.revertAndCloseActiveEditor');
+  });
+
+  it('does not preselect or apply a same-named file for a target inside a git submodule', async () => {
+    const only = name('submodule-target', 'dita');
+    const refRel = `submodule-case/topics/ref-${tag}.dita`;
+    const refPath = abs(refRel);
+    await write(
+      refRel,
+      `<topic id="r"><title>R</title><body>\n  <p><xref href="../../submodule/${only}"/></p>\n</body></topic>\n`,
+    );
+    await write(`elsewhere/${only}`, '<topic id="c"><title>C</title></topic>\n');
+
+    let seen: vscode.Uri[] = [];
+    for (let i = 0; i < 40 && seen.length === 0; i++) {
+      seen = await vscode.workspace.findFiles(`**/${only}`, '**/{node_modules,.git}/**');
+      if (seen.length === 0) await new Promise((r) => setTimeout(r, 200));
+    }
+    assert.strictEqual(seen.length, 1, `findFiles saw: ${seen.map((u) => u.fsPath).join(', ') || 'nothing'}`);
+
+    const api = vscode.extensions.getExtension(EXTENSION_ID)?.exports as {
+      _test: {
+        fixBrokenRefs: (opts: { scope: string }) => Promise<{
+          proposals: Array<{ target: string; kind: string; candidates: string[]; preselect?: string; protected?: boolean }>;
+          updated: number;
+          files: number;
+        }>;
+      };
+    };
+    const result = await api._test.fixBrokenRefs({ scope: abs('submodule-case') });
+
+    assert.strictEqual(result.proposals.length, 1);
+    assert.strictEqual(result.proposals[0].protected, true, 'a target inside a git submodule is protected');
+    assert.strictEqual(result.proposals[0].preselect, undefined, 'a same-named file of this repository must not be preselected');
+    assert.strictEqual(result.updated, 0);
+    assert.strictEqual(result.files, 0);
+    const after = await fsp.readFile(refPath, 'utf8');
+    assert.ok(after.includes(`../../submodule/${only}`), after);
+  });
+
+  it('offers no Quick Fix for a target inside a git submodule', async () => {
+    const only = name('submodule-quickfix-target', 'dita');
+    const refRel = `submodule-quickfix/topics/ref-${tag}.dita`;
+    await write(
+      refRel,
+      `<topic id="r"><title>R</title><body>\n  <p><xref href="../../submodule/${only}"/></p>\n</body></topic>\n`,
+    );
+    await write(`elsewhere/${only}`, '<topic id="c"><title>C</title></topic>\n');
+
+    let seen: vscode.Uri[] = [];
+    for (let i = 0; i < 40 && seen.length === 0; i++) {
+      seen = await vscode.workspace.findFiles(`**/${only}`, '**/{node_modules,.git}/**');
+      if (seen.length === 0) await new Promise((r) => setTimeout(r, 200));
+    }
+    assert.strictEqual(seen.length, 1, `findFiles saw: ${seen.map((u) => u.fsPath).join(', ') || 'nothing'}`);
+
+    const doc = await vscode.workspace.openTextDocument(vscode.Uri.file(abs(refRel)));
+    await vscode.window.showTextDocument(doc);
+    await waitFor(() => missingFileDiagnostics(doc.uri).length > 0);
+
+    const actions = await codeActionsFor(doc, missingFileDiagnostics(doc.uri)[0]);
+    assert.strictEqual(actions.length, 0, actions.map((a) => a.title).join(', '));
+
+    await vscode.commands.executeCommand('workbench.action.revertAndCloseActiveEditor');
+  });
+
+  it('scans .bookmap and .xml files for broken references', async () => {
+    const only = name('extra-ext-target', 'dita');
+    const bookmap = name('extra-book', 'bookmap');
+    const xml = name('extra-xml', 'xml');
+    const dirRel = 'extra-extensions';
+    await write(
+      `${dirRel}/${bookmap}`,
+      `<bookmap><chapter href="old/${only}"/></bookmap>\n`,
+    );
+    await write(
+      `${dirRel}/${xml}`,
+      `<map><topicref href="old/${only}"/></map>\n`,
+    );
+    await write(`${dirRel}/new/${only}`, '<topic id="new"><title>New</title></topic>\n');
+
+    let seen: vscode.Uri[] = [];
+    for (let i = 0; i < 40 && seen.length === 0; i++) {
+      seen = await vscode.workspace.findFiles(`**/${only}`, '**/{node_modules,.git}/**');
+      if (seen.length === 0) await new Promise((r) => setTimeout(r, 200));
+    }
+    assert.strictEqual(seen.length, 1, `findFiles saw: ${seen.map((u) => u.fsPath).join(', ') || 'nothing'}`);
+
+    const api = vscode.extensions.getExtension(EXTENSION_ID)?.exports as {
+      _test: { fixBrokenRefs: (opts: { scope: string }) => Promise<{ updated: number; files: number }> };
+    };
+    const result = await api._test.fixBrokenRefs({ scope: abs(dirRel) });
+
+    assert.strictEqual(result.updated, 2);
+    assert.strictEqual(result.files, 2);
+    const bookmapText = await textOf(abs(`${dirRel}/${bookmap}`), (text) => text.includes(`new/${only}`));
+    assert.ok(bookmapText.includes(`href="new/${only}"`), bookmapText);
+    const xmlText = await textOf(abs(`${dirRel}/${xml}`), (text) => text.includes(`new/${only}`));
+    assert.ok(xmlText.includes(`href="new/${only}"`), xmlText);
   });
 
   it('repairs a folder that moved, in one edit, across the files that reference it', async () => {

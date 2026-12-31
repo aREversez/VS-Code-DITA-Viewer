@@ -92,7 +92,7 @@ export type { CheckEnv, CompletenessOptions, Issue, IssueCategory, ProfilingPref
 // matching behind "find maps referencing this file" (DESIGN.md 4.2, step 6a). Each takes
 // the PathOps of the machine it works for, so a Windows flavour and a POSIX flavour both
 // work wherever the code runs.
-export { buildFileIndex, findBrokenRefs, proposeFixes } from './analysis/brokenRefs';
+export { buildFileIndex, findBrokenRefs, parseGitmodules, proposeFixes } from './analysis/brokenRefs';
 export type { BrokenRef, BrokenTarget, FileIndex, FixCandidate, FixKind, FixPlan, FixProposal, FolderMove, SourceFile } from './analysis/brokenRefs';
 export { computeRefEdits } from './analysis/refRenameEdits';
 export type { FileEdit, FileInput, RenameEntry } from './analysis/refRenameEdits';

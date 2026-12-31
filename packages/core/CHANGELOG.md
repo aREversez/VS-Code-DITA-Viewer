@@ -13,6 +13,11 @@ Releases before 0.6.0 are recorded in the git history and the tags `core-0.2.1` 
 
 ## Unreleased
 
+### Added
+
+- `parseGitmodules(text)`: the submodule folders a `.gitmodules` file declares, relative to the folder that holds it. Pure; the host reads the file.
+- `proposeFixes` accepts `protectedFolders`: a target inside one is returned with `protected: true` and is never preselected, so a missing file inside a git submodule is not repaired by name to a file of this repository.
+
 ### Output
 
 - `runChecks`: a link to a key that has an `href` but no local file (a web page, a mail address) is no longer reported as `link-key-without-target`.

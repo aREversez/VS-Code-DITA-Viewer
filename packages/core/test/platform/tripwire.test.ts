@@ -170,6 +170,7 @@ describe('tripwire: every pure export works with no platform', () => {
     msg: () => portable.msg('ref.multiple', 'a', 2),
     parseDitavalFilter: () => portable.parseDitavalFilter('<val><prop att="audience" val="a" action="exclude"/></val>').excludes({ audience: 'a' }),
     parseDitavalRules: () => portable.parseDitavalRules('<val><prop att="audience" val="a" action="exclude"/></val>'),
+    parseGitmodules: () => assert.deepStrictEqual(portable.parseGitmodules('[submodule "x"]\n  path = vendor\n'), ['vendor']),
     profileValueOf: () => portable.profileValueOf('a b'),
     pruneExcludedXNodes: () => portable.pruneExcludedXNodes(portable.scanXml('<a><b audience="x"/></a>').root!, { excludes: () => true }, undefined, () => undefined, () => undefined),
     readDoctype: () => portable.readDoctype('<!DOCTYPE topic SYSTEM "topic.dtd"><topic/>'),
