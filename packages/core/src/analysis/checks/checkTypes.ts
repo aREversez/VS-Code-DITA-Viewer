@@ -140,6 +140,8 @@ export const ISSUE_CATEGORIES = [
   'section-title-order',
   'section-title-duplicate',
   'dita-parse',
+  // a file whose bytes are not UTF-8, which the other tools cannot read or rewrite
+  'non-utf8-file',
 ] as const;
 
 /** The category of an `Issue`: one of `ISSUE_CATEGORIES`. */

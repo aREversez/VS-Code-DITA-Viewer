@@ -334,7 +334,9 @@ Core never writes. How it reads depends on which part you call:
   API is asynchronous loads the files first and passes them to `createMemoryFileSystem`.
 - **Promise-based: `AnalysisHost` and the project analysis.** `crawlMaps` and the other whole-project functions
   take an `AnalysisHost`, whose `readFile`, `exists` and folder listing return Promises and which may report
-  cancellation. `analysisHostFromFileSystem(platform)` makes one from a synchronous platform.
+  cancellation. A host may also supply `isUtf8`, which the `non-utf8-file` check uses to test the bytes of a file
+  whose text held U+FFFD; without it that check reports nothing. `analysisHostFromFileSystem(platform)` makes one
+  from a synchronous platform.
 - **The promise.** The synchronous methods stay synchronous for the whole 1.x line: a stable function that returns a
   value does not start returning a Promise, and `Platform.fs` does not become asynchronous. A host that cannot preload
   its files would need a new entry point next to the current ones, not a change to them. `AnalysisHost` stays

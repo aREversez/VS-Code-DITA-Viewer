@@ -7,6 +7,7 @@
 
 import { nodePlatform } from '@dita-viewer/core/node';
 import * as vscode from 'vscode';
+import { isUtf8 } from 'node:buffer';
 import { promises as fsp } from 'fs';
 import { AnalysisHost } from '@dita-viewer/core';
 import { getActiveDitaUri } from './activeDitaUri';
@@ -46,6 +47,13 @@ export function makeHost(token?: vscode.CancellationToken): AnalysisHost {
     listDir: async (p) => {
       try {
         return (await fsp.readdir(p, { withFileTypes: true })).map((e) => ({ name: e.name, isDirectory: e.isDirectory() }));
+      } catch {
+        return undefined;
+      }
+    },
+    isUtf8: async (p) => {
+      try {
+        return isUtf8(await fsp.readFile(p));
       } catch {
         return undefined;
       }

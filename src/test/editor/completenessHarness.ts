@@ -9,6 +9,7 @@
 // works both compiled under mocha and bundled by scripts/completeness-baseline.cjs.
 
 import { nodePlatform } from '@dita-viewer/core/node';
+import { isUtf8 } from 'node:buffer';
 import { access, readFile, readdir, stat } from 'fs/promises';
 import { basename, relative, resolve, sep } from 'path';
 import { DitavalFilter } from '@dita-viewer/core';
@@ -80,6 +81,8 @@ export interface CorpusSettings {
   ditavalFiles?: readonly string[];
   /** Replaces CORPUS_PREFERENCES for this corpus. */
   preferences?: ProfilingPreferences;
+  /** Replaces CORPUS_OPTIONS for this corpus (the rule-parity fixture uses the CLI defaults). */
+  options?: CompletenessOptions;
 }
 
 export const CORPUS_SETTINGS: Readonly<Record<string, CorpusSettings>> = {
@@ -181,6 +184,13 @@ function makeDiskHost(): AnalysisHost {
         return undefined;
       }
     },
+    isUtf8: async (p: string) => {
+      try {
+        return isUtf8(await readFile(p));
+      } catch {
+        return undefined;
+      }
+    },
   };
 }
 
@@ -222,7 +232,7 @@ export async function collectExtensionFindings(
   const settings = over.settings ?? CORPUS_SETTINGS[basename(absCorpus)] ?? {};
   const preferences = settings.preferences ?? CORPUS_PREFERENCES;
   const ditavalFiles = (settings.ditavalFiles ?? []).map((f) => resolve(absCorpus, f));
-  const options: CompletenessOptions = { ...CORPUS_OPTIONS, ditavalFiles };
+  const options: CompletenessOptions = { ...(settings.options ?? CORPUS_OPTIONS), ditavalFiles };
 
   // Mirror the UI: no filter means one unfiltered run; each DITAVAL file adds a
   // separate whole-map run, and the findings of all runs are de-duplicated.

@@ -134,6 +134,7 @@ export function localizeMsg(m: Msg): string {
     case 'val.notTopic': return vscode.l10n.t('Root element <{0}> is not a DITA topic', ...a);
     case 'val.noId': return vscode.l10n.t('Topic <{0}> has no id attribute', ...a);
     case 'val.noTitle': return vscode.l10n.t('Topic <{0}> has no <title>', ...a);
+    case 'file.notUtf8': return vscode.l10n.t('File is not valid UTF-8 (a GBK or UTF-16 file, perhaps), so the other dita tools neither read its text nor rewrite it', ...a);
     case 'tbl.cals.colsInvalid': return vscode.l10n.t('CALS table: @cols "{0}" is not a valid column count', ...a);
     case 'tbl.cals.attrNotNumeric': return vscode.l10n.t('CALS table: @{0} "{1}" is not numeric', ...a);
     case 'tbl.cals.colspecNotNumeric': return vscode.l10n.t('CALS table: <colspec> @{0} "{1}" is not numeric', ...a);
@@ -224,6 +225,7 @@ function categoryLabel(c: IssueCategory): string {
     case 'section-title-order': return vscode.l10n.t('Section titles that are not first');
     case 'section-title-duplicate': return vscode.l10n.t('Sections with more than one title');
     case 'dita-parse': return vscode.l10n.t('References to DITA content that does not parse');
+    case 'non-utf8-file': return vscode.l10n.t('Files that are not UTF-8');
   }
 }
 

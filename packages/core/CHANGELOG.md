@@ -11,6 +11,22 @@ minor release.
 
 Releases before 0.6.0 are recorded in the git history and the tags `core-0.2.1` to `core-0.5.0`.
 
+## Unreleased
+
+### Added
+
+- `AnalysisHost.isUtf8?(absPath)`: optional host callback that tells whether a file's bytes are valid UTF-8; `runChecks` uses it for the `non-utf8-file` warning and reports none without it.
+- `LongdescRef`, `CrawlResult.longdescRefs` and `CrawlResult.encodingSuspects`: the `@longdescref` attributes and `<longdescref href>` elements a crawl read (the run's DITAVAL applied), and the files whose read text held U+FFFD.
+- `KeyElementPath.viaConkeyref`: marks a `@conkeyref` element path so the conkeyref rule judges it.
+- `ISSUE_CATEGORIES` gains `non-utf8-file`; `MESSAGE_TEMPLATES` gains `file.notUtf8`.
+
+### Output
+
+- `runChecks`: a `@conkeyref` whose element (or topic and element) is not in the topic its key resolves to is reported as `invalid-id-reference`, also when the key's `href` has no fragment (the target's root topic) and for the `key/topic/element` spelling; an element the DITAVAL excludes is left out.
+- `runChecks`: a missing `@longdescref` or `<longdescref href>` file is reported as `missing-resource`, with the run's DITAVAL applied.
+- `runChecks`: a file whose text held U+FFFD and whose bytes the host reports are not valid UTF-8 is reported as a `non-utf8-file` warning on line 1; U+FFFD written as valid UTF-8 is not reported.
+- `runChecks`: content reference loops are reported as `conref-cycle` also when `checkNonDita` is off, as `dita-check` has always reported them.
+
 ## 1.10.0 - 2026-12-31
 
 ### Output

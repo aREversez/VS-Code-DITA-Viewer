@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+### Fixes
+
+- **Check for Completeness now reports the rules it shared with `dita-check` only in one place.** A `conkeyref` whose element id is not in its key target is an `invalid-id-reference` error (also when the key's `href` has no fragment and for `key/topic/element`), a missing `@longdescref` or `<longdescref href>` file is a `missing-resource` error, and a map or topic whose bytes are not valid UTF-8 is a `non-utf8-file` warning on line 1. Content reference loops are reported as `conref-cycle` also when non-DITA checks are off. The rules now live in core, so the editor and `dita-check` report the same findings for the same checks and DITAVAL.
+
 ## 1.0.14 (2026-12-31)
 
 ### Fixes
