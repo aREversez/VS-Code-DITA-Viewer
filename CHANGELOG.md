@@ -2,9 +2,12 @@
 
 ## Unreleased
 
+## 1.0.15 (2026-12-31)
+
 ### Fixes
 
 - **Check for Completeness now reports the rules it shared with `dita-check` only in one place.** A `conkeyref` whose element id is not in its key target is an `invalid-id-reference` error (also when the key's `href` has no fragment and for `key/topic/element`), a missing `@longdescref` or `<longdescref href>` file is a `missing-resource` error, and a map or topic whose bytes are not valid UTF-8 is a `non-utf8-file` warning on line 1. Content reference loops are reported as `conref-cycle` also when non-DITA checks are off. The rules now live in core, so the editor and `dita-check` report the same findings for the same checks and DITAVAL.
+- **Check for Completeness no longer says a filtered relationship table removed a topic from the maps.** A link to a topic that only a DITAVAL-excluded `reltable` row named was reported as removed from the maps by the profiling filters; it is now reported as not referenced in any map.
 
 ## 1.0.14 (2026-12-31)
 
