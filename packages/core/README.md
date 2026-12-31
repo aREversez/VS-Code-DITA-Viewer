@@ -182,6 +182,29 @@ if (!edits.some((e) => e.path === '/ws/guide.ditamap')) throw new Error('expecte
 console.log(edits.map((e) => `${e.path}: ${e.edits.length} edit(s)`).join('; '));
 ```
 
+```ts run
+import { buildFileIndex, findBrokenRefs, parseGitmodules, proposeFixes } from '@dita-viewer/core';
+import { posixPath } from '@dita-viewer/core/portable';
+
+// A .gitmodules file names its submodules; a missing target inside one is
+// protected, so a same-named file of this repository is not preselected.
+const protectedFolders = parseGitmodules('[submodule "vendor"]\n\tpath = vendor\n').map((p) => `/ws/${p}`);
+const broken = findBrokenRefs({
+  file: { path: '/ws/topic.dita', text: '<topic><body><xref href="vendor/gone.dita"/></body></topic>' },
+  exists: () => false,
+  pathOps: posixPath,
+});
+const plan = proposeFixes({
+  broken,
+  index: buildFileIndex(['/ws/other/gone.dita'], posixPath),
+  pathOps: posixPath,
+  protectedFolders,
+});
+if (!plan.proposals[0].protected || plan.proposals[0].preselect !== undefined) {
+  throw new Error('expected the submodule target to be protected and not preselected');
+}
+```
+
 **Resolve a topic against a chosen map.** `buildKeyMapForDocument` looks for maps in the folders above a topic. A host
 that already knows the map (a CMS, a build for one product) passes it to `buildKeyMapFromMap`, and gives the renderer
 that very Map: a copy of it loses the targets of `conkeyref` and `keyref`. A build that applies a DITAVAL also passes
@@ -213,6 +236,32 @@ const { html } = renderTopicXml({
 });
 if (!html.includes('Pro edition.') || !html.includes('src="/files/')) throw new Error(html);
 ```
+
+**Name files by their titles.** `makeCrawlTitleResolver` takes the result of `crawlMaps` and gives the title of a file
+in that publication: keys filled in, content references resolved, the crawl's DITAVAL applied. Make one per crawl,
+since a file can have another title in another publication.
+
+```ts run
+import { mkdtempSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { analysisHostFromFileSystem, crawlMaps, makeCrawlTitleResolver } from '@dita-viewer/core';
+import { nodePlatform } from '@dita-viewer/core/node';
+
+const mapPath = join(mkdtempSync(join(tmpdir(), 'dita-')), 'book.ditamap');
+writeFileSync(
+  mapPath,
+  '<bookmap><booktitle><mainbooktitle><ph keyref="product"/> Guide</mainbooktitle></booktitle>' +
+    '<frontmatter><keydef keys="product"><topicmeta><keywords><keyword>Solver</keyword></keywords></topicmeta></keydef></frontmatter></bookmap>',
+);
+
+const crawl = await crawlMaps([mapPath], analysisHostFromFileSystem(nodePlatform));
+const titleOf = makeCrawlTitleResolver(crawl);
+if (titleOf(mapPath) !== 'Solver Guide') throw new Error(titleOf(mapPath));
+```
+
+It reads through the file system of the active runtime, not through `host`, and inside the folders of `setReadRoots`
+as they are when it is called.
 
 **Read a topic as text.** `resolveTopicXml` gives the content as a tree instead of HTML, with references filled in.
 Every node names the `file` and `sourceRange` it is written in, content that a reference brought in has `reusedAt`,
@@ -308,7 +357,7 @@ exported from `@dita-viewer/core/internal` and `@dita-viewer/core/portable/inter
 - A deprecation is a `@deprecated` tag, which TypeScript shows in the editor, and a CHANGELOG entry. Core never logs, so a consumer that does not use TypeScript sees nothing; read the CHANGELOG before moving a minor version.
 - A deprecation lasts at least one minor release.
 - The output rules above (rendered HTML, what a check reports) and the lists that grow are minor-release matters, not major: they are not breaking changes, so a small fix to a rendered text or a finding does not need a new major version.
-- Import from `/internal` only with an exact version pin (`"@dita-viewer/core": "1.6.0"`), or accept that a minor release can break you.
+- Import from `/internal` only with an exact version pin (`"@dita-viewer/core": "1.9.0"`), or accept that a minor release can break you.
 
 Since 0.7.0 the internal names are exported by the internal entries only; CHANGELOG.md lists each one under "Breaking".
 

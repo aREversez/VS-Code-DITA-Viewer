@@ -10,7 +10,62 @@
 
 import { hostPathKey } from '../hostPath';
 import * as vscode from 'vscode';
+import { isUtf8 } from 'node:buffer';
+import { readFile } from 'node:fs/promises';
 import { FileEdit } from '@dita-viewer/core';
+import { stripBom } from '@dita-viewer/core/internal';
+
+/** A file left out of reference edits because its bytes are not valid UTF-8. */
+export interface SkippedNonUtf8 {
+  path: string;
+  reason: 'not-utf8';
+}
+
+export type SourceRead =
+  | { ok: true; text: string }
+  | { ok: false; reason: 'not-utf8' | 'unreadable' };
+
+/**
+ * Reads a closed file from disk only when its raw bytes are valid UTF-8.
+ * Decoding a non-UTF-8 file (GBK, Shift_JIS, …) as UTF-8 replaces characters
+ * with U+FFFD, and saving that text back would corrupt the file.
+ */
+export async function readUtf8Source(path: string): Promise<SourceRead> {
+  let bytes: Buffer;
+  try {
+    bytes = await readFile(path);
+  } catch {
+    return { ok: false, reason: 'unreadable' };
+  }
+  if (!isUtf8(bytes)) return { ok: false, reason: 'not-utf8' };
+  return { ok: true, text: stripBom(bytes.toString('utf8')) };
+}
+
+/**
+ * The text of an open document, provided its file on disk is valid UTF-8 (or
+ * has no bytes on disk yet). VS Code does not expose the document encoding, so
+ * an open non-UTF-8 document can hold lossy replacement characters that must
+ * not become the source of an edit.
+ */
+export async function openDocumentUtf8Text(doc: vscode.TextDocument): Promise<SourceRead> {
+  try {
+    const bytes = await readFile(doc.uri.fsPath);
+    if (!isUtf8(bytes)) return { ok: false, reason: 'not-utf8' };
+  } catch {
+    // No disk bytes to protect: a new unsaved file only exists in the editor.
+  }
+  return { ok: true, text: doc.getText() };
+}
+
+/** One warning naming the files skipped because their bytes are not valid UTF-8. */
+export function skippedNonUtf8Warning(paths: string[]): string {
+  const names = paths.map((p) => vscode.workspace.asRelativePath(p, false)).join(', ');
+  return vscode.l10n.t(
+    'Skipped {0} file(s) that are not valid UTF-8 (left unchanged): {1}',
+    String(paths.length),
+    names,
+  );
+}
 
 /** Open file-scheme documents keyed by normalized path. */
 export function openFileDocuments(): Map<string, vscode.TextDocument> {

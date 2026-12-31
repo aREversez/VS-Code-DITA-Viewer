@@ -7,6 +7,7 @@ import {
   FixProposal,
   buildFileIndex,
   findBrokenRefs,
+  parseGitmodules,
   preselectedFixes,
   proposeFixes,
   refTargetOf,
@@ -193,6 +194,54 @@ describe('brokenRefs — one file of that name, several, or none', () => {
     const p = plan('<xref href="intro.dita"/>', ['/ws/topics/intro.ditamap']);
     assert.strictEqual(p.proposals[0].kind, 'none');
     assert.deepStrictEqual(p.proposals[0].candidates, []);
+  });
+});
+
+describe('brokenRefs — git submodule protection', () => {
+  it('reads the submodule paths of a .gitmodules file', () => {
+    const text =
+      '\uFEFF# comment\n' +
+      '[submodule "vendor"]\n\tpath = vendor\n' +
+      '[submodule "docs"]\n  path = "docs site"\n' +
+      '[submodule "quoted comment"]\n  path = lib # trailing comment\n' +
+      '[other]\n  path = ignored\n';
+    assert.deepStrictEqual(parseGitmodules(text), ['vendor', 'docs site', 'lib']);
+  });
+
+  it('never preselects or silently repairs a target inside a protected folder', () => {
+    const p = proposeFixes({
+      broken: brokenIn('/ws/topics/a.dita', '<xref href="../vendor/intro.dita"/>'),
+      index: buildFileIndex(['/ws/other/intro.dita'], linux),
+      pathOps: linux,
+      protectedFolders: ['/ws/vendor'],
+    });
+    assert.strictEqual(p.proposals[0].kind, 'unique');
+    assert.strictEqual(p.proposals[0].protected, true);
+    assert.strictEqual(p.proposals[0].preselect, undefined);
+    assert.deepStrictEqual(preselectedFixes(p), []);
+  });
+
+  it('leaves a target outside the protected folders repaired by name', () => {
+    const p = proposeFixes({
+      broken: brokenIn('/ws/topics/a.dita', '<xref href="../old/intro.dita"/>'),
+      index: buildFileIndex(['/ws/new/intro.dita'], linux),
+      pathOps: linux,
+      protectedFolders: ['/ws/vendor'],
+    });
+    assert.strictEqual(p.proposals[0].protected, undefined);
+    assert.strictEqual(p.proposals[0].preselect, '/ws/new/intro.dita');
+  });
+
+  it('does not infer a folder move from a protected target', () => {
+    const text = '<xref href="../vendor/one.dita"/><xref href="../vendor/two.dita"/>';
+    const p = proposeFixes({
+      broken: brokenIn('/ws/topics/a.dita', text),
+      index: buildFileIndex(['/ws/new/one.dita', '/ws/new/two.dita'], linux),
+      pathOps: linux,
+      protectedFolders: ['/ws/vendor'],
+    });
+    assert.deepStrictEqual(p.moves, []);
+    assert.ok(p.proposals.every((x) => x.protected === true && x.preselect === undefined));
   });
 });
 

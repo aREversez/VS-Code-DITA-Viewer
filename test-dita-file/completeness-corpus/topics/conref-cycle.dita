@@ -1,0 +1,7 @@
+<!DOCTYPE topic PUBLIC "-//OASIS//DTD DITA Topic//EN" "topic.dtd">
+<topic id="conrefcycle">
+  <title>Content reference cycle probe</title>
+  <body>
+    <p id="self" conref="#conrefcycle/self"/>
+  </body>
+</topic>

@@ -7,7 +7,9 @@ import { createRequire } from 'node:module';
 import {
   analysisHostFromFileSystem,
   buildKeyMapForDocument,
+  buildKeyMapFromMap,
   buildReferenceGraph,
+  conrefCycleIssues,
   crawlMaps,
   DEFAULT_COMPLETENESS_OPTIONS,
   findUnreferencedResources,
@@ -16,6 +18,7 @@ import {
   parseDita,
   pruneExcluded,
   renderBookXml,
+  resolveTopicXml,
   runChecks,
   type DitaDiagnostic,
   type IssueCategory,
@@ -109,9 +112,17 @@ export async function check(mapPath: string, ditavalPath: string | undefined): P
   // Throws on a DITAVAL that is not well-formed, which the crawl filter alone would not.
   readProfileFilter(ditavalPath);
 
-  const crawl = await crawlMaps([map], host, { filter: readCrawlFilter(ditavalPath) });
+  const filter = readCrawlFilter(ditavalPath);
+  const crawl = await crawlMaps([map], host, { filter });
   const options = { ...DEFAULT_COMPLETENESS_OPTIONS, ditavalFiles: ditavalPath ? [resolve(ditavalPath)] : [] };
-  const issues = await runChecks(crawl, options, { host });
+  const issues = [
+    ...await runChecks(crawl, options, { host }),
+    ...await conrefCycleIssues(crawl, host, {
+      filter,
+      buildKeyMap: (m, f) => buildKeyMapFromMap(m, { filter: f }),
+      resolveTopic: (input) => resolveTopicXml(input),
+    }),
+  ];
 
   return issues.map((issue) => ({
     file: reportPath(base, issue.file),

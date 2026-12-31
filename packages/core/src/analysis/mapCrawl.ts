@@ -19,6 +19,7 @@ import { decodeHrefPart } from '../editor/refResolvers';
 import { comparablePath } from './pathKey';
 import { Msg, msg } from './mapCheckMessages';
 import { createSubjectSchemeCollector, isSubjectDef } from './subjectScheme';
+import { crawlSettings } from './crawlSettings';
 import { chainHas, classElementTag, ClassSide, classSyntaxProblem, declaresGrammar, Doctype, effectiveClassOf, readDoctype, sideOfRoot } from './ditaClass';
 import type { AnalysisHost } from './host';
 import { CrawlOptions, CrawlResult, KeyDef, KeyUse, Location, RefKind, Reference } from './mapCrawlTypes';
@@ -54,6 +55,7 @@ export async function crawlMaps(rootMaps: string[], host: AnalysisHost, opts: Cr
     conrefTargetValues: [],
     linksWithoutTarget: [],
     keyLinksWithoutTarget: [],
+    excludedMapTargets: [],
     conkeyrefTargets: [],
     keyElementPaths: [],
     tables: [],
@@ -71,11 +73,15 @@ export async function crawlMaps(rootMaps: string[], host: AnalysisHost, opts: Cr
     cancelled: false,
   };
   const norm = (p: string) => comparablePath(p, host.path.caseSensitive);
+  crawlSettings.set(result, { caseSensitive: host.path.caseSensitive, filter: opts.filter });
   const seenMaps = new Map<string, Set<string>>();
   /** A key definition by its element (file + scan uid), so a map's second scope
    * extends it instead of cloning it. */
   const keyDefIndex = new Map<string, KeyDef>();
   const seenTopics = new Set<string>();
+  /** What a map element was recorded as (by file + scan uid), so that a later visit of its map
+   * under a publishing role can take `resourceOnly` back. */
+  const mapElements = new Map<string, { ref?: Reference; use?: KeyUse }>();
   const subjects = createSubjectSchemeCollector((n) => !!opts.filter?.excludes(n.attrs));
   const profilingAttrs = [...PROFILING_ATTRS, ...(opts.extraProfilingAttributes ?? [])];
   const topicQueue: Array<{ path: string; inherited: Map<string, string[]> }> = [];
@@ -176,7 +182,7 @@ export async function crawlMaps(rootMaps: string[], host: AnalysisHost, opts: Cr
   }
 
   // ── Maps ──
-  async function crawlMap(mapPath: string, chain: string[], from?: Location, outerScopes: string[][] = [[]], refScopes: string[] = [], replay = false): Promise<void> {
+  async function crawlMap(mapPath: string, chain: string[], from?: Location, outerScopes: string[][] = [[]], refScopes: string[] = [], replay = false, resourceOnly = false): Promise<void> {
     const key = norm(mapPath);
     // A map reached again through a different key scope is a second instance of it: its
     // key definitions are in effect in both scopes, since a qualified name resolves through
@@ -185,12 +191,15 @@ export async function crawlMaps(rootMaps: string[], host: AnalysisHost, opts: Cr
     // The scope the reference sits in and the names it adds are compared apart, and a root map apart
     // from a referenced one: the names on the map's own root element join the latter two differently.
     const scopeSig = `${from ? 'ref' : 'root'} ${outerScopes.map((c) => c.join('/')).sort().join('|')} ${[...refScopes].sort().join('|')}`;
+    // The processing role a map is reached under is part of the visit: one publishing reference is
+    // enough to publish it, so a normal visit after resource-only ones is not skipped.
+    const visit = `${scopeSig} ${resourceOnly}`;
     const seenScopes = seenMaps.get(key);
     if (seenScopes) {
-      if (seenScopes.has(scopeSig)) return;
-      seenScopes.add(scopeSig);
+      if (seenScopes.has(visit) || seenScopes.has(`${scopeSig} false`)) return;
+      seenScopes.add(visit);
       replay = true;
-    } else seenMaps.set(key, new Set([scopeSig]));
+    } else seenMaps.set(key, new Set([visit]));
     const loaded = await load(mapPath, from);
     if (!loaded) return;
     const root = loaded.root;
@@ -224,7 +233,7 @@ export async function crawlMaps(rootMaps: string[], host: AnalysisHost, opts: Cr
       }
     }
     const ctx: MapCtx = {
-      file: mapPath, scopeChains, resourceOnly: false, inReltable: false, profile: new Map(), replay,
+      file: mapPath, scopeChains, resourceOnly, inReltable: false, profile: new Map(), replay,
     };
     for (const c of root.children) await walkMapNode(c, ctx, chain.concat(key));
   }
@@ -244,7 +253,14 @@ export async function crawlMaps(rootMaps: string[], host: AnalysisHost, opts: Cr
   async function walkMapNode(n: XNode, ctx: MapCtx, chain: string[]): Promise<void> {
     if (host.cancelled?.()) { result.cancelled = true; return; }
     // Branch filtering
-    if (opts.filter && opts.filter.excludes(n.attrs)) return;
+    if (opts.filter && opts.filter.excludes(n.attrs)) {
+      // What the branch would have published, so that a link to it can say why it is in no map.
+      for (const gone of walk(n)) {
+        const local = gone.attrs['href']?.split('#')[0];
+        if (local && !URL_RE.test(local)) result.excludedMapTargets.push(resolve(dirname(ctx.file), decodeHrefPart(local)));
+      }
+      return;
+    }
 
     const tag = n.tag;
     const id = n.attrs['id'];
@@ -271,6 +287,12 @@ export async function crawlMaps(rootMaps: string[], host: AnalysisHost, opts: Cr
     const procRole = n.attrs['processing-role'];
     const resourceOnly = procRole === 'resource-only' || (isKeydef && procRole !== 'normal') || ctx.resourceOnly;
     localCtx.resourceOnly = procRole === 'normal' ? false : resourceOnly;
+    const elementId = `${norm(ctx.file)}\u0000${n.uid}`;
+    if (ctx.replay && !localCtx.resourceOnly) {
+      const recorded = mapElements.get(elementId);
+      if (recorded?.ref) recorded.ref.resourceOnly = false;
+      if (recorded?.use) recorded.use.resourceOnly = false;
+    }
 
     // A keyref on a map element is a reference to whatever the key resolves
     // to. Resolution happens once every map is crawled (a definition may live
@@ -288,6 +310,7 @@ export async function crawlMaps(rootMaps: string[], host: AnalysisHost, opts: Cr
         inReltable: localCtx.inReltable, copyTo: n.attrs['copy-to'],
       };
       result.keyUses.push(mapKeyUse);
+      mapElements.set(elementId, { use: mapKeyUse });
     }
 
     // Cascade profiling attributes from this topicref to descendants and to its topic.
@@ -360,12 +383,12 @@ export async function crawlMaps(rootMaps: string[], host: AnalysisHost, opts: Cr
       const kind: RefKind = isKeydef ? 'keydef' : isMapHref(n, href) ? 'mapref' : 'topicref';
       if (!isRelInner || isMapTag(n)) {
         if (ctx.replay) {
-          // A replay follows a nested map for its keys only, not for its references.
+          // A replay follows a nested map for its keys and its processing role, not for new references.
           const target = href.split('#')[0];
           if (kind === 'mapref' && target && n.attrs['scope'] !== 'external' && !URL_RE.test(href)) {
             const resolved = resolve(dirname(ctx.file), decodeHrefPart(target));
             if (!chain.includes(norm(resolved))) {
-              await crawlMap(resolved, chain, { file: ctx.file, line: n.line }, ctx.scopeChains, scopeNames(n.attrs['keyscope']), true);
+              await crawlMap(resolved, chain, { file: ctx.file, line: n.line }, ctx.scopeChains, scopeNames(n.attrs['keyscope']), true, localCtx.resourceOnly);
             }
           }
           if (kind === 'mapref') followedMap = true;
@@ -374,13 +397,14 @@ export async function crawlMaps(rootMaps: string[], host: AnalysisHost, opts: Cr
             resourceOnly: localCtx.resourceOnly, inReltable: localCtx.inReltable, inMap: true, scopeChains,
           });
           if (mapKeyUse) mapKeyUse.fallbackRef = ref;
+          mapElements.set(elementId, { ref, use: mapKeyUse });
           if (ref.target && !ref.remote) {
             const tkey = norm(ref.target);
             if (kind === 'mapref') {
               // A target already on the crawl path closes a cycle: report it where it
               // closes (Oxygen names the map that points back, not every member).
               if (chain.includes(tkey)) result.recursiveRefs.push({ file: ctx.file, line: n.line, href });
-              else await crawlMap(ref.target, chain, ref, ctx.scopeChains, scopeNames(n.attrs['keyscope']));
+              else await crawlMap(ref.target, chain, ref, ctx.scopeChains, scopeNames(n.attrs['keyscope']), false, localCtx.resourceOnly);
               followedMap = true;
             } else if (ref.dita && n.attrs['format'] !== 'ditamap') {
               if (kind === 'topicref') noteTopicScope(ref.target, scopeChains);
@@ -458,9 +482,12 @@ export async function crawlMaps(rootMaps: string[], host: AnalysisHost, opts: Cr
     // Every @id (id syntax, duplicate element ids) and every reusable element
     // (unreferenced-reusable, conref range checks), with the enclosing topic id
     // and the element's place among its parent's children.
+    // The topic each element sits in, so that a content reference knows how it is itself addressed.
+    const enclosingTopic = new Map<XNode, string | undefined>();
     const visitIds = (n: XNode, topicId: string | undefined, parentKey: string, order: number, shadowed: boolean): void => {
       const isTopic = isTopicElement(n);
       const currentTopic = isTopic ? (n.attrs['id'] ?? topicId) : topicId;
+      enclosingTopic.set(n, currentTopic);
       const id = n.attrs['id'];
       if (id) {
         result.ids.push({ file: path, line: n.line, id, tag: n.tag, idType: isTopic ? 'ID' : 'NMTOKEN', topicId: currentTopic });
@@ -502,6 +529,8 @@ export async function crawlMaps(rootMaps: string[], host: AnalysisHost, opts: Cr
         const end = conrefend ? contentTarget(conrefend, path) : undefined;
         result.conrefShapes.push({
           file: path, line: n.line, tag: n.tag, conref, conrefend, conkeyref,
+          topicId: enclosingTopic.get(n), elementId: isTopicElement(n) ? undefined : n.attrs['id'],
+          isTopic: isTopicElement(n) || undefined,
           targetFile: start?.file, targetTopicId: start?.topicId, targetElementId: start?.elementId,
           endTargetFile: end?.file, endTopicId: end?.topicId, endElementId: end?.elementId,
           classValue: effectiveClassOf(n.tag, n.attrs['class'], side),
@@ -912,10 +941,11 @@ export async function crawlMaps(rootMaps: string[], host: AnalysisHost, opts: Cr
         continue;
       }
       if (!def.target) {
-        // A text-only key: defined, but there is no resource to link to. A key that
+        // No local file behind the key. With an href of its own (a web page, a mail address) the
+        // link still has a target; without one it is a text-only key with nothing to link to. A key that
         // redirects to another key is left alone: this crawl does not follow
         // redirect chains, so it cannot tell where the chain ends.
-        if (!def.keyref && (use.kind === 'xref' || use.kind === 'link')) {
+        if (!def.keyref && !def.href && (use.kind === 'xref' || use.kind === 'link')) {
           result.keyLinksWithoutTarget.push({
             file: use.file, line: use.line, key: use.key, value: use.value ?? use.key, tag: use.tag,
           });

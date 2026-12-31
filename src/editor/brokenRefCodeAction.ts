@@ -21,7 +21,8 @@ import { hostPath, hostPathKey } from '../hostPath';
 import * as vscode from 'vscode';
 import { type BrokenRef, buildFileIndex, findBrokenRefs, proposeFixes } from '@dita-viewer/core';
 import { computeRefEdits } from '@dita-viewer/core';
-import { workspaceEditForRefEdits } from './refEditWorkspaceEdit';
+import { openDocumentUtf8Text, workspaceEditForRefEdits } from './refEditWorkspaceEdit';
+import { protectedFoldersFor } from './submoduleProtection';
 
 const MISSING_FILE_CODE = 'missing-file';
 const EXCLUDE_GLOB = '**/{node_modules,.git}/**';
@@ -104,6 +105,9 @@ export class BrokenRefCodeActions implements vscode.CodeActionProvider {
     const diagnostics = context.diagnostics.filter((d) => d.code === MISSING_FILE_CODE);
     if (diagnostics.length === 0) return [];
 
+    const read = await openDocumentUtf8Text(document);
+    if (!read.ok) return [];
+
     const broken = brokenRefsIn(document);
     const actions: vscode.CodeAction[] = [];
     for (const diagnostic of diagnostics) {
@@ -134,9 +138,10 @@ export class BrokenRefCodeActions implements vscode.CodeActionProvider {
       index: buildFileIndex(found, hostPath),
       pathOps: hostPath,
       roots: (vscode.workspace.workspaceFolders ?? []).map((f) => f.uri.fsPath),
+      protectedFolders: await protectedFoldersFor([targetPath]),
     });
     const proposal = plan.proposals[0];
-    if (!proposal) return [];
+    if (!proposal || proposal.protected) return [];
 
     const actions: vscode.CodeAction[] = [];
     for (const candidate of proposal.candidates) {

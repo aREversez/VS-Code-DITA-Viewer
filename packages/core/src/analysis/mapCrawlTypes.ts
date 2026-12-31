@@ -200,6 +200,12 @@ export interface ConrefUse {
 /** The conref/conrefend/conkeyref attributes of one element, with their resolved ends. */
 export interface ConrefShape extends Location {
   tag: string;
+  /** The id of the topic the element is in (its own id when it is a topic). */
+  topicId?: string;
+  /** The element's own id; undefined for a topic, which `topicId` alone addresses. */
+  elementId?: string;
+  /** True when the element is a topic. */
+  isTopic?: boolean;
   /** The attribute as written; undefined when it is absent (an empty value stays ""). */
   conref?: string;
   conrefend?: string;
@@ -403,6 +409,8 @@ export interface CrawlResult {
   emptyProfilingValues: EmptyProfilingValue[];
   /** Elements dropped from the crawled tree by the DITAVAL filter. */
   excludedElements: ExcludedElement[];
+  /** Absolute paths that map branches removed by the DITAVAL filter referred to. */
+  excludedMapTargets: string[];
   fileIssues: FileIssue[];
   /** Written @class values the class syntax rejects, and elements no DTD gives a class. */
   classIssues: ClassIssue[];

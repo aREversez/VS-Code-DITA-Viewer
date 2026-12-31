@@ -68,6 +68,7 @@ export type { DitavalFilter } from './analysis/ditaval';
 // The reference crawler and the host it reads through (DESIGN.md 4.4, step 4).
 // The crawl's MapEntry is CrawlMapEntry here: the root already exports the map renderer's MapEntry.
 export { crawlMaps } from './analysis/mapCrawl';
+export { makeCrawlTitleResolver } from './analysis/crawlTitles';
 export { analysisHostFromFileSystem } from './analysis/host';
 export type { AnalysisHost } from './analysis/host';
 export { buildReferenceGraph } from './analysis/referenceGraph';
@@ -83,6 +84,8 @@ export type {
 // (DESIGN.md 4.4, step 5). The checks' paths come from the host a CheckEnv carries; the
 // settings-storage helpers that need real path arithmetic stayed in the extension.
 export { runChecks } from './analysis/checks/mapChecks';
+export { conrefCycleIssues } from './analysis/checks/conrefCycles';
+export type { ConrefCycleServices } from './analysis/checks/conrefCycles';
 export { issueToDiagnostic } from './analysis/checks/issueToDiagnostic';
 export { CHECK_IDS, DEFAULT_COMPLETENESS_OPTIONS, ISSUE_CATEGORIES, optionsFromSettings } from './analysis/checks/checkTypes';
 export type { CheckEnv, CompletenessOptions, Issue, IssueCategory, ProfilingPreferences } from './analysis/checks/checkTypes';
@@ -91,7 +94,7 @@ export type { CheckEnv, CompletenessOptions, Issue, IssueCategory, ProfilingPref
 // matching behind "find maps referencing this file" (DESIGN.md 4.2, step 6a). Each takes
 // the PathOps of the machine it works for, so a Windows flavour and a POSIX flavour both
 // work wherever the code runs.
-export { buildFileIndex, findBrokenRefs, proposeFixes } from './analysis/brokenRefs';
+export { buildFileIndex, findBrokenRefs, parseGitmodules, proposeFixes } from './analysis/brokenRefs';
 export type { BrokenRef, BrokenTarget, FileIndex, FixCandidate, FixKind, FixPlan, FixProposal, FolderMove, SourceFile } from './analysis/brokenRefs';
 export { computeRefEdits } from './analysis/refRenameEdits';
 export type { FileEdit, FileInput, RenameEntry } from './analysis/refRenameEdits';

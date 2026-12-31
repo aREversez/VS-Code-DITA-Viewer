@@ -37,6 +37,33 @@ export const FILE_REF_ATTRS: ReadonlySet<string> = new Set([
   'longdescref',
 ]);
 
+/**
+ * The folders declared as git submodules in the text of a `.gitmodules` file,
+ * relative to the folder that holds it. Blank lines, comments and sections other
+ * than `[submodule "..."]` are ignored; a quoted path is unquoted and an
+ * unquoted path ends before a `#` or `;` comment.
+ */
+export function parseGitmodules(text: string): string[] {
+  const folders: string[] = [];
+  let inSubmodule = false;
+  for (const raw of text.replace(/^\uFEFF/, '').split(/\r?\n/)) {
+    const line = raw.trim();
+    if (line === '' || line.startsWith('#') || line.startsWith(';')) continue;
+    if (line.startsWith('[')) {
+      inSubmodule = /^\[submodule\s+"/.test(line);
+      continue;
+    }
+    if (!inSubmodule) continue;
+    const match = /^path\s*=\s*(.*)$/.exec(line);
+    if (match === null) continue;
+    let value = match[1].trim();
+    if (value.length >= 2 && value.startsWith('"') && value.endsWith('"')) value = value.slice(1, -1);
+    else value = value.replace(/\s+[#;].*$/, '');
+    if (value !== '') folders.push(value);
+  }
+  return folders;
+}
+
 /** How many files one scan reads; the same cap the rename participant uses. */
 export const MAX_SCANNED_FILES = 5000;
 
@@ -240,6 +267,11 @@ export interface FixProposal {
    * that decision stays with the user.
    */
   preselect?: string;
+  /**
+   * True when the target lies in a protected folder (a git submodule): it is
+   * never preselected and not repaired by name to a file of this repository.
+   */
+  protected?: boolean;
   /** Key of the folder move this proposal is part of, when the scan inferred one. */
   move?: string;
 }
@@ -294,14 +326,20 @@ export function proposeFixes(opts: {
    * a choice for the user, never a default.
    */
   indexComplete?: boolean;
+  /**
+   * Folders whose targets are protected (git submodules, from `.gitmodules`):
+   * a target inside one is never preselected and not repaired by name.
+   */
+  protectedFolders?: string[];
 }): FixPlan {
-  const { broken, index, pathOps, roots, indexComplete = true } = opts;
+  const { broken, index, pathOps, roots, indexComplete = true, protectedFolders = [] } = opts;
 
   const proposals: FixProposal[] = [];
   for (const target of groupBrokenRefs(broken, pathOps)) {
+    const protectedTarget = protectedFolders.some((folder) => isInsideFolder(pathOps, folder, target.targetPath));
     const found = index.byName.get(target.fileName.toLowerCase()) ?? [];
     if (found.length === 0) {
-      proposals.push({ target, kind: 'none', candidates: [] });
+      proposals.push({ target, kind: 'none', candidates: [], ...(protectedTarget ? { protected: true } : {}) });
       continue;
     }
     const spelledExactly = found.filter((p) => fileNameOf(pathOps, p) === target.fileName).length;
@@ -316,7 +354,8 @@ export function proposeFixes(opts: {
       target,
       kind,
       candidates,
-      preselect: kind === 'unique' ? candidates[0].path : undefined,
+      preselect: kind === 'unique' && !protectedTarget ? candidates[0].path : undefined,
+      ...(protectedTarget ? { protected: true } : {}),
     });
   }
 
@@ -357,6 +396,11 @@ export function preselectedFixes(plan: FixPlan): ChosenFix[] {
 }
 
 // ── ranking and grouping helpers ──
+
+function isInsideFolder(pathOps: PathOps, folder: string, path: string): boolean {
+  const rel = pathOps.relative(folder, path);
+  return rel === '' || (rel !== '..' && !rel.startsWith('..' + pathOps.sep) && !pathOps.isAbsolute(rel));
+}
 
 function fold(p: string): string {
   return p.replace(/\\/g, '/').toLowerCase();
@@ -425,6 +469,7 @@ function compareCandidates(a: FixCandidate, b: FixCandidate): number {
 
 /** The file a proposal would use when nothing has to be asked. */
 function silentChoice(p: FixProposal): string | undefined {
+  if (p.protected) return undefined;
   if (p.preselect) return p.preselect;
   return p.kind === 'case' ? p.candidates[0]?.path : undefined;
 }
@@ -468,7 +513,7 @@ function inferMoves(proposals: FixProposal[], pathOps: PathOps): FolderMove[] {
 function markSuggestions(proposals: FixProposal[], moves: FolderMove[], pathOps: PathOps): void {
   const moveByOldDir = new Map(moves.map((m) => [fold(m.oldDir), m]));
   for (const p of proposals) {
-    if (p.kind !== 'multiple') continue;
+    if (p.kind !== 'multiple' || p.protected) continue;
     const move = moveByOldDir.get(fold(pathOps.dirname(p.target.targetPath)));
     if (!move) continue;
     const hit = p.candidates.find((c) => fold(pathOps.dirname(c.path)) === fold(move.newDir));

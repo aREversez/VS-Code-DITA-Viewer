@@ -22,7 +22,7 @@ node dist/cli.js graph ../sample/guide.ditamap [--json]
 | `render` | `renderBookXml`, `buildKeyMapForDocument`, `parseDita`, `pruneExcluded`, `isEmptyFilter` | `commands.ts` |
 | `render`, `check` | `parseDitaval`, `isEmptyFilter` | `ditaval.ts` |
 | `check` | `parseDitavalFilter` | `ditaval.ts` |
-| `check` | `crawlMaps`, `runChecks`, `DEFAULT_COMPLETENESS_OPTIONS`, `issueToDiagnostic` | `commands.ts` |
+| `check` | `crawlMaps`, `runChecks`, `conrefCycleIssues`, `buildKeyMapFromMap`, `resolveTopicXml`, `DEFAULT_COMPLETENESS_OPTIONS`, `issueToDiagnostic` | `commands.ts` |
 | `unreferenced` | `findUnreferencedResources` | `commands.ts` |
 | `graph` | `crawlMaps`, `buildReferenceGraph` | `commands.ts` |
 
