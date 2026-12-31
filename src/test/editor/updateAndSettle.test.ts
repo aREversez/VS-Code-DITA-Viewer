@@ -62,4 +62,37 @@ describe('updateAndSettle', () => {
     await sleep(60);
     assert.strictEqual(m.get('k'), undefined);
   });
+
+  it('re-issues the write when a late write puts the old value back for good', async () => {
+    // The Locate in Map CI failure: the restore writes undefined, then a write
+    // the test itself issued late (the panel saving its view on dispose) lands
+    // with the old bucket, and no further write heals it. Waiting alone times
+    // out; the helper must write again.
+    const store = new Map<string, unknown>();
+    const calls: string[] = [];
+    const m: MementoLike = {
+      get<T>(key: string): T | undefined {
+        return store.get(key) as T | undefined;
+      },
+      update(key: string, value: unknown): Thenable<void> {
+        calls.push(key);
+        store.set(key, value);
+        return Promise.resolve();
+      },
+    };
+    await m.update('k', 'bucket');
+    setTimeout(() => store.set('k', 'bucket'), 20); // the late competing write
+    await updateAndSettle(m, 'k', undefined, { stableMs: 40, intervalMs: 5, timeoutMs: 2000, rewriteAfterMs: 100 });
+    assert.strictEqual(m.get('k'), undefined, 'the restored value is there when the helper returns');
+    assert.ok(calls.length >= 2, 'the helper had to write again, not just wait');
+    await sleep(60);
+    assert.strictEqual(m.get('k'), undefined, 'and it still holds afterwards');
+  });
+
+  it('does not rewrite while a revert is still going to heal on its own', async () => {
+    const m = revertingMemento({ revertAfterMs: 10, healAfterMs: 60 });
+    await updateAndSettle(m, 'k', true, { stableMs: 40, intervalMs: 5, timeoutMs: 2000, rewriteAfterMs: 300 });
+    assert.strictEqual(m.get('k'), true);
+    assert.deepStrictEqual(m.calls, ['k'], 'the heal was waited out; no extra write was made');
+  });
 });
