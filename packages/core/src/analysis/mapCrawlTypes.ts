@@ -409,7 +409,7 @@ export interface CrawlResult {
   emptyProfilingValues: EmptyProfilingValue[];
   /** Elements dropped from the crawled tree by the DITAVAL filter. */
   excludedElements: ExcludedElement[];
-  /** Absolute paths that map branches removed by the DITAVAL filter referred to. */
+  /** Absolute paths of map-navigation targets in branches the DITAVAL filter removed. */
   excludedMapTargets: string[];
   fileIssues: FileIssue[];
   /** Written @class values the class syntax rejects, and elements no DTD gives a class. */

@@ -254,11 +254,30 @@ export async function crawlMaps(rootMaps: string[], host: AnalysisHost, opts: Cr
     if (host.cancelled?.()) { result.cancelled = true; return; }
     // Branch filtering
     if (opts.filter && opts.filter.excludes(n.attrs)) {
-      // What the branch would have published, so that a link to it can say why it is in no map.
-      for (const gone of walk(n)) {
-        const local = gone.attrs['href']?.split('#')[0];
-        if (local && !URL_RE.test(local)) result.excludedMapTargets.push(resolve(dirname(ctx.file), decodeHrefPart(local)));
-      }
+      // What the branch would have published as map navigation, so that a link to it can
+      // say why it is in no map. A reltable lists relationships, not navigation: its rows
+      // publish no topic into the map, so they must not make a link look filter-removed.
+      const collect = (gone: XNode, inReltable: boolean): void => {
+        const inRel = inReltable || gone.tag === 'reltable';
+        const href = gone.attrs['href'];
+        if (!inRel && href) {
+          const pathPart = href.split('#')[0];
+          const scope = gone.attrs['scope'];
+          const remote = scope === 'external' || scope === 'peer';
+          const isKeydef = gone.tag === 'keydef' || /\bmap\/keydef\b/.test(classOf(gone));
+          const frag = href.indexOf('#');
+          const segs = frag >= 0 ? href.slice(frag + 1).split('/') : [];
+          const namesElement = segs.length > 1 && segs[1] !== '';
+          if (
+            pathPart && !remote && !URL_RE.test(pathPart) && !namesElement &&
+            isDitaHref(pathPart, gone.attrs['format']) && (isKeydef || !isMapHref(gone, href))
+          ) {
+            result.excludedMapTargets.push(resolve(dirname(ctx.file), decodeHrefPart(pathPart)));
+          }
+        }
+        for (const c of gone.children) collect(c, inRel);
+      };
+      collect(n, ctx.inReltable);
       return;
     }
 
