@@ -11,6 +11,13 @@ minor release.
 
 Releases before 0.6.0 are recorded in the git history and the tags `core-0.2.1` to `core-0.5.0`.
 
+## Unreleased
+
+### Output
+
+- Rendering and `resolveTopicXml`: a `keyref="key/elementid"` uses the key `key`. It was looked up as one name, so a defined key was reported `undefinedKey`, its text was left out and a link had no target. A link now points at that element in the key's topic (the first topic when the key's `href` names none). Text still comes from the key definition only; content is not copied from the addressed element, which is what `@conkeyref` does.
+- `runChecks`: a `keyref` whose element is not in the key's topic is reported as `invalid-id-reference` also when the key's `href` names no topic id.
+
 ## 1.11.0 - 2026-12-31
 
 ### Added

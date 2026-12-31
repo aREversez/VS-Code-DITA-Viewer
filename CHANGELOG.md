@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+### Fixes
+
+- **`keyref="key/elementid"` works in the preview.** The key was reported as undefined: its text was missing and a link led nowhere. **Check for Completeness** now also reports a missing element id when the key's `href` names no `#topic`.
+
 ## 1.0.15 (2026-12-31)
 
 ### Fixes

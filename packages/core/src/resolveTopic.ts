@@ -176,7 +176,7 @@ export function resolveTopicPart(
         if (!LINK_BASETYPES.has(node.baseType ?? '')) report(node, 'keyref', keyref, 'noText');
       } else {
         effective = resolveKeyrefForNode(node, ctx);
-        if (effective.children !== node.children) fromKey = keyref;
+        if (effective.children !== node.children) fromKey = keyref.split('/')[0];
       }
     }
     const children = (effective.children || []).flatMap((child) =>

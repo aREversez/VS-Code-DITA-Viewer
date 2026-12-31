@@ -48,6 +48,7 @@ import { isReadAllowed } from '../pathContainment';
 import { DEFAULT_REF_ERROR_TEXTS, RefErrorTexts } from '../render/refErrorTexts';
 import { defaultTopicScopeChains, getKeyDefs, getKeyScopes, KeyDefLookup, KeyHrefDef, resolveKeyInScope } from './keySpace';
 import { diagnoseConkeyref, resolveConkeyref } from './conkeyref';
+import { isNonDitaTarget } from '../render/refTargets';
 
 export interface BuildRenderContextInput {
   /** Directory hrefs in this document resolve against (== RenderContext.documentDir). */
@@ -155,6 +156,22 @@ export type PlacedNode = DitaNode & {
   reusedAt?: DitaNode['sourceRange'];
 };
 
+/** `key/element` -> the key and the element it addresses inside the key's topic. A key name holds no slash. */
+function splitKeyref(keyref: string): { key: string; elementId?: string } {
+  const slash = keyref.indexOf('/');
+  return slash < 0 ? { key: keyref } : { key: keyref.slice(0, slash), elementId: keyref.slice(slash + 1) || undefined };
+}
+
+function firstTopicId(node: DitaNode | undefined): string | undefined {
+  if (!node) return undefined;
+  if (node.baseType === 'topic/topic') return node.attributes?.id;
+  for (const child of node.children || []) {
+    const id = firstTopicId(child);
+    if (id) return id;
+  }
+  return undefined;
+}
+
 /** A copy of a resolved target: at `range`, or (undefined) with each node's own range and `reusedAt` noted. */
 function place(
   node: DitaNode,
@@ -200,8 +217,10 @@ export function buildRenderContext(input: BuildRenderContextInput): BuiltRenderC
   const keyChains = scopeIndex
     ? (input.keyScope ?? (input.docFile ? defaultTopicScopeChains(scopeIndex, input.docFile) : undefined))
     : undefined;
-  const lookupKey = (key: string): string | undefined =>
-    scopeIndex && keyChains ? resolveKeyInScope(key, keyChains, scopeIndex.values) : keyMap.get(key);
+  const lookupKey = (keyref: string): string | undefined => {
+    const { key } = splitKeyref(keyref);
+    return scopeIndex && keyChains ? resolveKeyInScope(key, keyChains, scopeIndex.values) : keyMap.get(key);
+  };
 
   const ctx: RenderContext = {
     headingLevel,
@@ -314,11 +333,12 @@ export function buildRenderContext(input: BuildRenderContextInput): BuiltRenderC
     // relative to the DOCUMENT's folder -- so rebase here, preserving any
     // element-id fragment, and hand through the shapes that are not
     // filesystem paths (URL schemes, absolute paths) untouched.
-    ctx.resolveKeyText = (key: string): string | undefined => keyDefs.get(key)?.text;
-    ctx.resolveKeyHref = (key: string): string | undefined => {
+    ctx.resolveKeyText = (keyref: string): string | undefined => keyDefs.get(splitKeyref(keyref).key)?.text;
+    ctx.resolveKeyHref = (keyref: string): string | undefined => {
+      const { key, elementId } = splitKeyref(keyref);
       const def = keyDefs.get(key);
       if (!def?.href) return undefined;
-      const raw = def.href;
+      const raw = elementId ? elementHref(def.baseDir, def.href, elementId) : def.href;
       if (URL_SCHEME_RE.test(raw) || isAbsolute(raw)) return raw;
       const hashIdx = raw.indexOf('#');
       const pathPart = hashIdx >= 0 ? raw.slice(0, hashIdx) : raw;
@@ -326,6 +346,14 @@ export function buildRenderContext(input: BuildRenderContextInput): BuiltRenderC
       if (!pathPart) return fragment || undefined;
       const abs = resolve(def.baseDir, decodeHrefPart(pathPart));
       return relative(docDir, abs).replace(/\\/g, '/') + fragment;
+    };
+    // `key/element` stands for `file#topic/element`. A key whose href names no topic means the file's first
+    // topic; when that cannot be read, or the target is not a DITA file, the key's href is used as it is.
+    const elementHref = (baseDir: string, href: string, elementId: string): string => {
+      const [path, fragment = ''] = href.split('#');
+      if (URL_SCHEME_RE.test(path) || isNonDitaTarget(path)) return href;
+      const topicId = fragment.split('/')[0] || firstTopicId(loadTopic(baseDir, href));
+      return topicId ? `${path}#${topicId}/${elementId}` : href;
     };
     const loadTopic = (baseDir: string, href: string): DitaNode | undefined => {
       const absPath = resolve(baseDir, decodeHrefPart(href.split('#')[0]));
