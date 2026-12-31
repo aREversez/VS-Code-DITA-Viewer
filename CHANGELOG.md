@@ -2,12 +2,15 @@
 
 ## Unreleased
 
+## 1.0.14 (2026-12-31)
+
 ### Fixes
 
 - **Fix Broken References and rename reference updates scan `.bookmap` and `.xml` files too.** The fix scan now includes `.bookmap`, and rename updates include both `.bookmap` and `.xml`, matching `dita-refactor`.
 - **Fix Broken References no longer repairs a missing file inside a git submodule to a same-named file of this repository.** A target inside a submodule declared by `.gitmodules` is listed with a warning and is never preselected, applied or offered as a Quick Fix, because the file belongs to another repository. UTF-8 and normal repository targets behave as before.
 - **Fix Broken References and rename reference updates leave non-UTF-8 files alone.** A topic saved as GBK or another encoding was read as UTF-8, so its text became replacement characters and saving the updated reference corrupted the file while its declaration still named the original encoding. Files whose bytes are not valid UTF-8 (closed or open) are now left unchanged and a warning names them; on rename it names only those that may mention a renamed file. UTF-8 files behave as before.
 - **Check for Completeness:** a link to a key that points at a web page or mail address is no longer reported as having no target; content references that form a loop are now reported as `conref-cycle` (one finding per reference closing the loop, following `conkeyref`, judged per publication and filtered by the DITAVAL; `recursive-reference` is kept for map-reference cycles); `conrefend` used with `conkeyref` is no longer an error; a link to a topic the DITAVAL removed says so.
+- **`processing-role="resource-only"` on a map reference applies to the whole referenced map.** The topics of such a map, and of the maps it references in turn, counted as published, so **Check for Completeness** missed links into them and did not look in them for unreferenced reusable elements. An explicit `processing-role="normal"` still resets the role, and a map that is also referenced normally stays published.
 
 ## 1.0.13 (2026-12-24)
 
