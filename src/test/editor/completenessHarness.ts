@@ -13,7 +13,7 @@ import { isUtf8 } from 'node:buffer';
 import { readFileSync } from 'fs';
 import { access, readFile, readdir, stat } from 'fs/promises';
 import { basename, join, relative, resolve, sep } from 'path';
-import { AnalysisHost, buildKeyMapFromMap, CHECK_IDS, resolveTopicXml, runCheckSet } from '@dita-viewer/core';
+import { AnalysisHost, CHECK_IDS } from '@dita-viewer/core';
 import {
   CheckConfig,
   CheckFlag,
@@ -22,7 +22,7 @@ import {
   Issue,
   ProfilingPreferences,
 } from '@dita-viewer/core';
-import { runCompletenessSet } from '../../editor/completenessRunner';
+import { runCompletenessMaps, runCompletenessSet } from '../../editor/completenessRunner';
 
 /** Every check enabled; remote probing off so the harness never touches the network. */
 export const CORPUS_OPTIONS: CompletenessOptions = {
@@ -260,9 +260,9 @@ export interface ScenarioSpec {
 }
 
 /**
- * The findings of a rule-parity scenario (core/fixtures/rule-parity/scenarios/<name>), through the same
- * production orchestration the runner delegates to. Multi-map scenarios go to runCheckSet directly — the
- * editor's command checks one map, but the shared executor it calls is the production path for any number.
+ * The findings of a rule-parity scenario (core/fixtures/rule-parity/scenarios/<name>), through the production
+ * runner. A scenario of one map goes in as the command does, with its DITAVAL files and the default root; one
+ * of several maps, which the command cannot express, goes in one step below.
  */
 export async function collectScenarioFindings(scenarioDir: string): Promise<NormalizedFinding[]> {
   const abs = resolve(scenarioDir);
@@ -270,17 +270,14 @@ export async function collectScenarioFindings(scenarioDir: string): Promise<Norm
   const maps: CheckSetMap[] = scenario.maps.map((m) => ({
     map: resolve(abs, m.map),
     ...(m.ditaval === undefined ? {} : { ditaval: resolve(abs, m.ditaval) }),
-    given: m.map,
   }));
-  const result = await runCheckSet({ maps, config: scenario.config, root: abs }, makeDiskHost(), {
-    conrefCycles: {
-      buildKeyMap: (map, filter) => buildKeyMapFromMap(map, { filter }),
-      resolveTopic: (input) => resolveTopicXml(input),
-    },
-  });
-  return result.findings
-    .map((i) => normalizeFinding(abs, i))
-    .sort((a, b) => compareKeys(findingKey(a), findingKey(b)));
+  const ditavalFiles = maps.flatMap((m) => (m.ditaval === undefined ? [] : [m.ditaval]));
+  const oneMap = maps.every((m) => m.map === maps[0].map) && (ditavalFiles.length === maps.length || maps.length === 1);
+  const common = { config: scenario.config, host: makeDiskHost() };
+  const issues = oneMap
+    ? await runCompletenessSet({ ...common, map: maps[0].map, ditavalFiles })
+    : await runCompletenessMaps({ ...common, maps, root: abs });
+  return issues.map((i) => normalizeFinding(abs, i)).sort((a, b) => compareKeys(findingKey(a), findingKey(b)));
 }
 
 export interface FindingsDiff {

@@ -13,6 +13,7 @@ import {
   runCheckSet,
   type AnalysisHost,
   type CheckConfig,
+  type CheckSetMap,
   type Issue,
 } from '@dita-viewer/core';
 
@@ -37,12 +38,21 @@ export interface CompletenessRunInput {
 
 /** The findings of one completeness run, de-duplicated by core; the UI localizes and publishes them. */
 export async function runCompletenessSet(input: CompletenessRunInput): Promise<Issue[]> {
-  const maps =
-    input.ditavalFiles.length === 0
-      ? [{ map: input.map }]
-      : input.ditavalFiles.map((ditaval) => ({ map: input.map, ditaval }));
+  const { map, ditavalFiles, root, ...rest } = input;
+  const maps = ditavalFiles.length === 0 ? [{ map }] : ditavalFiles.map((ditaval) => ({ map, ditaval }));
+  return runCompletenessMaps({ ...rest, maps, root: root ?? dirname(map) });
+}
+
+/**
+ * The same run over maps already paired with their DITAVAL files. The command checks one map, through
+ * `runCompletenessSet`; the parity scenarios with several maps come in here, so they read through the same
+ * content-reference services and web probe.
+ */
+export async function runCompletenessMaps(
+  input: Omit<CompletenessRunInput, 'map' | 'ditavalFiles' | 'root'> & { maps: readonly CheckSetMap[]; root: string },
+): Promise<Issue[]> {
   const result = await runCheckSet(
-    { maps, config: input.config, root: input.root ?? dirname(input.map) },
+    { maps: input.maps, config: input.config, root: input.root },
     input.host,
     {
       checkRemote: input.checkRemote,
