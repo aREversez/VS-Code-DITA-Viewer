@@ -16,6 +16,8 @@
 
 ### Fixes
 
+- **A failed check no longer leaves earlier findings listed.** When the check stopped with an error (a bad DITAVAL,
+  say), the Problems panel kept the previous run's findings, which read as the result of this one.
 - **An unreadable referenced file is reported.** A file the check cannot read (a directory where the reference names a
   file, a permission error) was passed over in silence; it is now a `validation` error naming the file, as `dita-check`
   reports it. A reference to a file that is simply absent keeps its existing missing-file finding.

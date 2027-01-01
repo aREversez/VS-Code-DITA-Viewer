@@ -108,6 +108,13 @@ describe('Validate and Check for Completeness wiring', () => {
     assert.ok(pkg.contributes.commands.every((c: { command: string }) => !c.command.startsWith('ditaViewer.mapChecks.')));
   });
 
+  it('a check that fails leaves no findings from an earlier run in the Problems panel', () => {
+    const ui = read('src', 'editor', 'completenessCheckUi.ts');
+    const run = ui.slice(ui.indexOf('async function run('), ui.indexOf('async function announce('));
+    const failed = run.slice(run.indexOf('} catch'));
+    assert.ok(failed.includes('diagnostics?.clear()'));
+  });
+
   it('one command clears the findings of both checks', () => {
     assert.ok(cmd('ditaViewer.clearMapCheckResults'));
     const ui = read('src', 'editor', 'unreferencedResourcesUi.ts');

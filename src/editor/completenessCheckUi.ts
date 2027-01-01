@@ -391,6 +391,8 @@ async function run(map: string): Promise<void> {
         publishDiagnostics(issues);
         await announce(map, issues);
       } catch (err) {
+        // The findings of an earlier run would read as this one's: a failed check has none.
+        diagnostics?.clear();
         void vscode.window.showErrorMessage(vscode.l10n.t('Check failed: {0}', err instanceof Error ? err.message : String(err)));
       }
     },
