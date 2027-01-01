@@ -4,7 +4,7 @@
     "line": 5,
     "severity": "error",
     "category": "conref-cycle",
-    "message": "Content reference closes a cycle: b.dita#b/pb"
+    "message": "Content reference closes a cycle: bk/pb"
   },
   {
     "file": "b.dita",

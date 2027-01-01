@@ -2,6 +2,6 @@
 <topic id="a">
   <title>Topic a</title>
   <body>
-    <p id="pa" conref="b.dita#b/pb"/>
+    <p id="pa" conkeyref="bk/pb"/>
   </body>
 </topic>
