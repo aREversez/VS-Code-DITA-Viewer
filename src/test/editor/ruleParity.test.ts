@@ -1,6 +1,8 @@
 import * as assert from 'assert';
 import { readFileSync, readdirSync } from 'fs';
+import { mkdtemp, rm, writeFile } from 'fs/promises';
 import { createRequire } from 'module';
+import { tmpdir } from 'os';
 import { dirname, join } from 'path';
 import { CompletenessOptions, DEFAULT_COMPLETENESS_OPTIONS } from '@dita-viewer/core';
 import { collectExtensionFindings, collectScenarioFindings, NormalizedFinding } from './completenessHarness';
@@ -60,4 +62,14 @@ describe('shared rule-parity fixture', () => {
       assert.deepStrictEqual(found.map(shape), locked);
     });
   }
+
+  it('rejects a scenario that names no maps with a clear error', async () => {
+    const dir = await mkdtemp(join(tmpdir(), 'dita-parity-'));
+    try {
+      await writeFile(join(dir, 'scenario.json'), JSON.stringify({ maps: [], config: { preset: 'build' } }));
+      await assert.rejects(collectScenarioFindings(dir), /names no maps/);
+    } finally {
+      await rm(dir, { recursive: true, force: true });
+    }
+  });
 });

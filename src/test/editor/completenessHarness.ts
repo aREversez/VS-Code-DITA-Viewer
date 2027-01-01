@@ -271,6 +271,7 @@ export async function collectScenarioFindings(scenarioDir: string): Promise<Norm
     map: resolve(abs, m.map),
     ...(m.ditaval === undefined ? {} : { ditaval: resolve(abs, m.ditaval) }),
   }));
+  if (maps.length === 0) throw new Error(`${abs}: scenario.json names no maps`);
   const ditavalFiles = maps.flatMap((m) => (m.ditaval === undefined ? [] : [m.ditaval]));
   const oneMap = maps.every((m) => m.map === maps[0].map) && (ditavalFiles.length === maps.length || maps.length === 1);
   const common = { config: scenario.config, host: makeDiskHost() };
