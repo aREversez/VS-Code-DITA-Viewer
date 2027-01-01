@@ -3,6 +3,7 @@
 // Everything here works on raw text + offsets so it stays unit-testable;
 // the VS Code glue lives in ditaLanguageFeatures.ts.
 
+import { titleChildOf } from '../parser/titleChild';
 import { DitaNode, SourceRange } from '../parser/domTypes';
 import { createBookRoleLabeler, RoleLabelFormatter } from '../render/mapTypeMap';
 
@@ -538,9 +539,7 @@ function plainText(node: DitaNode): string {
 }
 
 function findTitleText(node: DitaNode): string | undefined {
-  const titleChild = (node.children || []).find(
-    (c) => c.type === 'element' && c.baseType === 'topic/title',
-  );
+  const titleChild = titleChildOf(node);
   if (!titleChild) return undefined;
   const t = plainText(titleChild).trim();
   return t || undefined;

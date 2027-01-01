@@ -3,6 +3,8 @@
 // unchanged topics. Moved verbatim from ditaRenderUtils.ts (P5 pure refactor);
 // imports its dependencies from sibling modules so no cycle through the barrel.
 
+import { nodeText } from '../render/cjkSpacing';
+import { titleChildOf } from '../parser/titleChild';
 import { directoryUnreadable, type WarningSink } from '../warnings';
 import { dirname, join, resolve } from '../runtime/path';
 import { exists, readDir } from '../runtime/fs';
@@ -33,9 +35,7 @@ export function buildTitleMap(root: DitaNode): Map<string, string> {
     if (node.type === 'element') {
       const id = node.attributes?.id;
       if (id) {
-        const titleChild = (node.children || []).find(
-          (c) => c.type === 'element' && c.baseType === 'topic/title',
-        );
+        const titleChild = titleChildOf(node);
         if (titleChild) {
           map.set(id, collectText(titleChild));
         }
@@ -263,10 +263,10 @@ export function renderTopicXml(input: TopicXmlRenderInput): ParsedTopicResult {
       for (const touched of touchedFiles()) collectDependencies.add(touched);
     }
 
-    const titleNode = (ditaDoc.root.children || []).find(
-      (c) => c.type === 'element' && c.baseType === 'topic/title',
-    );
-    const title = titleNode ? collectText(titleNode) : undefined;
+    const titleNode = titleChildOf(ditaDoc.root);
+    const title = titleNode
+      ? nodeText(titleNode, (key, node) => (node && ctx.resolveGlossaryText?.(node)) ?? ctx.resolveKey?.(key))
+      : undefined;
     return { doc: ditaDoc, html, title };
   } catch (err) {
     const message = err instanceof Error ? err.message : String(err);

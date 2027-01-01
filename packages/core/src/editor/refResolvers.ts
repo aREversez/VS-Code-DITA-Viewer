@@ -9,6 +9,8 @@
 // expandDitamapRefs). renderContext, keySpace and ditaRenderUtils now all sit
 // ABOVE this module; nothing below reaches back up. Behaviour is unchanged --
 // this is a pure move of code lifted verbatim from ditaRenderUtils.ts.
+import { nodeText, KeyText } from '../render/cjkSpacing';
+import { titleChildOf } from '../parser/titleChild';
 import { excludesElement, pruneExcluded, type ProfileFilter } from '../profiling';
 import type { DitavalFilter } from '../analysis/ditaval';
 import { exists, readHead, stat } from '../runtime/fs';
@@ -17,7 +19,7 @@ import { isReadAllowed } from '../pathContainment';
 import { resolve, isAbsolute, extname, dirname, relative, normalize } from '../runtime/path';
 import { DitaNode } from '../parser/domTypes';
 import { parseDita, parseDitamap, preprocessEntities } from '../parser/ditaParser';
-import { extractText, getMapTitleText, isDitamapRef } from '../render/mapTypeMap';
+import { getMapTitleText, isDitamapRef } from '../render/mapTypeMap';
 import { DEFAULT_REF_ERROR_TEXTS, RefErrorTexts } from '../render/refErrorTexts';
 import { URL_SCHEME_RE, isNonDitaTarget } from '../render/refTargets';
 import { readSourceText } from './sourceText';
@@ -320,15 +322,13 @@ export function makeFileCache(docDir: string, filter?: ProfileFilter | DitavalFi
   function findTitleOfElement(
     root: DitaNode,
     elementId: string,
-    resolveKey?: (key: string) => string | undefined,
+    resolveKey?: KeyText,
   ): string | undefined {
     const el = findElementById(root, elementId);
     if (!el) return undefined;
-    const titleChild = (el.children || []).find(
-      (c) => c.type === 'element' && c.baseType === 'topic/title',
-    );
+    const titleChild = titleChildOf(el);
     if (!titleChild) return undefined;
-    return extractText(titleChild, resolveKey);
+    return nodeText(titleChild, resolveKey);
   }
 
   /**
@@ -560,7 +560,7 @@ export function makeRefErrorResolver(
 export function makeFileTitleResolver(
   docDir: string,
   sharedCache?: ReturnType<typeof makeFileCache>,
-  resolveKey?: (key: string) => string | undefined,
+  resolveKey?: KeyText,
 ): (href: string) => string | undefined {
   const cache = sharedCache ?? makeFileCache(docDir);
 
@@ -582,13 +582,11 @@ export function makeFileTitleResolver(
       const root = cache.loadFile(href);
       if (!root) return undefined;
       if (/\.ditamap$/i.test(href)) return getMapTitleText(root, resolveKey);
-      const titleChild = (root.children || []).find(
-        (c) => c.type === 'element' && c.baseType === 'topic/title',
-      );
-      // extractText rather than collectText: a title whose product name or
+      const titleChild = titleChildOf(root);
+      // nodeText rather than collectText: a title whose product name or
       // version number is a keyref (the software-manual pattern) must show
       // the key's value, not drop it.
-      return titleChild ? extractText(titleChild, resolveKey) : undefined;
+      return titleChild ? nodeText(titleChild, resolveKey) : undefined;
     }
     const filePath = href.substring(0, hashIdx);
     const idPart = href.substring(hashIdx + 1);

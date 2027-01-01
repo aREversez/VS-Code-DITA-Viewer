@@ -201,7 +201,10 @@ export function buildRenderContext(input: BuildRenderContextInput): BuiltRenderC
   const fileCache = makeFileCache(docDir, input.filter);
   const conrefResolver = makeConrefResolver(docDir, ownRoot, fileCache);
   const conrefRangeResolver = makeConrefRangeResolver(docDir, ownRoot, fileCache);
-  const fileTitleResolver = makeFileTitleResolver(docDir, fileCache);
+  // A title shows what the topic's own text would: key values, and for a glossary reference the entry's term.
+  const titleKeyText = (key: string, node?: DitaNode): string | undefined =>
+    (node && ctx.resolveGlossaryText?.(node)) ?? lookupKey(key);
+  const fileTitleResolver = makeFileTitleResolver(docDir, fileCache, titleKeyText);
 
   // The cache knows a placed copy's file only once told; undefined for the document's own elements.
   const placedOrigin = (from: DitaNode | undefined): DitaNode | undefined => {
@@ -229,7 +232,10 @@ export function buildRenderContext(input: BuildRenderContextInput): BuiltRenderC
     asWebviewUri,
     documentDir: docDir,
     // Local id match first, then cross-file ("file.dita#topicId" or "file.dita").
-    resolveTitle: (id: string) => titleMap.get(id) || fileTitleResolver(id),
+    resolveTitle: (id: string) =>
+      titleMap.has(id)
+        ? fileCache.findTitleOfElement(ownRoot, id, titleKeyText) || titleMap.get(id)
+        : fileTitleResolver(id),
     resolveKey: lookupKey,
     resolveConref: (conref: string, from?: DitaNode) => conrefResolver(conref, placedOrigin(from)),
     resolveConrefRange: (conref: string, conrefend: string, from?: DitaNode) =>

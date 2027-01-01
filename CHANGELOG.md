@@ -4,6 +4,8 @@
 
 ### Fixes
 
+- **Cross-reference link text keeps the keys in the target's title.** They were left out, so a title such as `About <keyword keyref="product"/>` read `About`.
+- **A glossary entry is titled by its term.** A link to one showed the file path.
 - **A range pulled with `conkeyref` and `conrefend` shows every element.** Only the first one appeared, with no warning.
 - **A loop through a `conrefend` range is reported.** It repeated the range's first element instead.
 - **Terms that point at a glossary entry show the term.** An empty `<term keyref>` or `<abbreviated-form keyref>` whose key is a bare `<glossref>` showed the key's name in the preview. A term now shows the entry's `glossterm`; an abbreviated form shows its `glossAcronym`, or the `glossterm` when there is none. A key defined inside the entry's text is followed too, a `glossgroup` without a fragment reads its first entry, and a cycle stops at the key name.
