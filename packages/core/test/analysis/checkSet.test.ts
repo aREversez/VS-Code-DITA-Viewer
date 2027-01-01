@@ -133,7 +133,7 @@ describe('runCheckSet', () => {
 
   it('a file that is there and cannot be read is a validation error; reportUnreadable false leaves it to the caller', async () => {
     // A file the system refuses to read (a locked file, a folder standing in for one): it exists, reading fails.
-    const base = hostOver({ '/ws/g.ditamap': map('<topicref href="blocked.dita"/>') });
+    const base = hostOver({ '/ws/g.ditamap': map('<topicref href="blocked.dita"/>'), '/ws/blocked.dita': topic('blocked') });
     const host: AnalysisHost = {
       ...base,
       exists: async (p) => (p === '/ws/blocked.dita' ? true : base.exists(p)),
@@ -183,6 +183,19 @@ describe('runCheckSet', () => {
     assert.ok(!withoutRoot.findings.some((f) => f.category === 'missing-reference'));
     const withRoot = await runCheckSet({ maps: [{ map: '/ws/g.ditamap' }], config: { preset: 'build' }, root: '/ws' }, loose);
     assert.ok(withRoot.findings.some((f) => f.category === 'missing-reference' && f.message.includes('A.dita')));
+  });
+
+  it('compares names as on disk below the root when a case-insensitive file system reports case-sensitive path keys', async () => {
+    const files = { '/ws/g.ditamap': map('<topicref href="A.dita"/>'), '/ws/a.dita': topic('a') };
+    const base = hostOver(files);
+    // macOS: nodePlatform.path.caseSensitive is true for path keys, while the default file system opens a.dita for A.dita.
+    const mac: AnalysisHost = {
+      ...base,
+      exists: (p) => base.exists(p.toLowerCase()),
+      readFile: (p) => base.readFile(p.toLowerCase()),
+    };
+    const result = await runCheckSet({ maps: [{ map: '/ws/g.ditamap' }], config: { preset: 'build' }, root: '/ws' }, mac);
+    assert.ok(result.findings.some((f) => f.category === 'missing-reference' && f.message.includes('A.dita')));
   });
 
   it('keeps a duplicate id only within one publication', async () => {

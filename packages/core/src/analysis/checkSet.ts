@@ -139,7 +139,9 @@ export async function runCheckSet(request: CheckSetRequest, host: AnalysisHost, 
     groups.set(key, group);
   }
 
-  const strict = request.root !== undefined && !host.path.caseSensitive ? exactCase(host, request.root) : host;
+  // Wrap below a root even on a host whose path keys are case-sensitive: macOS reports case-sensitive path keys
+  // while its default file system opens a.dita for A.dita, so names must be compared with the listing there too.
+  const strict = request.root !== undefined ? exactCase(host, request.root) : host;
   const notUtf8 = new Set<string>();
   const unreadable = new Set<string>();
   const readable = utf16Reader(strict, notUtf8);
