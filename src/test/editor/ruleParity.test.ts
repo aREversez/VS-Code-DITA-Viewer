@@ -1,15 +1,18 @@
 import * as assert from 'assert';
-import { readFileSync } from 'fs';
-import { join } from 'path';
+import { readFileSync, readdirSync } from 'fs';
+import { createRequire } from 'module';
+import { dirname, join } from 'path';
 import { CompletenessOptions, DEFAULT_COMPLETENESS_OPTIONS } from '@dita-viewer/core';
-import { collectExtensionFindings, NormalizedFinding } from './completenessHarness';
+import { collectExtensionFindings, collectScenarioFindings, NormalizedFinding } from './completenessHarness';
 
-// __dirname is dist-test/test/editor at runtime, so the repo root is three up.
-const fixtureDir = join(__dirname, '..', '..', '..', 'test-dita-file', 'rule-parity');
+// The fixture ships with @dita-viewer/core (the workspace core here, the exact pin in dita-tools), so the
+// rules and the expectations always belong to the same core version. There is no second copy to keep in sync;
+// see packages/core/CHECK-PARITY.md.
+const coreRequire = createRequire(__filename);
+const fixtureDir = dirname(coreRequire.resolve('@dita-viewer/core/fixtures/rule-parity/expected.json'));
 
 // The same options the CLI's `dita-check` uses by default (CHECK_OPTIONS in dita-project): the core defaults
-// plus duplicate topic ids and duplicate keys. The fixture is copied verbatim to
-// packages/dita-check/fixtures/rule-parity in dita-tools, where dita-check runs on it with these options.
+// plus duplicate topic ids and duplicate keys — CHECK_PRESETS.build.
 const PARITY_OPTIONS: CompletenessOptions = {
   ...DEFAULT_COMPLETENESS_OPTIONS,
   checkDuplicateTopicIds: true,
@@ -46,4 +49,15 @@ describe('shared rule-parity fixture', () => {
     });
     assert.deepStrictEqual(found.map(shape), expected.filtered);
   });
+
+  // Each scenario locks one orchestration semantics both products share: publication-scoped duplicates,
+  // unreadable files, UTF-16 decoding, profiling preferences, several DITAVAL files, case-strict names.
+  for (const name of readdirSync(join(fixtureDir, 'scenarios')).sort()) {
+    it(`scenario ${name}: reports the locked findings`, async () => {
+      const dir = join(fixtureDir, 'scenarios', name);
+      const locked = JSON.parse(readFileSync(join(dir, 'expected.json'), 'utf8')) as Expected[];
+      const found = await collectScenarioFindings(dir);
+      assert.deepStrictEqual(found.map(shape), locked);
+    });
+  }
 });
