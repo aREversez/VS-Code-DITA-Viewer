@@ -160,6 +160,11 @@ export interface RenderContext {
    */
   resolveKeyText?: (key: string) => string | undefined;
   /**
+   * The text an empty `<term>` or `<abbreviated-form>` takes from the glossary entry its key names, when the
+   * key defines no text of its own. Undefined for any other element or target.
+   */
+  resolveGlossaryText?: (node: DitaNode) => string | undefined;
+  /**
    * Opt-in for the standalone single-topic preview: cross-file xrefs whose
    * target is NOT part of a book (no isInCurrentBook context) render as a
    * real <a> carrying the raw href in data-dita-href, which the preview's
@@ -807,7 +812,7 @@ export function resolveKeyrefForNode(node: DitaNode, context: RenderContext): Di
   ) {
     return withResolvedKeyHref(node, keyref, context);
   }
-  const resolved = context.resolveKey(keyref);
+  const resolved = context.resolveGlossaryText?.(node) ?? context.resolveKey(keyref);
   if (!resolved) return node;
   // Strip keyref after resolving, replace children with resolved text
   const restAttrs = Object.fromEntries(
@@ -992,7 +997,13 @@ function renderChildren(node: DitaNode, context: RenderContext): string {
   const children = (node.children || []).filter((c) => !(skipComments && c.type === 'comment'));
   // Resolved key text can leave CJK and Latin glued together (`打开` + `ABC`).
   // Insert a display-only space outside the key element; the source is untouched.
-  const spacing = computeKeyrefSpacing(children, node.baseType, context.resolveKey);
+  // Spaced by the text that will be shown, which for a glossary reference is not the key's value.
+  const { resolveKey, resolveGlossaryText } = context;
+  const spacing = computeKeyrefSpacing(
+    children,
+    node.baseType,
+    resolveKey && ((key, child) => (child && resolveGlossaryText?.(child)) ?? resolveKey(key)),
+  );
   return children
     .map((child, i) => {
       const html = renderElement(child, context);

@@ -48,6 +48,7 @@ import { isReadAllowed } from '../pathContainment';
 import { DEFAULT_REF_ERROR_TEXTS, RefErrorTexts } from '../render/refErrorTexts';
 import { defaultTopicScopeChains, getKeyDefs, getKeyScopes, KeyDefLookup, KeyHrefDef, resolveKeyInScope } from './keySpace';
 import { diagnoseConkeyref, resolveConkeyref } from './conkeyref';
+import { glossaryText, GlossaryElement } from './glossaryText';
 import { isNonDitaTarget } from '../render/refTargets';
 
 export interface BuildRenderContextInput {
@@ -361,6 +362,38 @@ export function buildRenderContext(input: BuildRenderContextInput): BuiltRenderC
       // like a conref target; record it when the caller tracks dependencies.
       input.collectDependencies?.add(absPath);
       return fileCache.loadAbsPath(absPath);
+    };
+    const glossaryElementName = (node: DitaNode): GlossaryElement | undefined =>
+      node.baseType === 'topic/abbreviated-form' ? 'abbreviated-form' : node.baseType === 'topic/term' ? 'term' : undefined;
+    // The entry a key names, read on its own; `seen` breaks a chain of entries that refers back to itself.
+    const resolveGlossaryEntry = (
+      name: GlossaryElement,
+      keyref: string,
+      seen: ReadonlySet<string>,
+    ): string | undefined => {
+      const { key, elementId } = splitKeyref(keyref);
+      const def = keyDefs.get(key);
+      // The key's own text wins; `key/element` addresses something inside the entry, not the entry's term.
+      if (elementId || !def?.href || def.text !== undefined) return undefined;
+      const [path, fragment = ''] = def.href.split('#');
+      if (URL_SCHEME_RE.test(path) || isNonDitaTarget(path)) return undefined;
+      const at = `${resolve(def.baseDir, decodeHrefPart(path))}#${fragment.split('/')[0] || ''}\n${name}`;
+      if (seen.has(at)) return undefined;
+      const root = loadTopic(def.baseDir, def.href);
+      if (!root) return undefined;
+      const next = new Set(seen);
+      next.add(at);
+      return glossaryText(root, fragment.split('/')[0] || undefined, name, (node, inner, chain) => {
+        const innerName = glossaryElementName(node);
+        const glossary = innerName ? resolveGlossaryEntry(innerName, inner, chain) : undefined;
+        return glossary ?? lookupKey(inner);
+      }, next);
+    };
+    ctx.resolveGlossaryText = (node: DitaNode): string | undefined => {
+      const name = glossaryElementName(node);
+      const keyref = node.attributes?.keyref;
+      if (!name || !keyref) return undefined;
+      return resolveGlossaryEntry(name, keyref, new Set());
     };
     ctx.resolveConkeyref = (conkeyref: string) => {
       const el = resolveConkeyref(conkeyref, keyDefs, (baseDir, href) => {

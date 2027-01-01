@@ -4,6 +4,7 @@
 
 ### Fixes
 
+- **Terms that point at a glossary entry show the term.** An empty `<term keyref>` or `<abbreviated-form keyref>` whose key is a bare `<glossref>` showed the key's name in the preview. A term now shows the entry's `glossterm`; an abbreviated form shows its `glossAcronym`, or the `glossterm` when there is none. A key defined inside the entry's text is followed too, a `glossgroup` without a fragment reads its first entry, and a cycle stops at the key name.
 - **`keyref="key/elementid"` works in the preview.** The key was reported as undefined: its text was missing and a link led nowhere. **Check for Completeness** now also reports a missing element id when the key's `href` names no `#topic`.
 
 ## 1.0.15 (2026-12-31)

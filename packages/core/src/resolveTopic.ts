@@ -171,7 +171,11 @@ export function resolveTopicPart(
         effective = resolveKeyrefForNode(node, ctx);
       } else if (ctx.resolveKey!(keyref) === undefined) {
         if (!keepsOwnHref) report(node, 'keyref', keyref, 'undefinedKey');
-      } else if (ctx.resolveKeyText && ctx.resolveKeyText(keyref) === undefined) {
+      } else if (
+        ctx.resolveKeyText &&
+        ctx.resolveKeyText(keyref) === undefined &&
+        ctx.resolveGlossaryText?.(node) === undefined
+      ) {
         // The renderer shows the key's name here; that is not something the author wrote.
         if (!LINK_BASETYPES.has(node.baseType ?? '')) report(node, 'keyref', keyref, 'noText');
       } else {
