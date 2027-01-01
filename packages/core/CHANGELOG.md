@@ -15,6 +15,7 @@ Releases before 0.6.0 are recorded in the git history and the tags `core-0.2.1` 
 
 ### Output
 
+- Rendering and `resolveTopicXml`: the text a `<term keyref>` takes from a glossary entry follows a `conref`/`conkeyref` chain to its end (a target that itself carries a reference); it stopped at the first target's own content. A chain that loops back on itself stops.
 - Rendering and `resolveTopicXml`: the text a `<term keyref>` takes from a glossary entry follows `conref` and `conkeyref` in the entry's `glossterm` or `glossAcronym`.
 - Rendering: the title an empty link takes, and `renderTopicXml`'s `title`, fill in the keys in it. A glossary entry's `glossterm` is its title there, in `makeCrawlTitleResolver` and in the document outline.
 - Rendering and `resolveTopicXml`: `conkeyref` with `conrefend` pulls the whole range, from the key's target through the element `conrefend` names there; only the start was pulled. A reference from inside a range member to an element whose range holds that member is a cycle (`conref-cycle` in `runChecks`); it repeated the range's first element.

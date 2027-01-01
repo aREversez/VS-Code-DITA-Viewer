@@ -54,7 +54,21 @@ function textOf(
 ): string {
   if (written.type === 'text') return written.text || '';
   if (written.type === 'comment' || SILENT_BASE_TYPES.has(written.baseType ?? '')) return '';
-  const node = reuse(written, parent);
+  let node = reuse(written, parent);
+  // The target may itself carry a reference (a conref chain): follow it too, each hop read from the
+  // file it is written in. A target already being read, on this branch or in the chain, stops it.
+  const hops = new Set<DitaNode>();
+  while (
+    node !== written &&
+    (node.attributes?.conref || node.attributes?.conkeyref) &&
+    !followed.has(node) &&
+    !hops.has(node)
+  ) {
+    hops.add(node);
+    const hop = reuse(node, node);
+    if (hop === node) break;
+    node = hop;
+  }
   // Content that reuses an element it is inside adds nothing the second time.
   if (followed.has(node)) return '';
   const next = node === written ? followed : new Set([...followed, node]);

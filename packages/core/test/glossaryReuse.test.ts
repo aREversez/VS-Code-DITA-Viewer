@@ -26,4 +26,14 @@ describe('glossterm that reuses content', () => {
     const r = resolve(doc('<p><term keyref="reused"/></p>'));
     assert.strictEqual(text(all(r.root!).find((n) => n.tagName === 'term')!), 'Shared Name');
   });
+
+  it('follows a conref chain whose target itself carries a conref', () => {
+    const r = resolve(doc('<p><term keyref="chain"/></p>'));
+    assert.strictEqual(text(all(r.root!).find((n) => n.tagName === 'term')!), 'Chained Term');
+  });
+
+  it('stops at a conref chain that loops back on itself', () => {
+    const r = resolve(doc('<p><term keyref="cyc"/></p>'));
+    assert.strictEqual(text(all(r.root!).find((n) => n.tagName === 'term')!), 'A-fallback');
+  });
 });
