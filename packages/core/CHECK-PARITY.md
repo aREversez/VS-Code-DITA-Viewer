@@ -59,7 +59,7 @@ no second copies to keep in sync.
 - `guide.ditamap` + `expected.json` (`plain` / `filtered`): the original four-finding parity lock.
 - `scenarios/<name>/`: `scenario.json` (maps, DITAVAL bindings, `CheckConfig`) and `expected.json` (the locked
   findings). Scenarios cover duplicate ids/keys across publications, an unreadable file, a UTF-16 file, custom
-  profiling attributes with preferences, two DITAVAL files, and a wrong-case reference.
+  profiling attributes with preferences, two DITAVAL files, a wrong-case reference, and a content reference loop.
 
 After a deliberate rule change: `node packages/core/scripts/gen-rule-parity.cjs` regenerates the scenario
 expectations from `runCheckSet`; read the diff, and commit it with the CHANGELOG "Output" entry.
@@ -71,7 +71,8 @@ expectations from `runCheckSet`; read the diff, and commit it with the CHANGELOG
    no `vscode` import) and `dita-check`'s `checkMaps` each run the fixture and every scenario, and assert the
    normalized findings equal `expected.json`.
 2. **Cross-repository job (`dita-tools` CI):** checks out both repositories, builds and packs the extension's
-   workspace core, installs it over the pin, and diffs the normalized output of the extension runner against
+   workspace core, points every exact pin at that tarball, and diffs the normalized output of the extension runner against
    `dita-check` on the same fixture. This catches adapter/default drift that single-repository tests miss.
-3. **Release gate:** a `dita-tools` PR that raises the core pin must pass the cross-repository job; the
-   extension runs the same parity against `dita-tools@dev` before a release.
+3. **Release gate:** a `dita-tools` PR that raises the core pin must pass the cross-repository job. No
+   workflow in the extension repository runs it: before an extension or core release, run it by hand
+   (`scripts/parity-cross-repo.mjs` in `dita-tools`), because a push here does not trigger the `dita-tools` job.
