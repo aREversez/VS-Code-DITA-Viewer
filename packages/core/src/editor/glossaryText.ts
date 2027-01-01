@@ -37,19 +37,28 @@ function find(node: DitaNode, match: (n: DitaNode) => boolean): DitaNode | undef
   return undefined;
 }
 
-function spoken(node: DitaNode): DitaNode {
-  return {
-    ...node,
-    children: (node.children || [])
-      .filter((c) => c.type !== 'comment' && !SILENT_BASE_TYPES.has(c.baseType ?? ''))
-      .map(spoken),
-  };
-}
+/**
+ * The element that stands where `node` is written, after its conref or conkeyref. `parent` is the element
+ * it was reached from, which says which file a relative reference is read in.
+ */
+export type GlossaryReuse = (node: DitaNode, parent: DitaNode | undefined) => DitaNode;
 
-/** Text a node contributes, substituting key values for empty keyref elements. */
-function textOf(node: DitaNode, resolveKeyref: GlossaryKeyrefText, seen: ReadonlySet<string>): string {
-  if (node.type === 'text') return node.text || '';
-  const own = (node.children || []).map((c) => textOf(c, resolveKeyref, seen)).join('');
+/** Text a node contributes: reused content filled in, key values substituted for empty keyref elements. */
+function textOf(
+  written: DitaNode,
+  parent: DitaNode | undefined,
+  reuse: GlossaryReuse,
+  resolveKeyref: GlossaryKeyrefText,
+  seen: ReadonlySet<string>,
+  followed: ReadonlySet<DitaNode> = new Set(),
+): string {
+  if (written.type === 'text') return written.text || '';
+  if (written.type === 'comment' || SILENT_BASE_TYPES.has(written.baseType ?? '')) return '';
+  const node = reuse(written, parent);
+  // Content that reuses an element it is inside adds nothing the second time.
+  if (followed.has(node)) return '';
+  const next = node === written ? followed : new Set([...followed, node]);
+  const own = (node.children || []).map((c) => textOf(c, node, reuse, resolveKeyref, seen, next)).join('');
   const keyref = node.attributes?.keyref;
   if (!own.trim() && keyref) {
     const resolved = resolveKeyref(node, keyref, seen);
@@ -69,6 +78,7 @@ export function glossaryText(
   root: DitaNode,
   topicId: string | undefined,
   elementName: GlossaryElement,
+  reuse: GlossaryReuse,
   resolveKeyref: GlossaryKeyrefText,
   seen: ReadonlySet<string> = new Set(),
 ): string | undefined {
@@ -80,7 +90,7 @@ export function glossaryText(
   const names = elementName === 'term' ? ['glossterm'] : ['glossAcronym', 'glossterm'];
   for (const name of names) {
     const element = find(topic, (n) => isElement(n, name));
-    const text = element && textOf(spoken(element), resolveKeyref, seen).replace(/\s+/g, ' ').trim();
+    const text = element && textOf(element, undefined, reuse, resolveKeyref, seen).replace(/\s+/g, ' ').trim();
     if (text) return text;
   }
   return undefined;

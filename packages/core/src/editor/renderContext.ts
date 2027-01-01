@@ -390,7 +390,16 @@ export function buildRenderContext(input: BuildRenderContextInput): BuiltRenderC
       if (!root) return undefined;
       const next = new Set(seen);
       next.add(at);
-      return glossaryText(root, fragment.split('/')[0] || undefined, name, (node, inner, chain) => {
+      const entryFile = resolve(def.baseDir, decodeHrefPart(path));
+      const reuse = (node: DitaNode, parent: DitaNode | undefined): DitaNode => {
+        const { conref, conkeyref } = node.attributes ?? {};
+        // An element reached through a reference keeps the file noted for it; a child takes its parent's.
+        if (!fileCache.originOf(node)) {
+          fileCache.noteOrigin(node, (parent && fileCache.originOf(parent)) || { file: entryFile, root });
+        }
+        return conref || conkeyref ? (ctx.resolveChainHop!(node) ?? node) : node;
+      };
+      return glossaryText(root, fragment.split('/')[0] || undefined, name, reuse, (node, inner, chain) => {
         const innerName = glossaryElementName(node);
         const glossary = innerName ? resolveGlossaryEntry(innerName, inner, chain) : undefined;
         return glossary ?? lookupKey(inner);

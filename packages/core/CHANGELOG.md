@@ -15,6 +15,7 @@ Releases before 0.6.0 are recorded in the git history and the tags `core-0.2.1` 
 
 ### Output
 
+- Rendering and `resolveTopicXml`: the text a `<term keyref>` takes from a glossary entry follows `conref` and `conkeyref` in the entry's `glossterm` or `glossAcronym`.
 - Rendering: the title an empty link takes, and `renderTopicXml`'s `title`, fill in the keys in it. A glossary entry's `glossterm` is its title there, in `makeCrawlTitleResolver` and in the document outline.
 - Rendering and `resolveTopicXml`: `conkeyref` with `conrefend` pulls the whole range, from the key's target through the element `conrefend` names there; only the start was pulled. A reference from inside a range member to an element whose range holds that member is a cycle (`conref-cycle` in `runChecks`); it repeated the range's first element.
 - Rendering and `resolveTopicXml`: an empty `<term keyref>` or `<abbreviated-form keyref>` whose key names a glossary entry and defines no text (a bare `<glossref>`) takes its text from the entry. A term takes the `glossterm`; an abbreviated form takes the `glossAcronym`, else the `glossterm`. The preview showed the key's name, and `resolveTopicXml` left the element empty and listed `noText`. The key's own text still wins. A keyref inside the entry's text follows another glossary entry (a cycle stops at the key name); a `glossgroup` without a fragment reads its first entry.

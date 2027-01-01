@@ -4,6 +4,7 @@
 
 ### Fixes
 
+- **A glossary term that reuses content shows it.** A `glossterm` filled by `conref` or `conkeyref` showed the key's name.
 - **Cross-reference link text keeps the keys in the target's title.** They were left out, so a title such as `About <keyword keyref="product"/>` read `About`.
 - **A glossary entry is titled by its term.** A link to one showed the file path.
 - **A range pulled with `conkeyref` and `conrefend` shows every element.** Only the first one appeared, with no warning.
