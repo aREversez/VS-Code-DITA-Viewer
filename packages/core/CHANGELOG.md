@@ -11,6 +11,33 @@ minor release.
 
 Releases before 0.6.0 are recorded in the git history and the tags `core-0.2.1` to `core-0.5.0`.
 
+## 1.13.0 - 2027-01-01
+
+### Added
+
+- The shared check configuration contract: `CheckConfig` (`{ preset?, checks?, profiling? }`), `CheckFlag`,
+  `CheckPreset`, `CHECK_PRESETS` (`oxygen` = the core defaults, `build` = oxygen + duplicate topic ids and
+  duplicate keys) and `resolveCheckOptions(config, ditavalFiles)`. An unknown preset or switch name throws, so a
+  typo cannot silently change the check set. `optionsFromSettings` now delegates to it (same options as before).
+- `runCheckSet(request, host, env)` with `CheckSetMap`, `CheckSetRequest`, `CheckSetEnv`, `CheckSetRun`,
+  `CheckSetResult`: the check run the editor and the build tools share — maps grouped by DITAVAL, one crawl per
+  group, duplicates kept only within a publication, one finding list de-duplicated by
+  `(file, line, severity, category, message)`. Strict DITAVAL reading (a failed DITAVAL throws; never an
+  unfiltered run in its place), case-strict names below `request.root`, UTF-16 decoding, unreadable-file notes
+  and findings (`reportUnreadable`, default true). Each run carries its crawl and its kept findings, so a caller
+  can attribute a finding to the run that first reported it. See [CHECK-PARITY.md](CHECK-PARITY.md).
+- `parseCheckDitaval(text, label)`: reads a DITAVAL strictly — well-formed XML with a `<val>` root, else throws
+  naming the file. `parseDitavalFilter` keeps its tolerant semantics for the render-time filter.
+- `AnalysisHost.readBytes?(absPath)`: optional raw-byte access; `analysisHostFromFileSystem` implements it.
+  The shared runner uses it to decode a UTF-16 byte order mark instead of parsing replacement characters.
+- Internal tier: `exactCase`, `notingReader`, `utf16Reader`, `ReadNotes`, `publicationDuplicateFilter` and
+  `assertDitaMaps` (moved from `dita-project` and the extension's orchestration, so both products wrap hosts and
+  filter duplicates identically). Internal names carry no semver promise; pin the exact version.
+- `fixtures/rule-parity/` ships with the package (exported as `@dita-viewer/core/fixtures/rule-parity/*`): the
+  single source of the cross-repository parity fixture, with scenarios for duplicate ids/keys, unreadable files,
+  UTF-16, custom profiling preferences, multiple DITAVAL files and wrong-case references.
+  `packages/core/scripts/gen-rule-parity.cjs` regenerates the scenario expectations.
+
 ## 1.12.0 - 2027-01-01
 
 ### Output

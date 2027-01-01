@@ -1,9 +1,34 @@
 # Changelog
 
-## Unreleased
+## 1.1.0 (2027-01-01)
+
+### Features
+
+- **Check for Completeness runs the same check set as the `dita-check` CLI.** The editor now uses core's shared
+  configuration contract and check runner: the same switches, one crawl per DITAVAL, duplicate ids and keys kept only
+  within a publication, and one finding list de-duplicated by file, line, severity, category and message. For the same
+  map and DITAVAL the Problems panel and the CLI report the same findings; each run judges only its own DITAVAL file.
+  The rules' shared contract and the deliberate differences (baseline, orphans, terminology, the read boundary, MCP
+  paging, unsaved editor text, localized diagnostics) are documented in core's `CHECK-PARITY.md`.
+- **A project root for the completeness check.** A new setting `dita-viewer.completenessCheck.root` names the folder
+  below which file names are compared case-strictly; the default is the map's folder. It only scopes the case
+  comparison — the check still reads references outside it, unlike the build tools' read boundary.
 
 ### Fixes
 
+- **An unreadable referenced file is reported.** A file the check cannot read (a directory where the reference names a
+  file, a permission error) was passed over in silence; it is now a `validation` error naming the file, as `dita-check`
+  reports it. A reference to a file that is simply absent keeps its existing missing-file finding.
+- **A UTF-16 file is decoded instead of reported as broken XML.** A topic saved as UTF-16 with a byte order mark was
+  read as UTF-8, so its content became replacement characters and the check reported XML parse errors on it. The bytes
+  are now decoded and the file is checked; a `non-utf8-file` warning names it, as in `dita-check`.
+- **A bad DITAVAL file stops the check with an error.** A DITAVAL that could not be read used to show a warning and
+  continue without that filter (and report nothing when every file failed); a malformed file was parsed tolerantly.
+  The check now fails with a message naming the file — unreadable, not well-formed, or a root element other than
+  `<val>` — and never reports unfiltered findings in its place.
+- **Wrong-case references are reported on Windows and macOS too.** File names were compared the way the file system
+  spells them, so a reference to `topic.dita` for a file named `Topic.dita` passed on Windows and macOS but failed on
+  Linux. Below the project root the comparison is now case-strict everywhere, matching Linux and `dita-check`.
 - **A glossary term follows a chain of content references.** A `glossterm` whose `conref` target itself carries a `conref` or `conkeyref` showed the target's own fallback content; the chain is now followed to its end, and a chain that loops back on itself stops.
 - **A glossary term that reuses content shows it.** A `glossterm` filled by `conref` or `conkeyref` showed the key's name.
 - **Cross-reference link text keeps the keys in the target's title.** They were left out, so a title such as `About <keyword keyref="product"/>` read `About`.
