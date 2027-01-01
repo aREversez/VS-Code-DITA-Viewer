@@ -1,0 +1,6 @@
+<!DOCTYPE map PUBLIC "-//OASIS//DTD DITA Map//EN" "map.dtd">
+<map id="g">
+  <title>A content reference loop</title>
+  <topicref href="a.dita"/>
+  <topicref href="b.dita"/>
+</map>

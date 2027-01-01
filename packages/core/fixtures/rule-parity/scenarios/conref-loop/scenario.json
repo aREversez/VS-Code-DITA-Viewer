@@ -1,0 +1,5 @@
+{
+  "comment": "a and b reuse each other's paragraph. Loop detection needs the key map and topic resolver each product passes to the run: without them nothing is reported.",
+  "maps": [{ "map": "g.ditamap" }],
+  "config": { "preset": "build" }
+}

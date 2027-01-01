@@ -35,7 +35,7 @@ Releases before 0.6.0 are recorded in the git history and the tags `core-0.2.1` 
   filter duplicates identically). Internal names carry no semver promise; pin the exact version.
 - `fixtures/rule-parity/` ships with the package (exported as `@dita-viewer/core/fixtures/rule-parity/*`): the
   single source of the cross-repository parity fixture, with scenarios for duplicate ids/keys, unreadable files,
-  UTF-16, custom profiling preferences, multiple DITAVAL files and wrong-case references.
+  UTF-16, custom profiling preferences, multiple DITAVAL files, wrong-case references and a content reference loop.
   `packages/core/scripts/gen-rule-parity.cjs` regenerates the scenario expectations.
 
 ## 1.12.0 - 2027-01-01
