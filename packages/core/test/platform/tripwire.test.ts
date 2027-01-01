@@ -145,6 +145,71 @@ describe('tripwire: every pure export works with no platform', () => {
       const issues = await portable.runChecks(crawl, portable.DEFAULT_COMPLETENESS_OPTIONS, { host });
       assert.ok(issues.some((i) => i.category === 'missing-resource' && i.message.includes('x.png')), JSON.stringify(issues));
     },
+    resolveCheckOptions: () => {
+      const o = portable.resolveCheckOptions({ preset: 'build', checks: { reportUnreferencedLinks: false } }, ['f.ditaval']);
+      assert.strictEqual(o.checkDuplicateTopicIds, true);
+      assert.strictEqual(o.reportUnreferencedLinks, false);
+      assert.deepStrictEqual(o.ditavalFiles, ['f.ditaval']);
+      assert.throws(() => portable.resolveCheckOptions({ checks: { noSuchCheck: true } as never }, []), /unknown check/);
+    },
+    parseCheckDitaval: () => {
+      assert.strictEqual(portable.parseCheckDitaval('<val><prop att="audience" val="a" action="exclude"/></val>', 'f.ditaval').excludes({ audience: 'a' }), true);
+      assert.throws(() => portable.parseCheckDitaval('<map/>', 'f.ditaval'), /not a DITAVAL file/);
+    },
+    exactCase: async () => {
+      const host = portable.analysisHostFromFileSystem({ fs: createMemoryFileSystem({ '/p/A.dita': 'x' }), path: posixPath });
+      const strict = portable.exactCase(host, '/p');
+      assert.strictEqual(await strict.exists('/p/a.dita'), false);
+      assert.strictEqual(await strict.readFile('/p/A.dita'), 'x');
+    },
+    notingReader: async () => {
+      const host = portable.analysisHostFromFileSystem({ fs: createMemoryFileSystem({ '/p/a.dita': 'x' }), path: posixPath });
+      const unreadable = new Set<string>();
+      const reader = portable.notingReader(host, { unreadable });
+      assert.strictEqual(await reader.readFile('/p/a.dita'), 'x');
+      await assert.rejects(reader.readFile('/p/gone.dita'));
+      assert.deepStrictEqual([...unreadable], []); // a missing file is a broken reference, not an unreadable one
+    },
+    utf16Reader: async () => {
+      const host = {
+        path: posixPath,
+        readFile: async () => '\uFFFDa',
+        exists: async () => true,
+        readBytes: async () => new Uint8Array([0xff, 0xfe, 0x61, 0x00]), // UTF-16LE BOM + 'a'
+      };
+      const notUtf8 = new Set<string>();
+      const reader = portable.utf16Reader(host, notUtf8);
+      assert.strictEqual(await reader.readFile('/p/a.dita'), 'a');
+      assert.deepStrictEqual([...notUtf8], ['/p/a.dita']);
+    },
+    publicationDuplicateFilter: async () => {
+      const files = { '/p/root.ditamap': '<map><topicref href="a.dita"/></map>', '/p/a.dita': '<topic id="t"><title>T</title></topic>' };
+      const host = portable.analysisHostFromFileSystem({ fs: createMemoryFileSystem(files), path: posixPath });
+      const crawl = await portable.crawlMaps(['/p/root.ditamap'], host);
+      assert.deepStrictEqual(portable.publicationDuplicateFilter(crawl, true)([]), []);
+    },
+    assertDitaMaps: async () => {
+      const files = { '/p/root.ditamap': '<map><topicref href="a.dita"/></map>', '/p/a.dita': '<topic id="t"><title>T</title></topic>' };
+      const host = portable.analysisHostFromFileSystem({ fs: createMemoryFileSystem(files), path: posixPath });
+      const crawl = await portable.crawlMaps(['/p/root.ditamap'], host);
+      portable.assertDitaMaps(crawl, [{ map: '/p/root.ditamap', given: 'root.ditamap' }]);
+      assert.throws(() => portable.assertDitaMaps(crawl, [{ map: '/p/a.dita', given: 'a.dita' }]), /not a DITA map/);
+    },
+    runCheckSet: async () => {
+      const files = {
+        '/p/root.ditamap': '<map><topicref href="a.dita"/><topicref href="b.dita" audience="internal"/></map>',
+        '/p/a.dita': '<topic id="t"><title>T</title></topic>',
+        '/p/b.dita': '<topic id="u"><title>U</title></topic>',
+        '/p/f.ditaval': '<val><prop att="audience" val="internal" action="exclude"/></val>',
+      };
+      const host = portable.analysisHostFromFileSystem({ fs: createMemoryFileSystem(files), path: posixPath });
+      const result = await portable.runCheckSet(
+        { maps: [{ map: '/p/root.ditamap', ditaval: '/p/f.ditaval' }], config: { preset: 'build' }, root: '/p' },
+        host,
+      );
+      assert.strictEqual(result.runs.length, 1);
+      assert.ok(result.filesRead.includes('/p/a.dita') && !result.filesRead.includes('/p/b.dita'));
+    },
     dedupeIssues: () => {
       const issue: Issue = { category: 'missing-reference', severity: 'error', file: '/p/a.dita', line: 2, msg: portable.msg('ref.missingTopic', 'x.dita'), message: 'Referenced topic not found: x.dita' };
       assert.strictEqual(portable.dedupeIssues([issue, { ...issue }]).length, 1);

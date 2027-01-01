@@ -65,7 +65,78 @@ export const CHECK_IDS = [
   'reportProfilingPreferences',
 ] as const;
 
+/** The id of one completeness check switch, as `CHECK_IDS` lists them and the `enabledChecks` setting stores them. */
 export type CheckId = (typeof CHECK_IDS)[number];
+
+/**
+ * The flags a `CheckConfig` can switch: `CHECK_IDS` less `useDitaval`, which is not a check of its own — a
+ * DITAVAL file bound to a map implies it. `includeRemote` stays in the list for the editor, which probes the
+ * web; a build tool refuses it in its own config reader.
+ */
+export type CheckFlag = Exclude<(typeof CHECK_IDS)[number], 'useDitaval'>;
+
+/** The named defaults a `CheckConfig` starts from. */
+export type CheckPreset = 'oxygen' | 'build';
+
+const OXYGEN_FLAGS: Record<CheckFlag, boolean> = {
+  batchValidate: true,
+  checkNonDita: true,
+  includeRemote: false,
+  reportOutsideMapFolder: false,
+  reportUnreferencedLinks: true,
+  reportMultipleRefs: false,
+  checkDuplicateTopicIds: false,
+  reportDuplicateKeys: false,
+  reportUnreferencedKeys: false,
+  reportUnreferencedReusable: false,
+  reportTableProblems: true,
+  identifyProfilingConflicts: false,
+  reportProfilingPreferences: false,
+};
+
+/**
+ * The two shared starting points of a check run. `oxygen` is Oxygen's option set, which the editor defaults to
+ * (the core defaults are the same); `build` adds the duplicate topic id and duplicate key checks a build also
+ * wants, which is what `dita-check` defaults to. A product keeps its own default by naming its preset.
+ */
+export const CHECK_PRESETS: Record<CheckPreset, Readonly<Record<CheckFlag, boolean>>> = {
+  oxygen: OXYGEN_FLAGS,
+  build: { ...OXYGEN_FLAGS, checkDuplicateTopicIds: true, reportDuplicateKeys: true },
+};
+
+/**
+ * The neutral shape of a check configuration, shared by the editor's settings and a build tool's config file:
+ * a preset, explicit switches on top of it, and the profiling preferences the profiling checks compare against.
+ * Each adapter turns its own source (settings, `dita-check.json`) into this shape.
+ */
+export interface CheckConfig {
+  /** The defaults to start from; absent means `oxygen`, the core defaults. */
+  preset?: CheckPreset;
+  /** Switches on top of the preset; what is not named keeps the preset's value. An unknown name is an error. */
+  checks?: Partial<Record<CheckFlag, boolean>>;
+  /** The profiling attributes and values the project allows; absent means none are configured. */
+  profiling?: ProfilingPreferences;
+}
+
+/**
+ * The options `runChecks` takes, from a shared configuration and the DITAVAL files of one run: the preset's
+ * flags, the explicit switches on top, and the run's DITAVAL list. Throws on an unknown preset or switch name,
+ * so a typo cannot silently change the check set. `includeRemote` only counts together with `checkNonDita`.
+ */
+export function resolveCheckOptions(config: CheckConfig, ditavalFiles: readonly string[]): CompletenessOptions {
+  const presetName = config.preset ?? 'oxygen';
+  const preset = CHECK_PRESETS[presetName];
+  if (preset === undefined) throw new Error(`unknown check preset "${presetName}" (known: ${Object.keys(CHECK_PRESETS).join(', ')})`);
+  const o: CompletenessOptions = { ...preset, ditavalFiles: [...ditavalFiles] };
+  const flags = o as unknown as Record<string, unknown>;
+  for (const [name, on] of Object.entries(config.checks ?? {})) {
+    if (!(name in preset)) throw new Error(`unknown check "${name}" (known: ${Object.keys(preset).join(', ')})`);
+    if (typeof on !== 'boolean') throw new Error(`check "${name}" must be true or false`);
+    flags[name] = on;
+  }
+  o.includeRemote = o.includeRemote && o.checkNonDita;
+  return o;
+}
 
 /** Oxygen's defaults, as the ids the `enabledChecks` setting stores. */
 export const DEFAULT_ENABLED_CHECKS: CheckId[] = ['batchValidate', 'checkNonDita', 'reportUnreferencedLinks', 'reportTableProblems'];
@@ -77,12 +148,9 @@ export const DEFAULT_ENABLED_CHECKS: CheckId[] = ['batchValidate', 'checkNonDita
  */
 export function optionsFromSettings(enabled: readonly string[] | undefined, ditavalFiles: readonly string[] | undefined): CompletenessOptions {
   const on = new Set(enabled ?? DEFAULT_ENABLED_CHECKS);
-  const o: CompletenessOptions = { ...DEFAULT_COMPLETENESS_OPTIONS, ditavalFiles: [] };
-  const flags = o as unknown as Record<string, unknown>;
-  for (const id of CHECK_IDS) if (id !== 'useDitaval') flags[id] = on.has(id);
-  o.includeRemote = o.includeRemote && o.checkNonDita;
-  o.ditavalFiles = on.has('useDitaval') ? [...(ditavalFiles ?? [])] : [];
-  return o;
+  const checks: Partial<Record<CheckFlag, boolean>> = {};
+  for (const id of CHECK_IDS) if (id !== 'useDitaval') checks[id] = on.has(id);
+  return resolveCheckOptions({ preset: 'oxygen', checks }, on.has('useDitaval') ? (ditavalFiles ?? []) : []);
 }
 
 /** Ids to store in the `enabledChecks` setting for a set of picked ids (known ids only, in list order). */
