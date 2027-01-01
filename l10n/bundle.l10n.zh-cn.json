@@ -364,7 +364,6 @@
   "DITA Completeness Check": "DITA 完整性检查",
   "First occurrence": "首次出现位置",
   "Check failed: {0}": "检查失败：{0}",
-  "DITAVAL file could not be read: {0}": "无法读取 DITAVAL 文件：{0}",
   "Select the maps whose references count; files they do not reach are reported": "选择要作为引用来源的 Map；它们引用不到的文件会被报告",
   "Browse for maps…": "浏览选择 Map…",
   "Filters: include {0} · exclude files {1} · exclude folders {2}": "筛选：包含 {0} · 排除文件 {1} · 排除文件夹 {2}",

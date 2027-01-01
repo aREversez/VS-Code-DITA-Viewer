@@ -30,18 +30,17 @@ const used = new Map(); // key -> [file:line]
 const callRe = /vscode\.l10n\.t\(\s*('([^'\\]|\\.)*'|"([^"\\]|\\.)*")/g;
 
 for (const f of files) {
-  const lines = fs.readFileSync(path.join(root, f), 'utf8').split('\n');
-  lines.forEach((line, i) => {
-    for (const m of line.matchAll(callRe)) {
-      let key = m[1].slice(1, -1);
-      key = key
-        .replace(/\\'/g, "'")
-        .replace(/\\"/g, '"')
-        .replace(/\\n/g, '\n');
-      if (!used.has(key)) used.set(key, []);
-      used.get(key).push(`${f}:${i + 1}`);
-    }
-  });
+  // The whole file, not line by line: a call is often wrapped after `t(`.
+  const text = fs.readFileSync(path.join(root, f), 'utf8');
+  for (const m of text.matchAll(callRe)) {
+    const key = m[1]
+      .slice(1, -1)
+      .replace(/\\'/g, "'")
+      .replace(/\\"/g, '"')
+      .replace(/\\n/g, '\n');
+    if (!used.has(key)) used.set(key, []);
+    used.get(key).push(`${f}:${text.slice(0, m.index).split('\n').length}`);
+  }
 }
 for (const k of DYNAMIC_KEYS) {
   if (!used.has(k)) used.set(k, ['(dynamic key)']);
@@ -91,6 +90,6 @@ for (const k of Object.keys(nlsZh)) if (!pkgKeys.has(k)) nlsProblems.push(`stale
 console.log(`\n[6] package.json %keys% (${pkgKeys.size}) vs package.nls files:`);
 nlsProblems.forEach((p) => console.log(`    ${p}`));
 
-const problems = missing.length + zhMissing.length + zhOnly.length + nlsProblems.length;
+const problems = missing.length + zhMissing.length + zhOnly.length + unused.length + nlsProblems.length;
 console.log(`\n${problems === 0 ? 'OK' : 'PROBLEMS: ' + problems}`);
 process.exit(problems === 0 ? 0 : 1);

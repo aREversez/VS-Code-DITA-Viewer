@@ -364,7 +364,6 @@
   "DITA Completeness Check": "DITA Completeness Check",
   "First occurrence": "First occurrence",
   "Check failed: {0}": "Check failed: {0}",
-  "DITAVAL file could not be read: {0}": "DITAVAL file could not be read: {0}",
   "Select the maps whose references count; files they do not reach are reported": "Select the maps whose references count; files they do not reach are reported",
   "Browse for maps…": "Browse for maps…",
   "Filters: include {0} · exclude files {1} · exclude folders {2}": "Filters: include {0} · exclude files {1} · exclude folders {2}",
