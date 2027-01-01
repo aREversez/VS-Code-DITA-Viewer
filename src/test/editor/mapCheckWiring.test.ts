@@ -111,7 +111,10 @@ describe('Validate and Check for Completeness wiring', () => {
   it('a check that fails leaves no findings from an earlier run in the Problems panel', () => {
     const ui = read('src', 'editor', 'completenessCheckUi.ts');
     const run = ui.slice(ui.indexOf('async function run('), ui.indexOf('async function announce('));
+    const checked = run.slice(run.indexOf('try {'), run.indexOf('} catch'));
     const failed = run.slice(run.indexOf('} catch'));
+    assert.ok(checked.includes('runCompleteness('));
+    assert.ok(!checked.includes('publishDiagnostics(') && !checked.includes('announce('));
     assert.ok(failed.includes('diagnostics?.clear()'));
   });
 

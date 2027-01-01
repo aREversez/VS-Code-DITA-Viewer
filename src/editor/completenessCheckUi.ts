@@ -385,16 +385,18 @@ async function run(map: string): Promise<void> {
   await vscode.window.withProgress(
     { location: vscode.ProgressLocation.Notification, title: vscode.l10n.t('Checking {0}…', basename(map)), cancellable: true },
     async (_progress, token) => {
+      let issues: Issue[];
       try {
-        const issues = await runCompleteness(map, config, ditavalFiles, token);
-        if (token.isCancellationRequested) return;
-        publishDiagnostics(issues);
-        await announce(map, issues);
+        issues = await runCompleteness(map, config, ditavalFiles, token);
       } catch (err) {
         // The findings of an earlier run would read as this one's: a failed check has none.
         diagnostics?.clear();
         void vscode.window.showErrorMessage(vscode.l10n.t('Check failed: {0}', err instanceof Error ? err.message : String(err)));
+        return;
       }
+      if (token.isCancellationRequested) return;
+      publishDiagnostics(issues);
+      await announce(map, issues);
     },
   );
 }
