@@ -32,6 +32,7 @@ import {
   makeFileCache,
   makeConrefResolver,
   makeConrefRangeResolver,
+  siblingRun,
   makeFileTitleResolver,
   makeIsInCurrentBook,
   makeRefErrorResolver,
@@ -404,6 +405,19 @@ export function buildRenderContext(input: BuildRenderContextInput): BuiltRenderC
       });
       if (el && lastLoaded) fileCache.noteOrigin(el, lastLoaded);
       return el;
+    };
+    // DITA 1.3, @conrefend: the key's target replaces the file and topic part of @conrefend, whose element
+    // id alone says where the range stops.
+    ctx.resolveConkeyrefRange = (conkeyref: string, conrefend: string) => {
+      lastLoaded = undefined;
+      const start = ctx.resolveConkeyref!(conkeyref);
+      const loaded = lastLoaded as { file?: string; root: DitaNode } | undefined;
+      const endId = conrefend.split('#')[1]?.split('/').pop();
+      const startId = start?.attributes?.id;
+      if (!loaded || !startId || !endId) return undefined;
+      const run = siblingRun(loaded.root, startId, loaded.root, endId);
+      for (const element of run ?? []) fileCache.noteOrigin(element, loaded);
+      return run;
     };
     // Only with a key space (this block): a topic previewed with no map has
     // no keys at all, and "key is not defined" there would flag every

@@ -401,6 +401,27 @@ export function makeConrefResolver(
   });
 }
 
+function findWithParent(node: DitaNode, targetId: string, parent?: DitaNode): { el: DitaNode; parent: DitaNode } | undefined {
+  if (node.attributes?.id === targetId && parent) return { el: node, parent };
+  for (const child of node.children || []) {
+    const found = findWithParent(child, targetId, node);
+    if (found) return found;
+  }
+  return undefined;
+}
+
+/** The sibling elements from `startId` through `endId`, both inclusive; undefined unless they share a parent. */
+export function siblingRun(startRoot: DitaNode, startId: string, endRoot: DitaNode, endId: string): DitaNode[] | undefined {
+  const start = findWithParent(startRoot, startId);
+  const end = findWithParent(endRoot, endId);
+  if (!start || !end || start.parent !== end.parent) return undefined;
+  // Element children only: the parser keeps the whitespace between siblings as text nodes.
+  const siblings = (start.parent.children || []).filter((c) => c.type === 'element');
+  const from = siblings.indexOf(start.el);
+  const to = siblings.indexOf(end.el);
+  return from < 0 || to < from ? undefined : siblings.slice(from, to + 1);
+}
+
 // conrefend extends a conref reference from a single element to a run of
 // elements: everything from the conref target through the conrefend target,
 // inclusive, in source-document order. Per the DITA spec this only applies
@@ -446,38 +467,14 @@ export function makeConrefRangeResolver(
     return root ? { root, id, file } : undefined;
   }
 
-  function findWithParent(node: DitaNode, targetId: string, parent: DitaNode | undefined): { el: DitaNode; parent: DitaNode } | undefined {
-    if (node.attributes?.id === targetId && parent) return { el: node, parent };
-    for (const child of node.children || []) {
-      const found = findWithParent(child, targetId, node);
-      if (found) return found;
-    }
-    return undefined;
-  }
-
   return bindRuntime((conref: string, conrefend: string, from?: DitaNode): DitaNode[] | undefined => {
     const origin = from ? cache.originOf(from) : undefined;
     const start = resolveRef(conref, origin);
     const end = resolveRef(conrefend, origin);
     if (!start || !end) return undefined;
 
-    const startFound = findWithParent(start.root, start.id, undefined);
-    const endFound = findWithParent(end.root, end.id, undefined);
-    if (!startFound || !endFound) return undefined;
-    if (startFound.parent !== endFound.parent) return undefined;
-
-    // Filter to element children before indexing: the parser preserves
-    // whitespace-only text nodes between sibling elements (parsed with
-    // trim:false), which would otherwise get swept into the slice and
-    // thrown into the returned range as extra, attribute-less entries.
-    // "Sibling" here means sibling *element*, matching what conref/
-    // conrefend actually identify (elements with ids), not raw text runs.
-    const siblings = (startFound.parent.children || []).filter((c) => c.type === 'element');
-    const startIdx = siblings.indexOf(startFound.el);
-    const endIdx = siblings.indexOf(endFound.el);
-    if (startIdx < 0 || endIdx < 0 || endIdx < startIdx) return undefined;
-
-    const run = siblings.slice(startIdx, endIdx + 1);
+    const run = siblingRun(start.root, start.id, end.root, end.id);
+    if (!run) return undefined;
     // Record where the run lives, so the preview can offer a jump to it. The
     // run sits under one parent (checked above), hence in one file.
     for (const el of run) cache.noteOrigin(el, { file: start.file, root: start.root });
