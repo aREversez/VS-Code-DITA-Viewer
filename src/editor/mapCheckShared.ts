@@ -58,6 +58,13 @@ export function makeHost(token?: vscode.CancellationToken): AnalysisHost {
         return undefined;
       }
     },
+    readBytes: async (p) => {
+      try {
+        return await fsp.readFile(p);
+      } catch {
+        return undefined;
+      }
+    },
     cancelled: () => !!token?.isCancellationRequested,
   };
 }

@@ -10,17 +10,14 @@
 // (analysis/mapCrawl.ts / analysis/checks/), reached through the AnalysisHost.
 
 import * as vscode from 'vscode';
-import { promises as fsp } from 'fs';
 import { basename, dirname } from 'path';
-import { buildKeyMapFromMap, crawlMaps, parseDitavalFilter, resolveTopicXml } from '@dita-viewer/core';
-import { DitavalFilter } from '@dita-viewer/core';
 import {
-  CompletenessOptions,
+  CHECK_IDS,
+  CheckConfig,
+  CheckFlag,
   Issue,
   IssueCategory,
   ProfilingPreferences,
-  optionsFromSettings,
-  runChecks,
 } from '@dita-viewer/core';
 import {
   CheckId,
@@ -31,6 +28,7 @@ import {
 } from '@dita-viewer/core/internal';
 import { nodePlatform } from '@dita-viewer/core/node';
 import { Msg, MsgCode, formatMessage } from '@dita-viewer/core';
+import { runCompletenessSet } from './completenessRunner';
 import {
   MapCheckDeps,
   activeMapPath,
@@ -254,45 +252,20 @@ function publishDiagnostics(issues: Issue[]): void {
   for (const [file, list] of byFile) diagnostics.set(vscode.Uri.file(file), list);
 }
 
-export async function runCompleteness(map: string, options: CompletenessOptions, token?: vscode.CancellationToken): Promise<Issue[]> {
-  const host = makeHost(token);
-  const filters: Array<DitavalFilter | undefined> = [];
-  if (options.ditavalFiles.length === 0) filters.push(undefined);
-  for (const f of options.ditavalFiles) {
-    try {
-      filters.push(parseDitavalFilter(await fsp.readFile(f, 'utf8')));
-    } catch {
-      vscode.window.showWarningMessage(vscode.l10n.t('DITAVAL file could not be read: {0}', f));
-    }
-  }
-  const all: Issue[] = [];
-  const seen = new Set<string>();
-  const prefs = readProfilingPreferences();
-  // Must match the crawl's own built-in list (mapCrawl.ts PROFILING_ATTRS):
-  // anything here counts as known even when the preferences never name it.
-  const extra = Object.keys(prefs.attributes).filter((a) => !['audience', 'platform', 'product', 'otherprops', 'deliveryTarget', 'props', 'rev'].includes(a));
-  for (const filter of filters) {
-    if (token?.isCancellationRequested) break;
-    const crawl = await crawlMaps([map], host, { filter, extraProfilingAttributes: extra });
-    const issues = await runChecks(crawl, options, {
-      host,
-      checkRemote: options.includeRemote ? checkRemote : undefined,
-      preferences: prefs,
-      conrefCycles: {
-        filter,
-        buildKeyMap: (map, f) => buildKeyMapFromMap(map, { filter: f }),
-        resolveTopic: (input) => resolveTopicXml(input),
-      },
-    });
-    for (const i of issues) {
-      const key = `${i.category}\u0000${i.file}\u0000${i.line}\u0000${i.message}`;
-      if (!seen.has(key)) {
-        seen.add(key);
-        all.push(i);
-      }
-    }
-  }
-  return all;
+export async function runCompleteness(
+  map: string,
+  config: CheckConfig,
+  ditavalFiles: readonly string[],
+  token?: vscode.CancellationToken,
+): Promise<Issue[]> {
+  return runCompletenessSet({
+    map,
+    config,
+    ditavalFiles,
+    host: makeHost(token),
+    root: readRoot(map),
+    checkRemote,
+  });
 }
 
 
@@ -306,6 +279,17 @@ function readEnabled(): string[] {
 function readDitavalFiles(mapDir: string): string[] {
   const v = vscode.workspace.getConfiguration(SETTINGS).get<string[]>('ditavalFiles');
   return (Array.isArray(v) ? v : []).map((s) => resolveStoredPath(nodePlatform.path, mapDir, s));
+}
+
+/**
+ * The explicit project root for the case comparison, when the setting names one; else undefined and the
+ * runner uses the map's folder. The editor does not refuse reads outside the root — that boundary is the
+ * build tools' policy (CHECK-PARITY.md).
+ */
+function readRoot(map: string): string | undefined {
+  const v = vscode.workspace.getConfiguration(SETTINGS).get<string>('root');
+  if (typeof v !== 'string' || v.trim() === '') return undefined;
+  return resolveStoredPath(nodePlatform.path, dirname(map), v);
 }
 
 // -- The check picker ---------------------------------------------------------
@@ -393,12 +377,16 @@ export function clearCompletenessResults(): void {
 
 async function run(map: string): Promise<void> {
   lastMap = map;
-  const options = optionsFromSettings(readEnabled(), readDitavalFiles(dirname(map)));
+  const on = new Set(readEnabled());
+  const checks: Partial<Record<CheckFlag, boolean>> = {};
+  for (const id of CHECK_IDS) if (id !== 'useDitaval') checks[id] = on.has(id);
+  const config: CheckConfig = { preset: 'oxygen', checks, profiling: readProfilingPreferences() };
+  const ditavalFiles = on.has('useDitaval') ? readDitavalFiles(dirname(map)) : [];
   await vscode.window.withProgress(
     { location: vscode.ProgressLocation.Notification, title: vscode.l10n.t('Checking {0}…', basename(map)), cancellable: true },
     async (_progress, token) => {
       try {
-        const issues = await runCompleteness(map, options, token);
+        const issues = await runCompleteness(map, config, ditavalFiles, token);
         if (token.isCancellationRequested) return;
         publishDiagnostics(issues);
         await announce(map, issues);

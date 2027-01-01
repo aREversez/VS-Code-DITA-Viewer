@@ -815,6 +815,11 @@
           "default": [],
           "description": "%config.completenessDitavalFiles.description%"
         },
+        "dita-viewer.completenessCheck.root": {
+          "type": "string",
+          "default": "",
+          "description": "%config.completenessRoot.description%"
+        },
         "dita-viewer.updateReferencesOnRename": {
           "type": "string",
           "enum": [
