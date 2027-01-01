@@ -1,0 +1,23 @@
+[
+  {
+    "file": "a.dita",
+    "line": 6,
+    "severity": "warning",
+    "category": "profiling-preference",
+    "message": "@region value \"latam\" is not defined in the profiling preferences"
+  },
+  {
+    "file": "a.dita",
+    "line": 7,
+    "severity": "warning",
+    "category": "profiling-preference",
+    "message": "@region is single-value but has 2 values (\"emea apac\")"
+  },
+  {
+    "file": "a.dita",
+    "line": 7,
+    "severity": "warning",
+    "category": "profiling-preference",
+    "message": "@region value \"apac\" is not defined in the profiling preferences"
+  }
+]

@@ -1,0 +1,30 @@
+[
+  {
+    "file": "both.ditamap",
+    "line": 4,
+    "severity": "warning",
+    "category": "duplicate-key",
+    "message": "Duplicate key definition \"k\" (4 definitions in this key scope)"
+  },
+  {
+    "file": "both.ditamap",
+    "line": 5,
+    "severity": "warning",
+    "category": "duplicate-key",
+    "message": "Duplicate key definition \"k\" (4 definitions in this key scope)"
+  },
+  {
+    "file": "one.dita",
+    "line": 2,
+    "severity": "error",
+    "category": "duplicate-id",
+    "message": "Duplicate topic id \"same\" (2 topics share it)"
+  },
+  {
+    "file": "two.dita",
+    "line": 2,
+    "severity": "error",
+    "category": "duplicate-id",
+    "message": "Duplicate topic id \"same\" (2 topics share it)"
+  }
+]

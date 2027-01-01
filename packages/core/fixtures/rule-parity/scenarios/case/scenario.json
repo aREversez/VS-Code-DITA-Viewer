@@ -1,0 +1,5 @@
+{
+  "comment": "The map names A.dita, the file on disk is a.dita. Both products compare names as Linux spells them: the reference is missing, and the capitalization is reported. Same result on Windows, macOS and Linux.",
+  "maps": [{ "map": "g.ditamap" }],
+  "config": { "preset": "build" }
+}

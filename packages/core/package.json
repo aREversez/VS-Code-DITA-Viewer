@@ -51,7 +51,8 @@
       "default": "./dist/node/index.js"
     },
     "./styles/dita-content.css": "./styles/dita-content.css",
-    "./styles/TOKENS.md": "./styles/TOKENS.md"
+    "./styles/TOKENS.md": "./styles/TOKENS.md",
+    "./fixtures/rule-parity/*": "./fixtures/rule-parity/*"
   },
   "typesVersions": {
     "*": {
@@ -65,8 +66,10 @@
     "dist",
     "dist-esm",
     "styles",
+    "fixtures",
     "COVERAGE.md",
     "CHANGELOG.md",
+    "CHECK-PARITY.md",
     "!dist/**/*.map"
   ],
   "scripts": {

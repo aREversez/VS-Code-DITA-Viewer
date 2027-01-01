@@ -150,6 +150,56 @@ for (const category of ISSUE_CATEGORIES) {
 if (!issues.some((i) => i.category === 'missing-reference')) throw new Error('expected the broken xref to be reported');
 ```
 
+**Run one check set over maps and DITAVAL groups.** `CHECK_PRESETS` holds the two shared starting points
+(`oxygen`, the editor's defaults, and `build`, which adds the duplicate id and key checks); `resolveCheckOptions`
+turns a preset plus explicit switches into the options `runChecks` takes, and refuses an unknown name.
+`parseCheckDitaval` reads a DITAVAL strictly — a file that is not well-formed or not a `<val>` root throws,
+naming the file, instead of silently filtering nothing. `runCheckSet` is the run the editor and the build tools
+share: one crawl per DITAVAL group, duplicates kept only within a publication, one de-duplicated finding list.
+[CHECK-PARITY.md](CHECK-PARITY.md) records what the products deliberately do differently and how parity is tested.
+
+```ts run
+import {
+  analysisHostFromFileSystem, CHECK_PRESETS, parseCheckDitaval, resolveCheckOptions, runCheckSet,
+} from '@dita-viewer/core';
+import { createMemoryFileSystem, posixPath } from '@dita-viewer/core/portable';
+
+const files = {
+  '/ws/guide.ditamap':
+    '<map class="- map/map "><topicref class="- map/topicref " href="intro.dita"/>' +
+    '<topicref class="- map/topicref " href="hidden.dita" audience="internal"/></map>',
+  '/ws/intro.dita': '<topic class="- topic/topic " id="intro"><title class="- topic/title ">Intro</title></topic>',
+  '/ws/hidden.dita': '<topic class="- topic/topic " id="hidden"><title class="- topic/title ">Hidden</title></topic>',
+  '/ws/hide.ditaval': '<val><prop action="exclude" att="audience" val="internal"/></val>',
+};
+const host = analysisHostFromFileSystem({ fs: createMemoryFileSystem(files), path: posixPath });
+
+const config = { preset: 'build' as const, checks: { reportUnreferencedLinks: false } };
+const options = resolveCheckOptions(config, []);
+if (!options.checkDuplicateTopicIds || options.reportUnreferencedLinks) throw new Error('preset and override disagree');
+if (CHECK_PRESETS.oxygen.checkDuplicateTopicIds) throw new Error('oxygen leaves duplicate ids off');
+
+const filter = parseCheckDitaval(files['/ws/hide.ditaval'], 'hide.ditaval');
+if (!filter.excludes({ audience: 'internal' })) throw new Error('the filter should exclude audience=internal');
+try {
+  parseCheckDitaval('<map/>', 'not-a.ditaval');
+  throw new Error('a map is not a DITAVAL');
+} catch (err) {
+  if (!String(err).includes('not a DITAVAL file')) throw err;
+}
+
+const filtered = await runCheckSet(
+  { maps: [{ map: '/ws/guide.ditamap', ditaval: '/ws/hide.ditaval' }], config, root: '/ws' },
+  host,
+);
+if (filtered.runs.length !== 1) throw new Error('one DITAVAL group is one run');
+if (!filtered.filesRead.includes('/ws/intro.dita') || filtered.filesRead.includes('/ws/hidden.dita')) {
+  throw new Error('the filter should keep intro.dita and drop hidden.dita');
+}
+const plain = await runCheckSet({ maps: [{ map: '/ws/guide.ditamap' }], config, root: '/ws' }, host);
+if (!plain.filesRead.includes('/ws/hidden.dita')) throw new Error('without a DITAVAL both topics are crawled');
+```
+
 **Fix broken references, and follow a rename.** `findBrokenRefs` reads one file's text and says which references
 point nowhere; `proposeFixes` looks for the file each one probably meant in a `buildFileIndex` of the project's paths.
 `computeRefEdits` goes the other way: given files that were renamed, it returns the text edits that keep every

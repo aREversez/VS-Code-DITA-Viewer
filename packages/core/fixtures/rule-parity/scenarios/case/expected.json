@@ -1,0 +1,16 @@
+[
+  {
+    "file": "g.ditamap",
+    "line": 4,
+    "severity": "error",
+    "category": "incorrect-case-reference",
+    "message": "File name capitalization does not match the file on disk (\"a.dita\"): A.dita"
+  },
+  {
+    "file": "g.ditamap",
+    "line": 4,
+    "severity": "error",
+    "category": "missing-reference",
+    "message": "Referenced topic not found: A.dita"
+  }
+]
