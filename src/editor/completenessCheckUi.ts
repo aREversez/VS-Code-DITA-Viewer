@@ -28,7 +28,7 @@ import {
 } from '@dita-viewer/core/internal';
 import { nodePlatform } from '@dita-viewer/core/node';
 import { Msg, MsgCode, formatMessage } from '@dita-viewer/core';
-import { runCompletenessSet } from './completenessRunner';
+import { resolveCheckRoot, runCompletenessSet } from './completenessRunner';
 import {
   MapCheckDeps,
   activeMapPath,
@@ -287,9 +287,8 @@ function readDitavalFiles(mapDir: string): string[] {
  * build tools' policy (CHECK-PARITY.md).
  */
 function readRoot(map: string): string | undefined {
-  const v = vscode.workspace.getConfiguration(SETTINGS).get<string>('root');
-  if (typeof v !== 'string' || v.trim() === '') return undefined;
-  return resolveStoredPath(nodePlatform.path, dirname(map), v);
+  // Resource-scoped: in a multi-root workspace each folder names its own root.
+  return resolveCheckRoot(map, vscode.workspace.getConfiguration(SETTINGS, vscode.Uri.file(map)).get<string>('root'));
 }
 
 // -- The check picker ---------------------------------------------------------

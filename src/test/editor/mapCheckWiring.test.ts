@@ -3,6 +3,7 @@ import { readFileSync } from 'fs';
 import { join } from 'path';
 import { MESSAGE_TEMPLATES, CHECK_IDS, formatMessage } from '@dita-viewer/core';
 import { DEFAULT_ENABLED_CHECKS, fill, msg } from '@dita-viewer/core/internal';
+import { resolveCheckRoot } from '../../editor/completenessRunner';
 
 // The UI modules import `vscode`, so (like mapToolbarOrder.test.ts) the
 // wiring is asserted on source/manifest text.
@@ -143,5 +144,24 @@ describe('Validate and Check for Completeness wiring', () => {
     const props = pkg.contributes.configuration.properties;
     assert.ok(props['dita-viewer.completenessCheck.profilingAttributes']);
     assert.ok(props['dita-viewer.completenessCheck.singleValueProfilingAttributes']);
+  });
+});
+
+describe('completenessCheck.root', () => {
+  it('can be set per workspace folder, and is read for the map being checked', () => {
+    assert.strictEqual(pkg.contributes.configuration.properties['dita-viewer.completenessCheck.root'].scope, 'resource');
+    const ui = read('src', 'editor', 'completenessCheckUi.ts');
+    assert.ok(ui.includes("getConfiguration(SETTINGS, vscode.Uri.file(map)).get<string>('root')"));
+  });
+
+  it('is described in the README', () => {
+    assert.ok(read('README.md').includes('dita-viewer.completenessCheck.root'));
+  });
+
+  it('empty or not a string leaves the default; a relative path starts at the map folder', () => {
+    const map = join(root, 'docs', 'maps', 'm.ditamap');
+    for (const unset of [undefined, '', '  ', 3]) assert.strictEqual(resolveCheckRoot(map, unset), undefined);
+    assert.strictEqual(resolveCheckRoot(map, '..'), join(root, 'docs'));
+    assert.strictEqual(resolveCheckRoot(map, root), root);
   });
 });

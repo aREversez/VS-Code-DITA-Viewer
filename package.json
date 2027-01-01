@@ -818,6 +818,7 @@
         "dita-viewer.completenessCheck.root": {
           "type": "string",
           "default": "",
+          "scope": "resource",
           "description": "%config.completenessRoot.description%"
         },
         "dita-viewer.updateReferencesOnRename": {

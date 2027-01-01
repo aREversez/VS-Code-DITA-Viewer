@@ -16,6 +16,8 @@ import {
   type CheckSetMap,
   type Issue,
 } from '@dita-viewer/core';
+import { resolveStoredPath } from '@dita-viewer/core/internal';
+import { nodePlatform } from '@dita-viewer/core/node';
 
 export interface CompletenessRunInput {
   /** The map to check, absolute. */
@@ -34,6 +36,12 @@ export interface CompletenessRunInput {
   root?: string;
   /** HEAD-style web probe; only called when the config turns includeRemote on. */
   checkRemote?: (url: string) => Promise<boolean>;
+}
+
+/** The `completenessCheck.root` setting as the runner's `root`: relative to the map's folder, unset when blank. */
+export function resolveCheckRoot(map: string, setting: unknown): string | undefined {
+  if (typeof setting !== 'string' || setting.trim() === '') return undefined;
+  return resolveStoredPath(nodePlatform.path, dirname(map), setting);
 }
 
 /** The findings of one completeness run, de-duplicated by core; the UI localizes and publishes them. */
