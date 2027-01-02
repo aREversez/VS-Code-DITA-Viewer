@@ -2,34 +2,7 @@
 
 ## Unreleased
 
-### Features
-
-- **Run dita-check from the editor.** **DITA: Run dita-check (the CI Check)** runs the installed `dita-check` and
-  lists its findings in the Problems panel at their lines, each labelled with the tool's version and the run time.
-  With maps listed in `dita-check.json` it makes the run CI makes (checks, DITAVALs, baseline); a map you choose
-  that is not listed is checked on its own. It reads saved files, uses the project's `node_modules` or a global
-  install (`dita-viewer.ditaCheck.path` names another), needs Node.js 20 or later and a trusted workspace, and
-  never downloads anything. Messages are in English. A file's findings are removed when it changes.
-- **Check for Completeness follows `dita-check.json`.** A map listed there with a DITAVAL is filtered by it when you
-  choose no DITAVAL yourself, and the summary says so. With no map open, the listed maps are offered. A
-  `dita-check.json` whose `maps` or `root` cannot be read stops the check. The other keys are not applied: the checks
-  run are still the ones in the settings.
-- **dita-mcp for agents.** In a VS Code version with MCP support, an installed `dita-mcp` is offered as a server for
-  each workspace folder, read-only and limited to the project root (`dita-check.json`'s root, which may lie outside
-  the workspace folder, or the workspace folder), in trusted workspaces only.
-
-### Fixes
-
-- **Run dita-check drops a stale run when `dita-check.json` changes.** The current run is cancelled and its report is
-  not published, instead of republishing findings computed from the old configuration. Its summary now counts info
-  findings, files refused outside the root, and DITAVAL-filtered runs.
-- **Node can be configured for dita-check and dita-mcp.** `dita-viewer.nodePath` names the Node.js 20+ executable
-  when GUI-launched VS Code does not inherit the shell's PATH.
-- **Check for Completeness can run unfiltered explicitly.** The new picker option and
-  `dita-viewer.completenessCheck.useConfigDitaval` setting let you turn off the `dita-check.json` DITAVAL fallback.
-- **Path containment respects Windows drives.** `isWithin` no longer treats a path on another drive as inside.
-
-## 1.1.0 (2027-01-01)
+## 1.1.0 (2027-01-02)
 
 ### Features
 
@@ -40,8 +13,26 @@
   The rules' shared contract and the deliberate differences (baseline, orphans, terminology, the read boundary, MCP
   paging, unsaved editor text, localized diagnostics) are documented in core's `CHECK-PARITY.md`.
 - **A project root for the completeness check.** A new setting `dita-viewer.completenessCheck.root` names the folder
-  below which file names are compared case-strictly; the default is the map's folder. It only scopes the case
-  comparison — the check still reads references outside it, unlike the build tools' read boundary.
+  below which file names are compared case-strictly; the default is the map's folder. It can be set per workspace
+  folder, so each folder of a multi-root workspace can name its own root. It only scopes the case comparison — the
+  check still reads references outside it, unlike the build tools' read boundary.
+- **Run dita-check from the editor.** **DITA: Run dita-check (the CI Check)** runs the installed `dita-check` and
+  lists its findings in the Problems panel at their lines, each labelled with the tool's version and the run time.
+  With maps listed in `dita-check.json` it makes the run CI makes (checks, DITAVALs, baseline); a map you choose
+  that is not listed is checked on its own. It reads saved files, uses the project's `node_modules` or a global
+  install (`dita-viewer.ditaCheck.path` names another), needs Node.js 20 or later and a trusted workspace, and
+  never downloads anything. `dita-check`'s messages are in English. A file's findings are removed when it changes.
+- **Check for Completeness follows `dita-check.json`.** A map listed there with a DITAVAL is filtered by it when you
+  choose no DITAVAL yourself, and the summary says so. With no map open, the listed maps are offered. A
+  `dita-check.json` whose `maps` or `root` cannot be read stops the check. The other keys are not applied: the checks
+  run are still the ones in the settings.
+- **dita-mcp for agents.** In a VS Code version with MCP support, an installed `dita-mcp` is offered as a server for
+  each workspace folder, read-only and limited to the project root (`dita-check.json`'s root, which may lie outside
+  the workspace folder, or the workspace folder), in trusted workspaces only.
+- **Node can be configured for dita-check and dita-mcp.** `dita-viewer.nodePath` names the Node.js 20+ executable
+  when GUI-launched VS Code does not inherit the shell's PATH.
+- **Check for Completeness can run unfiltered explicitly.** The new picker option and
+  `dita-viewer.completenessCheck.useConfigDitaval` setting let you turn off the `dita-check.json` DITAVAL fallback.
 
 ### Fixes
 
@@ -73,6 +64,11 @@
 - **A loop through a `conrefend` range is reported.** It repeated the range's first element instead.
 - **Terms that point at a glossary entry show the term.** An empty `<term keyref>` or `<abbreviated-form keyref>` whose key is a bare `<glossref>` showed the key's name in the preview. A term now shows the entry's `glossterm`; an abbreviated form shows its `glossAcronym`, or the `glossterm` when there is none. A key defined inside the entry's text is followed too, a `glossgroup` without a fragment reads its first entry, and a cycle stops at the key name.
 - **`keyref="key/elementid"` works in the preview.** The key was reported as undefined: its text was missing and a link led nowhere. **Check for Completeness** now also reports a missing element id when the key's `href` names no `#topic`.
+- **Run dita-check drops a stale run when `dita-check.json` changes.** The current run is cancelled and its report is
+  not published, instead of republishing findings computed from the old configuration. Its summary now counts info
+  findings, files refused outside the root, and DITAVAL-filtered runs.
+- **Path containment respects Windows drives.** A path on another drive is no longer treated as inside the root by
+  the `dita-check.json` root check and the dita-mcp root limit.
 
 ## 1.0.15 (2026-12-31)
 
