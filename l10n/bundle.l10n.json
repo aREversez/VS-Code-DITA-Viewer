@@ -496,5 +496,13 @@
   "Filter the export with a DITAVAL file?": "Filter the export with a DITAVAL file?",
   "The DITAVAL file excludes this whole topic.": "The DITAVAL file excludes this whole topic.",
   "Choose a map listed in dita-check.json": "Choose a map listed in dita-check.json",
-  "{0} (filtered by {1}, from dita-check.json)": "{0} (filtered by {1}, from dita-check.json)"
+  "{0} (filtered by {1}, from dita-check.json)": "{0} (filtered by {1}, from dita-check.json)",
+  "Choose the project to check": "Choose the project to check",
+  "Open a .ditamap file, or add a dita-check.json to the workspace folder.": "Open a .ditamap file, or add a dita-check.json to the workspace folder.",
+  "dita-check.json lists no maps. Open the .ditamap file to check.": "dita-check.json lists no maps. Open the .ditamap file to check.",
+  "dita-check is not installed. Add it to the project (npm install --save-dev dita-check), install it globally, or set dita-viewer.ditaCheck.path.": "dita-check is not installed. Add it to the project (npm install --save-dev dita-check), install it globally, or set dita-viewer.ditaCheck.path.",
+  "Node.js was not found on the PATH. dita-check needs Node.js 20 or later.": "Node.js was not found on the PATH. dita-check needs Node.js 20 or later.",
+  "Running dita-check {0}…": "Running dita-check {0}…",
+  "dita-check failed: {0}": "dita-check failed: {0}",
+  "dita-check {0}: {1} error(s), {2} warning(s), {3} in the baseline.": "dita-check {0}: {1} error(s), {2} warning(s), {3} in the baseline."
 }

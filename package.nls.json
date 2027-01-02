@@ -1,7 +1,7 @@
 {
   "extension.description": "DITA reading view for VS Code - renders .dita files as formatted read-only preview",
   "capabilities.virtualWorkspaces.description": "DITA Viewer reads maps, topics and media from the local file system, so previews and checks do not work in virtual workspaces.",
-  "capabilities.untrustedWorkspaces.description": "Reading views, the Map Navigator and the checks keep working; commands that start external programs (DITA-OT Transform, Open in Oxygen, Compare with Git Version) need a trusted workspace.",
+  "capabilities.untrustedWorkspaces.description": "Reading views, the Map Navigator and the checks keep working; commands that start external programs (DITA-OT Transform, Open in Oxygen, Compare with Git Version, Run dita-check) need a trusted workspace.",
   "command.showRendered.title": "Open DITA Reading View",
   "command.showSource.title": "Back to DITA Source",
   "command.showMapRendered.title": "Open DITA Map Reading View",
@@ -58,5 +58,7 @@
     "command.fixBrokenReferences.title": "DITA: Fix Broken References…",
   "config.updateReferencesOnRename.description": "Control whether href and conref references are automatically updated when DITA files are renamed or moved.",
   "config.updateReferencesOnRename.always": "Always update references automatically",
-  "config.updateReferencesOnRename.never": "Never update references"
+  "config.updateReferencesOnRename.never": "Never update references",
+  "command.runDitaCheck.title": "DITA: Run dita-check (the CI Check)",
+  "config.ditaCheckPath.description": "The installed dita-check to run: its package folder, its script or the command, as an absolute path. Empty: the project's node_modules, then the PATH. Nothing is downloaded."
 }

@@ -4,6 +4,12 @@
 
 ### Features
 
+- **Run dita-check from the editor.** **DITA: Run dita-check (the CI Check)** runs the installed `dita-check` and
+  lists its findings in the Problems panel at their lines, each labelled with the tool's version and the run time.
+  With maps listed in `dita-check.json` it makes the run CI makes (checks, DITAVALs, baseline); a map you choose
+  that is not listed is checked on its own. It reads saved files, uses the project's `node_modules` or a global
+  install (`dita-viewer.ditaCheck.path` names another), needs Node.js 20 or later and a trusted workspace, and
+  never downloads anything. Messages are in English. A file's findings are removed when it changes.
 - **Check for Completeness follows `dita-check.json`.** A map listed there with a DITAVAL is filtered by it when you
   choose no DITAVAL yourself, and the summary says so. With no map open, the listed maps are offered. A
   `dita-check.json` whose `maps` or `root` cannot be read stops the check. The other keys are not applied: the checks

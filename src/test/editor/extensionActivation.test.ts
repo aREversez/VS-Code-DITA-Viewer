@@ -140,6 +140,7 @@ const EXPECTED_COMMANDS: string[] = [
   'ditaViewer.findUnreferencedResources',
   'ditaViewer.clearMapCheckResults',
   'ditaViewer.validateMapCompleteness',
+  'ditaViewer.runDitaCheck',
   'ditaViewer.exportHtml',
   'ditaViewer.compareWithGit',
   'ditaViewer.showRenderedDiffFromSource',
@@ -198,6 +199,10 @@ const EXPECTED_REGISTRATIONS: string[] = [
   'vscode.workspace.onDidSaveTextDocument',
   'vscode.commands.registerCommand',
   'vscode.commands.registerCommand',
+  'vscode.commands.registerCommand',
+  // Run dita-check: its watcher, the edit listener and the command.
+  'vscode.workspace.createFileSystemWatcher',
+  'vscode.workspace.onDidChangeTextDocument',
   'vscode.commands.registerCommand',
   'vscode.commands.registerCommand',
   'vscode.commands.registerCommand',

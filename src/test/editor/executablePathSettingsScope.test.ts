@@ -15,7 +15,7 @@ const pkg = JSON.parse(readFileSync(join(repoRoot, 'package.json'), 'utf8'));
 const props = pkg.contributes.configuration.properties as Record<string, { scope?: string }>;
 
 describe('settings that name an executable', () => {
-  for (const key of ['dita-viewer.ditaOtPath', 'dita-viewer.oxygenPath']) {
+  for (const key of ['dita-viewer.ditaOtPath', 'dita-viewer.oxygenPath', 'dita-viewer.ditaCheck.path']) {
     it(`${key} is machine-scoped so a workspace cannot set it`, () => {
       assert.ok(props[key], `${key} must be contributed`);
       assert.strictEqual(props[key].scope, 'machine');

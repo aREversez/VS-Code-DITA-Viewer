@@ -496,5 +496,13 @@
   "Filter the export with a DITAVAL file?": "是否使用 DITAVAL 文件过滤导出内容？",
   "The DITAVAL file excludes this whole topic.": "DITAVAL 文件排除了整个主题。",
   "Choose a map listed in dita-check.json": "选择 dita-check.json 中列出的 Map",
-  "{0} (filtered by {1}, from dita-check.json)": "{0}（按 dita-check.json 中的 {1} 过滤）"
+  "{0} (filtered by {1}, from dita-check.json)": "{0}（按 dita-check.json 中的 {1} 过滤）",
+  "Choose the project to check": "选择要检查的项目",
+  "Open a .ditamap file, or add a dita-check.json to the workspace folder.": "请打开一个 .ditamap 文件，或在工作区文件夹中添加 dita-check.json。",
+  "dita-check.json lists no maps. Open the .ditamap file to check.": "dita-check.json 没有列出任何 Map。请打开要检查的 .ditamap 文件。",
+  "dita-check is not installed. Add it to the project (npm install --save-dev dita-check), install it globally, or set dita-viewer.ditaCheck.path.": "未安装 dita-check。请将它添加到项目（npm install --save-dev dita-check）、全局安装，或设置 dita-viewer.ditaCheck.path。",
+  "Node.js was not found on the PATH. dita-check needs Node.js 20 or later.": "在 PATH 中找不到 Node.js。dita-check 需要 Node.js 20 或更高版本。",
+  "Running dita-check {0}…": "正在运行 dita-check {0}…",
+  "dita-check failed: {0}": "dita-check 运行失败：{0}",
+  "dita-check {0}: {1} error(s), {2} warning(s), {3} in the baseline.": "dita-check {0}：{1} 个错误，{2} 个警告，基线中 {3} 个。"
 }

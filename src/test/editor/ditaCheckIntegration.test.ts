@@ -1,10 +1,13 @@
-// Editor integration with the command-line tools: dita-check.json.
+// Editor integration with the command-line tools: dita-check.json, the installed tool, its report.
 
 import * as assert from 'assert';
-import { mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'fs';
+import { chmodSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, symlinkSync, writeFileSync } from 'fs';
 import { tmpdir } from 'os';
-import { dirname, join } from 'path';
+import { delimiter, dirname, join, relative } from 'path';
 import { ditavalForMap, findConfigFile, parseConfig } from '../../editor/ditaCheckConfig';
+import { checkInvocation, parseReport, runCheck } from '../../editor/ditaCheckRun';
+import { locateTool } from '../../editor/ditaToolLocator';
+import { isExecutionCommandAllowed } from '../../editor/workspaceTrust';
 
 let tmp: string;
 const write = (rel: string, text: string): string => {
@@ -13,6 +16,12 @@ const write = (rel: string, text: string): string => {
   writeFileSync(file, text);
   return file;
 };
+/** A package as npm installs it. */
+const install = (modules: string, name: string, script = ''): string => {
+  write(join(modules, name, 'package.json'), JSON.stringify({ name, version: '9.8.7', bin: { [name]: './dist/cli.js' } }));
+  return write(join(modules, name, 'dist', 'cli.js'), script);
+};
+
 beforeEach(() => {
   tmp = realpathSync(mkdtempSync(join(tmpdir(), 'dita-integration-')));
 });
@@ -56,9 +65,98 @@ describe('dita-check.json as the editor reads it', () => {
   });
 });
 
+describe('finding an installed tool', () => {
+  it('takes the project copy, and nothing above the stop folder', () => {
+    const script = install('ws/node_modules', 'dita-check');
+    const found = locateTool('dita-check', { startDir: join(tmp, 'ws', 'docs'), stopDir: join(tmp, 'ws'), env: {} });
+    assert.deepStrictEqual(found, { script, version: '9.8.7' });
+    assert.strictEqual(locateTool('dita-check', { startDir: join(tmp, 'ws', 'docs'), stopDir: join(tmp, 'ws', 'docs'), env: {} }), undefined);
+  });
+
+  it('follows a global command on PATH, as npm links it here or writes it on Windows', () => {
+    const script = install('global/lib/node_modules', 'dita-check');
+    mkdirSync(join(tmp, 'global', 'bin'), { recursive: true });
+    symlinkSync(script, join(tmp, 'global', 'bin', 'dita-check'));
+    chmodSync(script, 0o755);
+    const posix = locateTool('dita-check', { startDir: tmp, env: { PATH: join(tmp, 'global', 'bin') }, platform: 'linux' });
+    assert.strictEqual(posix?.script, script);
+
+    const winScript = install('npm/node_modules', 'dita-check');
+    write('npm/dita-check.cmd', '@echo off');
+    const windows = locateTool('dita-check', { startDir: tmp, env: { Path: join(tmp, 'npm') }, platform: 'win32' });
+    assert.strictEqual(windows?.script, winScript);
+  });
+
+  it('uses the setting alone when it is set, and ignores relative paths', () => {
+    install('ws/node_modules', 'dita-check');
+    const other = install('other', 'dita-check');
+    const at = (explicit: string) => locateTool('dita-check', { startDir: join(tmp, 'ws'), explicit, env: {} })?.script;
+    assert.strictEqual(at(join(tmp, 'other', 'dita-check')), other);
+    assert.strictEqual(at(other), other);
+    assert.strictEqual(at(join(tmp, 'missing')), undefined);
+    assert.strictEqual(at('other/dita-check'), undefined);
+    // A PATH entry that is read against the current directory, which could be the workspace.
+    const script = install('global/lib/node_modules', 'dita-check');
+    mkdirSync(join(tmp, 'global', 'bin'), { recursive: true });
+    symlinkSync(script, join(tmp, 'global', 'bin', 'dita-check'));
+    const env = { PATH: [relative(process.cwd(), join(tmp, 'global', 'bin')), ''].join(delimiter) };
+    assert.strictEqual(locateTool('dita-check', { startDir: tmp, env, platform: 'linux' }), undefined);
+  });
+});
+
+describe('running dita-check', () => {
+  it('passes the root it reads paths against, and the map only when the config lists none', () => {
+    const map = write('repo/docs/a.ditamap', '');
+    mkdirSync(join(tmp, 'repo', '.git'));
+    assert.deepStrictEqual(checkInvocation(undefined, map, tmp), { args: ['--json', '--root', join(tmp, 'repo'), '--', map], cwd: tmp, root: join(tmp, 'repo') });
+
+    const file = join(tmp, 'repo', 'dita-check.json');
+    const listed = parseConfig('{"maps":["docs/a.ditamap"]}', file);
+    assert.deepStrictEqual(checkInvocation(listed, map, tmp)?.args, ['--json', '--config', file, '--root', join(tmp, 'repo')]);
+    assert.deepStrictEqual(checkInvocation(parseConfig('{"root":"docs"}', file), map, tmp)?.args, ['--json', '--config', file, '--root', join(tmp, 'repo', 'docs'), '--', map]);
+    assert.strictEqual(checkInvocation(parseConfig('{}', file), undefined, tmp), undefined);
+  });
+
+  it('checks a map the config does not list on its own', () => {
+    const config = parseConfig('{"maps":["a.ditamap"]}', join(tmp, 'dita-check.json'));
+    const other = join(tmp, 'b.ditamap');
+    assert.deepStrictEqual(checkInvocation(config, other, tmp, true)?.args.slice(-2), ['--', other]);
+    assert.ok(!checkInvocation(config, join(tmp, 'a.ditamap'), tmp, true)?.args.includes('--'));
+  });
+
+  it('resolves the report against the root', () => {
+    const report = parseReport('{"findings":[{"file":"docs/a.dita","line":3,"severity":"error","category":"c","message":"m"}],"baseline":{"known":2}}', tmp);
+    assert.strictEqual(report.findings[0].file, join(tmp, 'docs', 'a.dita'));
+    assert.strictEqual(report.known, 2);
+    assert.throws(() => parseReport('{"findings":[{}]}', tmp));
+    assert.throws(() => parseReport('{}', tmp));
+  });
+
+  const run = (script: string) => runCheck(process.execPath, script, { args: [], cwd: tmp, root: tmp }).result;
+
+  it('reads a report from exit 1, and fails with stderr otherwise', async () => {
+    const found = write('found.js', 'process.stdout.write(\'{"findings":[]}\'); process.exitCode = 1;');
+    assert.deepStrictEqual(await run(found), { findings: [], known: 0 });
+    await assert.rejects(run(write('refused.js', 'console.error("no such map"); process.exitCode = 2;')), /^Error: no such map$/);
+    await assert.rejects(run(write('crash.js', 'throw new Error("boom");')), /boom/);
+  });
+});
+
 // The UI modules import `vscode`, so the wiring is asserted on source text, as mapCheckWiring.test.ts does.
-describe('Validate and dita-check.json wiring', () => {
+describe('dita-check command wiring', () => {
   const source = (name: string): string => readFileSync(join(__dirname, '..', '..', '..', 'src', 'editor', name), 'utf8');
+
+  it('asks for workspace trust before anything runs', () => {
+    assert.strictEqual(isExecutionCommandAllowed('ditaViewer.runDitaCheck', false), false);
+    const ui = source('ditaCheckUi.ts');
+    assert.ok(ui.indexOf('ensureCommandAllowed(RUN_CMD)') < ui.indexOf('await runDitaCheck('));
+  });
+
+  it('drops a changed file\'s findings, and all of them with the config', () => {
+    const ui = source('ditaCheckUi.ts');
+    assert.ok(ui.includes('diagnostics?.delete(uri)') && ui.includes('CONFIG_FILE_NAME) diagnostics?.clear()'));
+    assert.ok(ui.includes('watcher.onDidChange(fileChanged)') && ui.includes('onDidChangeTextDocument'));
+  });
 
   it('Validate applies the config\'s DITAVAL when none was chosen, and says so', () => {
     const ui = source('completenessCheckUi.ts');
