@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+### Fixes
+
+- **A created `dita-check.json` or DITA file is noticed.** The `dita-check` watcher listened for changes and deletions
+  but not creations: creating `dita-check.json` during a run did not cancel it, so findings from the old config could
+  still be published, and creating a file reported missing left its diagnostic in the Problems panel.
+
 ## 1.1.0 (2027-01-02)
 
 ### Features

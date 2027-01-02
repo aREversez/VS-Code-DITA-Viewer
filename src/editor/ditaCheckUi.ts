@@ -195,6 +195,7 @@ export function registerDitaCheckCommand(context: vscode.ExtensionContext, deps:
   const watcher = vscode.workspace.createFileSystemWatcher('**/*');
   context.subscriptions.push(
     watcher,
+    watcher.onDidCreate(fileChanged),
     watcher.onDidChange(fileChanged),
     watcher.onDidDelete(fileChanged),
     vscode.workspace.onDidChangeTextDocument((e) => {

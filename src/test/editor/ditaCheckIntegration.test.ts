@@ -1,9 +1,11 @@
 // Editor integration with the command-line tools: dita-check.json, the installed tool, its report, dita-mcp.
 
 import * as assert from 'assert';
-import { chmodSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, symlinkSync, writeFileSync } from 'fs';
+import * as esbuild from 'esbuild';
+import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, symlinkSync, writeFileSync } from 'fs';
+import Module = require('module');
 import { tmpdir } from 'os';
-import { delimiter, dirname, join } from 'path';
+import { delimiter, dirname, join, resolve } from 'path';
 import { ditavalForMap, findConfigFile, isWithin, parseConfig } from '../../editor/ditaCheckConfig';
 import { checkInvocation, parseReport, runCheck } from '../../editor/ditaCheckRun';
 import { mcpServerSpec } from '../../editor/ditaMcpServer';
@@ -199,7 +201,9 @@ describe('dita-check command wiring', () => {
     const changed = ui.slice(ui.indexOf('function fileChanged'), ui.indexOf('interface Target'));
     assert.ok(changed.includes('diagnostics?.delete(uri)') && changed.includes('basename(uri.fsPath) === CONFIG_FILE_NAME'));
     assert.ok(changed.includes('configVersion++') && changed.includes('cancelRunning?.()') && changed.includes('diagnostics?.clear()'));
-    assert.ok(ui.includes('watcher.onDidChange(fileChanged)') && ui.includes('onDidChangeTextDocument'));
+    assert.ok(
+      ui.includes('watcher.onDidCreate(fileChanged)') && ui.includes('watcher.onDidChange(fileChanged)') && ui.includes('onDidChangeTextDocument'),
+    );
   });
 
   it('Validate applies the config\'s DITAVAL when none was chosen, and offers an explicit unfiltered run', () => {
@@ -207,6 +211,190 @@ describe('dita-check command wiring', () => {
     assert.ok(ui.includes('if (ditavalFiles.length === 0 && readUseConfigDitaval()) fromConfig = configDitaval(map);'));
     assert.ok(ui.includes("it('useConfigDitaval'") && ui.includes("updateSetting(SETTINGS, 'useConfigDitaval'"));
     assert.ok(ui.includes('announce(map, issues, fromConfig)') && ui.includes('from dita-check.json'));
+  });
+});
+
+// The file-lifecycle wiring of the command, with the vscode API replaced by a fake that records the watcher's
+// listeners and the Problems panel. The UI module imports `vscode`, so it is bundled and loaded against the fake,
+// as reverseSyncWiring.test.ts does.
+describe('dita-check command file events (vscode faked)', function () {
+  this.timeout(30000);
+
+  type FakeUri = { scheme: string; fsPath: string; path: string; toString(): string };
+  const uriOf = (fsPath: string): FakeUri => ({ scheme: 'file', fsPath, path: fsPath, toString: () => `file://${fsPath}` });
+  const sleep = (ms: number): Promise<void> => new Promise((r) => setTimeout(r, ms));
+
+  function fakeVscode(folder: string) {
+    const workspaceFolders = [{ uri: uriOf(folder), name: 'ws', index: 0 }];
+    const world = {
+      diagnostics: new Map<string, unknown[]>(),
+      setCalls: 0,
+      createListeners: [] as Array<(uri: FakeUri) => void>,
+      changeListeners: [] as Array<(uri: FakeUri) => void>,
+      deleteListeners: [] as Array<(uri: FakeUri) => void>,
+      command: undefined as ((arg?: unknown) => Promise<void>) | undefined,
+    };
+    const disposable = () => ({ dispose: () => undefined });
+    const anything = (): unknown => new Proxy(function () {}, {
+      get: (_t, prop) => (prop === 'then' || typeof prop === 'symbol' ? undefined : anything()),
+      apply: () => anything(),
+      construct: () => anything() as object,
+    });
+    const withFallback = (own: object): unknown => new Proxy(own, {
+      get: (t, prop) => (prop in t || typeof prop === 'symbol' || prop === 'then' ? (t as Record<string | symbol, unknown>)[prop] : anything()),
+    });
+    const Uri = ((): void => undefined) as unknown as { (): void; file: (p: string) => FakeUri };
+    Uri.file = uriOf;
+    const api: Record<string, unknown> = {
+      __esModule: true,
+      Uri,
+      l10n: { t: (m: string) => m },
+      env: withFallback({ language: 'en' }),
+      Range: class { constructor(...args: unknown[]) { void args; } },
+      Diagnostic: class {
+        source = '';
+        code: unknown;
+        constructor(...args: unknown[]) { void args; }
+      },
+      window: withFallback({
+        activeTextEditor: undefined,
+        tabGroups: { activeTabGroup: { activeTab: undefined } },
+        withProgress: (_options: unknown, task: (progress: unknown, token: unknown) => Promise<void>) =>
+          task({}, { onCancellationRequested: () => disposable() }),
+        showErrorMessage: () => Promise.resolve(undefined),
+        showWarningMessage: () => Promise.resolve(undefined),
+        showInformationMessage: () => Promise.resolve(undefined),
+      }),
+      workspace: withFallback({
+        workspaceFolders,
+        isTrusted: true,
+        getWorkspaceFolder: () => workspaceFolders[0],
+        getConfiguration: (section: string) => ({
+          get: (key: string, d?: unknown) => (section === 'dita-viewer' && key === 'nodePath' ? process.execPath : d),
+        }),
+        createFileSystemWatcher: () => ({
+          onDidCreate: (fn: (uri: FakeUri) => void) => { world.createListeners.push(fn); return disposable(); },
+          onDidChange: (fn: (uri: FakeUri) => void) => { world.changeListeners.push(fn); return disposable(); },
+          onDidDelete: (fn: (uri: FakeUri) => void) => { world.deleteListeners.push(fn); return disposable(); },
+          dispose: () => undefined,
+        }),
+        onDidChangeTextDocument: () => disposable(),
+      }),
+      commands: withFallback({
+        registerCommand: (_id: string, fn: (arg?: unknown) => Promise<void>) => {
+          world.command = fn;
+          return disposable();
+        },
+        executeCommand: () => Promise.resolve(),
+      }),
+      languages: withFallback({
+        createDiagnosticCollection: () => ({
+          clear: () => world.diagnostics.clear(),
+          set: (uri: FakeUri, list: unknown[]) => {
+            world.setCalls++;
+            world.diagnostics.set(uri.fsPath, list);
+          },
+          delete: (uri: FakeUri) => world.diagnostics.delete(uri.fsPath),
+          dispose: () => world.diagnostics.clear(),
+        }),
+      }),
+    };
+    const rest = new Proxy(Object.create(null) as object, { get: (_t, prop) => (typeof prop === 'symbol' ? undefined : anything()) });
+    return { world, stub: Object.setPrototypeOf(api, rest) as object };
+  }
+
+  async function loadUi(stub: unknown): Promise<Record<string, unknown>> {
+    const out = join(tmpdir(), `dita-check-ui-${process.pid}-${Math.random().toString(36).slice(2)}.cjs`);
+    await esbuild.build({
+      entryPoints: [resolve(__dirname, '..', '..', '..', 'src', 'editor', 'ditaCheckUi.ts')],
+      outfile: out,
+      bundle: true,
+      format: 'cjs',
+      platform: 'node',
+      external: ['vscode'],
+      logLevel: 'silent',
+    });
+    const loader = Module as unknown as { _load: (request: string, ...rest: unknown[]) => unknown };
+    const realLoad = loader._load;
+    loader._load = (request: string, ...rest: unknown[]) => (request === 'vscode' ? stub : realLoad.call(Module, request, ...rest));
+    try {
+      return require(out) as Record<string, unknown>;
+    } finally {
+      loader._load = realLoad;
+      rmSync(out, { force: true });
+    }
+  }
+
+  const report = JSON.stringify({
+    findings: [{ file: 'docs/missing.dita', line: 3, severity: 'error', category: 'validation', message: 'Reference not found' }],
+  });
+  /** A fake dita-check: writes a finding; with a gate it announces its start and waits for the gate file. */
+  const checkScript = (gate?: string, started?: string): string =>
+    [
+      "const fs = require('fs');",
+      started ? `fs.writeFileSync(${JSON.stringify(started)}, '');` : '',
+      `const report = ${JSON.stringify(report)};`,
+      gate
+        ? `const wait = () => { if (!fs.existsSync(${JSON.stringify(gate)})) return setTimeout(wait, 10); process.stdout.write(report); }; wait();`
+        : 'process.stdout.write(report);',
+    ].join('\n');
+
+  interface Fixture {
+    folder: string;
+    config: string;
+    missing: string;
+    world: ReturnType<typeof fakeVscode>['world'];
+    create(uri: FakeUri): void;
+    run(): Promise<void>;
+  }
+
+  async function withUi(scriptText: string, use: (fx: Fixture) => Promise<void>): Promise<void> {
+    const folder = join(tmp, 'ws');
+    const config = write('ws/dita-check.json', JSON.stringify({ maps: ['m.ditamap'], root: '.' }));
+    write('ws/m.ditamap', '<map><title>M</title></map>');
+    install('ws/node_modules', 'dita-check', scriptText);
+    const { world, stub } = fakeVscode(folder);
+    const loaded = await loadUi(stub);
+    const subscriptions: Array<{ dispose(): void }> = [];
+    (loaded.registerDitaCheckCommand as (c: unknown, deps: unknown) => void)({ subscriptions }, { currentTreeMap: () => undefined });
+    try {
+      assert.strictEqual(world.createListeners.length, 1, 'the watcher listens for created files');
+      await use({
+        folder,
+        config,
+        missing: join(folder, 'docs', 'missing.dita'),
+        world,
+        create: (uri) => world.createListeners[0](uri),
+        run: () => world.command!(undefined),
+      });
+    } finally {
+      for (const s of subscriptions) s.dispose();
+    }
+  }
+
+  it('discards a run that read the old config when dita-check.json is created during it', async () => {
+    const gate = join(tmp, 'gate');
+    const started = join(tmp, 'started');
+    await withUi(checkScript(gate, started), async (fx) => {
+      const running = fx.run();
+      for (let i = 0; i < 500 && !existsSync(started); i++) await sleep(10);
+      assert.ok(existsSync(started), 'the fake dita-check started');
+      fx.create(uriOf(fx.config));
+      writeFileSync(gate, '');
+      await running;
+      assert.strictEqual(fx.world.setCalls, 0, 'the run reading the old config published nothing');
+      assert.strictEqual(fx.world.diagnostics.size, 0);
+    });
+  });
+
+  it('drops a missing file\'s finding when the file is created', async () => {
+    await withUi(checkScript(), async (fx) => {
+      await fx.run();
+      assert.strictEqual(fx.world.setCalls, 1);
+      assert.ok(fx.world.diagnostics.has(fx.missing), 'the finding is in the Problems panel');
+      fx.create(uriOf(fx.missing));
+      assert.ok(!fx.world.diagnostics.has(fx.missing), 'creating the file removes its finding');
+    });
   });
 });
 
