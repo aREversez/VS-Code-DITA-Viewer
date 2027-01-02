@@ -1,6 +1,6 @@
 {
   "name": "@dita-viewer/core",
-  "version": "1.11.0",
+  "version": "1.13.0",
   "description": "Host-agnostic DITA engine: parsing, key and reference resolution, conditional processing, diagnostics, project analysis and HTML rendering. Shared by the VS Code DITA Viewer and obsidian-dita.",
   "keywords": [
     "dita",
@@ -51,7 +51,8 @@
       "default": "./dist/node/index.js"
     },
     "./styles/dita-content.css": "./styles/dita-content.css",
-    "./styles/TOKENS.md": "./styles/TOKENS.md"
+    "./styles/TOKENS.md": "./styles/TOKENS.md",
+    "./fixtures/rule-parity/*": "./fixtures/rule-parity/*"
   },
   "typesVersions": {
     "*": {
@@ -65,8 +66,10 @@
     "dist",
     "dist-esm",
     "styles",
+    "fixtures",
     "COVERAGE.md",
     "CHANGELOG.md",
+    "CHECK-PARITY.md",
     "!dist/**/*.map"
   ],
   "scripts": {

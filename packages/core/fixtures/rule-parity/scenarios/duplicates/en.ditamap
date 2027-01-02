@@ -1,0 +1,6 @@
+<!DOCTYPE map PUBLIC "-//OASIS//DTD DITA Map//EN" "map.dtd">
+<map id="en">
+  <title>English</title>
+  <keydef keys="k" href="one.dita"/>
+  <topicref href="one.dita"/>
+</map>

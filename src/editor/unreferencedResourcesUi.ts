@@ -40,6 +40,7 @@ import {
   referencedPaths,
 } from '@dita-viewer/core/internal';
 import { clearCompletenessResults } from './completenessCheckUi';
+import { clearDitaCheckResults } from './ditaCheckUi';
 import {
   MapCheckDeps,
   PickManyItem,
@@ -308,6 +309,7 @@ export function registerUnreferencedResourcesCommand(context: vscode.ExtensionCo
     vscode.commands.registerCommand('ditaViewer.clearMapCheckResults', () => {
       clearUnreferencedResults();
       clearCompletenessResults();
+      clearDitaCheckResults();
     }),
     new vscode.Disposable(() => {
       collection?.dispose();

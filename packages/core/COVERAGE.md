@@ -8,7 +8,7 @@ Statuses: **supported** (a passing test pins it), **partial** (works for the com
 **unsupported** (not done; stated whether it is planned), **unverified** (not yet probed; the step that will probe it; none is left),
 **out of scope** (decided not to do).
 
-Measured at core 1.11.0. Tests are under `packages/core/test/`; the probes written for this table are in
+Measured at core 1.12.0. Tests are under `packages/core/test/`; the probes written for this table are in
 `coverage/referenceResolution.test.ts`, where a skipped test states the behaviour DITA 1.3 asks for and the step
 that switches it on (none is left).
 
@@ -21,8 +21,9 @@ that switches it on (none is left).
 | `xref` + `keyref`, no content, key with no text | supported | The link text is the target topic's title, or the href when the target has none, as for a direct `href`. A key with no `href` and no text stays an unresolved reference. | `coverage/referenceResolution`: "with no content and no key text" |
 | `xref` + `keyref` to a key with no `href` and no `linktext` | supported | Rendered as an unresolved keyref, marked. | `coverage/referenceResolution` |
 | `image` + `keyref` to a key that defines an `href` | supported | The key's href is rebased from the defining map to the topic; an `href` on the image wins. An empty image (no text, no `<alt>`, no `@alt`) takes the key's text as alt text (DITA 1.3 §2.3.4.9). Detail: the text is the key's keyword, linktext, navtitle or shortdesc in that order, as everywhere in core; the spec names linktext for an image. | `coverage/referenceResolution`: "keyref on image" |
+| `<term>` / `<abbreviated-form>` with `keyref` to a glossary entry | partial | An empty element reads its text from the entry its key names when the key defines no text of its own (a bare `<glossref>`): `<term>` the `glossterm`, `<abbreviated-form>` the `glossAcronym` else the `glossterm`; the element's own content and the key's own text win. A glossgroup is read as its first entry, a keyref inside the entry's text follows another entry (cycles stop), the entry is recorded as a dependency, and CJK/Latin spacing uses the text shown. Always the short form: the introductory `glossSurfaceForm` is not chosen because a topic is read on its own. Titles in headings and link text read the entry too. Not covered: labels a host builds from a plain key map (they show the key's name). A `conref` or `conkeyref` inside the entry's term is followed, including a chain whose target itself carries a reference (a chain that loops back on itself stops). | `glossaryKeyref.test.ts`, `glossaryReuse.test.ts` |
 | `conref` (element, same or other file) | supported | | `render/renderer.test.ts`, `editor/renderContext.test.ts` |
-| `conref` + `conrefend` (range of siblings) | supported | Same parent only (the restriction is documented in `editor/refResolvers.ts`). | `coverage/referenceResolution` |
+| `conref` / `conkeyref` + `conrefend` (range of siblings) | supported | Same parent only (the restriction is documented in `editor/refResolvers.ts`). With `conkeyref`, the key's target stands in for the file and topic part of `conrefend`. A member that leads back to a range holding it is a cycle. `conrefRangeKeys.test.ts`. | `coverage/referenceResolution` |
 | `conkeyref` | supported | A resolvable `conkeyref` wins over a co-located `conref`; cycles terminate. | `editor/conkeyrefRender.test.ts` |
 | `conref` / `conkeyref` chains | supported | Followed hop by hop, each hop's own file deciding its relative paths; cycles terminate. | `editor/conkeyrefRender.test.ts` ("cycles") |
 | `conref`, `conkeyref`, `conrefend`, `keyref` as a resolved tree (`resolveTopicXml`) | supported | For hosts that read text. Each node keeps its own file and range; unfilled references are listed. Generated text (note labels, link text taken from a target) is not added. | `resolveTopic.test.ts` |

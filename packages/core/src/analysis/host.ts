@@ -29,6 +29,12 @@ export interface AnalysisHost {
    * tell (unreadable, or no access to bytes). Optional; without it that check reports nothing.
    */
   isUtf8?(absPath: string): Promise<boolean | undefined>;
+  /**
+   * The raw bytes of a file, or undefined when the host cannot give them. Optional; the shared check runner
+   * uses it to decode a file that starts with a UTF-16 byte order mark, which every XML parser must read.
+   * Only consulted after `readFile` succeeded, so a read boundary has had its say first.
+   */
+  readBytes?(absPath: string): Promise<Uint8Array | undefined>;
   /** Polled between files; returning true stops the work early. */
   cancelled?(): boolean;
   /** Told about non-fatal problems (src/warnings.ts); without it they are dropped. */
@@ -90,6 +96,15 @@ export function analysisHostFromFileSystem(
         return true;
       } catch {
         return false;
+      }
+    },
+    readBytes: async (p) => {
+      const size = fs.stat(p)?.size;
+      if (size === undefined) return undefined;
+      try {
+        return fs.readHead(p, size);
+      } catch {
+        return undefined;
       }
     },
     cancelled: options.cancelled,

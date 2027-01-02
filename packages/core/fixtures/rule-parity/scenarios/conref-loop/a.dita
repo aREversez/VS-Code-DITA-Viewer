@@ -1,0 +1,7 @@
+<!DOCTYPE topic PUBLIC "-//OASIS//DTD DITA Topic//EN" "topic.dtd">
+<topic id="a">
+  <title>Topic a</title>
+  <body>
+    <p id="pa" conkeyref="bk/pb"/>
+  </body>
+</topic>

@@ -13,6 +13,8 @@
  *   oxygenLauncher.ts. mapExplorer.openWithOxygen delegates to this id,
  *   so gating it gates both entry points.
  * - compareWithGit runs `git` through execFile -- see ditaGitUtils.ts.
+ * - runDitaCheck runs an installed dita-check with node -- see ditaCheckUi.ts.
+ *   dita-mcp is offered to agents under the same condition (ditaMcpRegistration.ts).
  *
  * Export, previews, the Map Navigator and the checks only read files and
  * stay available; cssDirectory / templatesDirectory / customCss point at
@@ -22,6 +24,7 @@ export const EXECUTION_GATED_COMMANDS: readonly string[] = [
   'ditaViewer.transformWithDitaOt',
   'ditaViewer.openWithOxygen',
   'ditaViewer.compareWithGit',
+  'ditaViewer.runDitaCheck',
 ];
 
 /** Whether `commandId` may run given the workspace's trust state. */

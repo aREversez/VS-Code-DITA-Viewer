@@ -2,7 +2,7 @@
   "name": "dita-viewer",
   "displayName": "DITA Viewer",
   "description": "%extension.description%",
-  "version": "1.0.15",
+  "version": "1.1.0",
   "publisher": "aREversez",
   "license": "MIT",
   "repository": {
@@ -51,6 +51,12 @@
   "main": "./dist/extension.js",
   "l10n": "./l10n",
   "contributes": {
+    "mcpServerDefinitionProviders": [
+      {
+        "id": "ditaViewer.ditaMcp",
+        "label": "dita-mcp"
+      }
+    ],
     "languages": [
       {
         "id": "dita",
@@ -245,6 +251,11 @@
         "command": "ditaViewer.mapExplorer.validateCompleteness",
         "title": "%command.mapExplorerValidateCompleteness.title%",
         "icon": "$(checklist)"
+      },
+      {
+        "command": "ditaViewer.runDitaCheck",
+        "title": "%command.runDitaCheck.title%",
+        "icon": "$(beaker)"
       },
       {
         "command": "ditaViewer.clearMapCheckResults",
@@ -532,6 +543,11 @@
           "command": "ditaViewer.validateMapCompleteness",
           "when": "resourceExtname == .ditamap",
           "group": "4_check@2"
+        },
+        {
+          "command": "ditaViewer.runDitaCheck",
+          "when": "resourceExtname == .ditamap",
+          "group": "4_check@4"
         }
       ],
       "explorer/context": [
@@ -574,6 +590,11 @@
           "command": "ditaViewer.validateMapCompleteness",
           "when": "resourceExtname == .ditamap",
           "group": "3_check@2"
+        },
+        {
+          "command": "ditaViewer.runDitaCheck",
+          "when": "resourceExtname == .ditamap",
+          "group": "3_check@4"
         },
         {
           "command": "ditaViewer.fixBrokenReferences",
@@ -814,6 +835,35 @@
           },
           "default": [],
           "description": "%config.completenessDitavalFiles.description%"
+        },
+        "dita-viewer.completenessCheck.root": {
+          "type": "string",
+          "default": "",
+          "scope": "resource",
+          "description": "%config.completenessRoot.description%"
+        },
+        "dita-viewer.completenessCheck.useConfigDitaval": {
+          "type": "boolean",
+          "default": true,
+          "description": "%config.completenessUseConfigDitaval.description%"
+        },
+        "dita-viewer.nodePath": {
+          "type": "string",
+          "default": "",
+          "scope": "machine",
+          "description": "%config.nodePath.description%"
+        },
+        "dita-viewer.ditaCheck.path": {
+          "type": "string",
+          "default": "",
+          "scope": "machine",
+          "description": "%config.ditaCheckPath.description%"
+        },
+        "dita-viewer.ditaMcp.path": {
+          "type": "string",
+          "default": "",
+          "scope": "machine",
+          "description": "%config.ditaMcpPath.description%"
         },
         "dita-viewer.updateReferencesOnRename": {
           "type": "string",

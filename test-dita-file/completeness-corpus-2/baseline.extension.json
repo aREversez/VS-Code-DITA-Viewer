@@ -259,11 +259,39 @@
     "message": "File name capitalization does not match the file on disk (\"ok.dita\"): ../topics/Ok.dita"
   },
   {
+    "category": "missing-reference",
+    "severity": "error",
+    "file": "topics/a-case-edge.dita",
+    "line": 7,
+    "message": "Referenced topic not found: ../topics/Ok.dita"
+  },
+  {
+    "category": "unreferenced-link",
+    "severity": "warning",
+    "file": "topics/a-case-edge.dita",
+    "line": 7,
+    "message": "Link target is not referenced in any map: ../topics/Ok.dita"
+  },
+  {
     "category": "incorrect-case-reference",
     "severity": "error",
     "file": "topics/a-case-pos.dita",
     "line": 8,
     "message": "File name capitalization does not match the file on disk (\"ok.dita\"): ../topics/OK.dita"
+  },
+  {
+    "category": "missing-reference",
+    "severity": "error",
+    "file": "topics/a-case-pos.dita",
+    "line": 8,
+    "message": "Referenced topic not found: ../topics/OK.dita"
+  },
+  {
+    "category": "unreferenced-link",
+    "severity": "warning",
+    "file": "topics/a-case-pos.dita",
+    "line": 8,
+    "message": "Link target is not referenced in any map: ../topics/OK.dita"
   },
   {
     "category": "reference-syntax",

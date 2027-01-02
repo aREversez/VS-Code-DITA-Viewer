@@ -23,6 +23,8 @@ export interface RenderContext {
   inTableHeader?: boolean;
   /** Conref targets already resolved on this branch (cycle protection) */
   conrefChain?: ReadonlySet<string>;
+  /** The members of the conrefend ranges being expanded around this content, outermost first. */
+  rangePath?: readonly DitaNode[];
   /**
    * True while rendering inside content that carries a conref mark. Only
    * affects the keyboard stop of a nested mark (tabindex -1 rather than 0:
@@ -66,6 +68,8 @@ export interface RenderContext {
   conrefSource?: (target: DitaNode) => string | undefined;
   /** conrefend range support — see renderConrefRange below */
   resolveConrefRange?: (conref: string, conrefend: string, from?: DitaNode) => DitaNode[] | undefined;
+  /** As resolveConrefRange for a range that starts at a @conkeyref target. */
+  resolveConkeyrefRange?: (conkeyref: string, conrefend: string) => DitaNode[] | undefined;
   /**
    * The copy of `node` to place where `referencing` stands, `node` being `target`
    * or a part of it that a content reference brought in. Absent: the copy takes
@@ -159,6 +163,11 @@ export interface RenderContext {
    * keep using resolveKey's answer.
    */
   resolveKeyText?: (key: string) => string | undefined;
+  /**
+   * The text an empty `<term>` or `<abbreviated-form>` takes from the glossary entry its key names, when the
+   * key defines no text of its own. Undefined for any other element or target.
+   */
+  resolveGlossaryText?: (node: DitaNode) => string | undefined;
   /**
    * Opt-in for the standalone single-topic preview: cross-file xrefs whose
    * target is NOT part of a book (no isInCurrentBook context) render as a
@@ -644,6 +653,10 @@ function followConrefChain(
   const seen = new Set<DitaNode>([first]);
   let current = first;
   for (let depth = 1; ; depth++) {
+    // A range that takes in the element being read would contain itself.
+    if (current.attributes?.conrefend && loopsIntoRange(current, context)) {
+      return { end: first, via: [], stopped: { at: current, reason: 'cycle' } };
+    }
     if (!current.attributes?.conref && !current.attributes?.conkeyref) return { end: current, via };
     const next = hop(current);
     if (!next) return { end: current, via, stopped: { at: current, reason: 'notFound' } };
@@ -653,6 +666,45 @@ function followConrefChain(
     current = next;
   }
 }
+
+/**
+ * The run of elements a @conrefend reference stands for, from a @conkeyref (which wins, as for a single
+ * target) or a @conref, with the chain key of the reference that gave it. Undefined when the element is no
+ * range, its reference is already on the chain, or the two ends are not siblings.
+ */
+export function resolveRangeForNode(
+  node: DitaNode,
+  context: RenderContext,
+): { range: DitaNode[]; chainKey: string } | undefined {
+  const { conref, conrefend, conkeyref } = node.attributes ?? {};
+  if (!conrefend) return undefined;
+  if (conkeyref && !context.conrefChain?.has(conkeyref)) {
+    const range = context.resolveConkeyrefRange?.(conkeyref, conrefend);
+    if (range?.length) return { range, chainKey: conkeyref };
+    // The key's target resolves but the range does not: that one target is shown.
+    if (context.resolveConkeyref?.(conkeyref)) return undefined;
+  }
+  if (!conref || !context.resolveConrefRange) return undefined;
+  const chainKey = context.chainKey?.(conref, node) ?? conref;
+  if (context.conrefChain?.has(chainKey)) return undefined;
+  const range = context.resolveConrefRange(conref, conrefend, node);
+  return range?.length ? { range, chainKey } : undefined;
+}
+
+/** Whether the range `element` asks for holds a range member the current content is inside. */
+function loopsIntoRange(element: DitaNode, context: RenderContext): boolean {
+  const path = context.rangePath;
+  if (!path?.length) return false;
+  // Placed where it is written, so that its own relative references are read from there.
+  const placed = context.adopt ? context.adopt(element, element, element) : element;
+  const found = resolveRangeForNode(placed, { ...context, conrefChain: undefined });
+  return !!found && found.range.some((member) => path.includes(member));
+}
+
+const inRange = (context: RenderContext, member: DitaNode): RenderContext => ({
+  ...context,
+  rangePath: [...(context.rangePath ?? []), member],
+});
 
 // Resolve one content reference for a node. conkeyref (indirect, by key) takes
 // precedence over conref (direct) when it resolves — matching the DITA 1.3
@@ -807,7 +859,7 @@ export function resolveKeyrefForNode(node: DitaNode, context: RenderContext): Di
   ) {
     return withResolvedKeyHref(node, keyref, context);
   }
-  const resolved = context.resolveKey(keyref);
+  const resolved = context.resolveGlossaryText?.(node) ?? context.resolveKey(keyref);
   if (!resolved) return node;
   // Strip keyref after resolving, replace children with resolved text
   const restAttrs = Object.fromEntries(
@@ -897,17 +949,18 @@ function renderConrefRange(node: DitaNode, range: DitaNode[], context: RenderCon
     .map((rangeNode, i) => {
       // Each member is its own target in the source file, so each carries its
       // own jump position (the first one's merge keeps the referencing tag).
+      const within = inRange(context, rangeNode);
       if (i === 0) {
-        const { node: merged, end } = mergeRangeHead(node, rangeNode, context);
+        const { node: merged, end } = mergeRangeHead(node, rangeNode, within);
         // A keyref on the referencing element (or carried from the target) resolves here exactly as on
         // a single-target conref: the range path skips resolveConrefForNode, which is where the other
         // path resolves keys.
-        return renderEffectiveNode(resolveKeyrefForNode(merged, context), context, conref, conrefMarkFor(end, context));
+        return renderEffectiveNode(resolveKeyrefForNode(merged, within), within, conref, conrefMarkFor(end, context));
       }
       const placed = context.adopt
         ? context.adopt(rangeNode, rangeNode, node)
         : stampSourceRange(rangeNode, node.sourceRange);
-      return renderElement(placed, context, conrefMarkFor(rangeNode, context));
+      return renderElement(placed, within, conrefMarkFor(rangeNode, context));
     })
     .join('');
 }
@@ -949,20 +1002,12 @@ export function renderElement(node: DitaNode, context: RenderContext, conrefMark
     return renderComment(node, context);
   }
 
-  const conref = node.attributes?.conref;
-  const conrefend = node.attributes?.conrefend;
-  const rangeKey = conref ? (context.chainKey?.(conref, node) ?? conref) : '';
-  if (conref && conrefend && context.resolveConrefRange && !context.conrefChain?.has(rangeKey)) {
-    const range = context.resolveConrefRange(conref, conrefend, node);
-    // A range that fails to resolve (e.g. the two ids aren't siblings, or
-    // one doesn't exist) falls through to normal single-target conref
-    // handling below instead — showing the conref target alone is a more
-    // useful degradation than showing nothing.
-    if (range && range.length > 0) {
-      return renderConrefRange(node, range, context, rangeKey);
-    }
-  }
+  // A range that fails to resolve (the two ids aren't siblings, or one doesn't exist) falls through to
+  // single-target handling below: showing the start alone is more useful than showing nothing.
+  const run = resolveRangeForNode(node, context);
+  if (run) return renderConrefRange(node, run.range, context, run.chainKey);
 
+  const conref = node.attributes?.conref;
   const resolved = resolveConrefForNode(node, context);
   if (resolved.refErrorReason !== undefined) {
     return renderRefErrorPlaceholder(node, context, resolved.refErrorRef ?? conref!, resolved.refErrorReason);
@@ -992,7 +1037,13 @@ function renderChildren(node: DitaNode, context: RenderContext): string {
   const children = (node.children || []).filter((c) => !(skipComments && c.type === 'comment'));
   // Resolved key text can leave CJK and Latin glued together (`打开` + `ABC`).
   // Insert a display-only space outside the key element; the source is untouched.
-  const spacing = computeKeyrefSpacing(children, node.baseType, context.resolveKey);
+  // Spaced by the text that will be shown, which for a glossary reference is not the key's value.
+  const { resolveKey, resolveGlossaryText } = context;
+  const spacing = computeKeyrefSpacing(
+    children,
+    node.baseType,
+    resolveKey && ((key, child) => (child && resolveGlossaryText?.(child)) ?? resolveKey(key)),
+  );
   return children
     .map((child, i) => {
       const html = renderElement(child, context);

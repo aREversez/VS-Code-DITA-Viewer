@@ -136,4 +136,8 @@ export type { XNode } from './analysis/mapXmlScan';
 export type { Doctype } from './analysis/ditaClass';
 export type { DitavalRule as DitavalRuleAtLine } from './analysis/ditaval';
 export type { CheckId } from './analysis/checks/checkTypes';
+export { exactCase, notingReader, utf16Reader } from './analysis/hostWrappers';
+export type { ReadNotes } from './analysis/hostWrappers';
+export { publicationDuplicateFilter } from './analysis/checks/publicationDuplicates';
+export { assertDitaMaps } from './analysis/checkSet';
 export type { ChosenFix } from './analysis/brokenRefs';

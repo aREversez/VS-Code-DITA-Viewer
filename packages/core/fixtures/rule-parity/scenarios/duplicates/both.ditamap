@@ -1,0 +1,8 @@
+<!DOCTYPE map PUBLIC "-//OASIS//DTD DITA Map//EN" "map.dtd">
+<map id="both">
+  <title>Both publications in one map</title>
+  <keydef keys="k" href="one.dita"/>
+  <keydef keys="k" href="two.dita"/>
+  <topicref href="one.dita"/>
+  <topicref href="two.dita"/>
+</map>

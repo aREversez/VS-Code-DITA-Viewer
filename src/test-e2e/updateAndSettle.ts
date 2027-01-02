@@ -13,6 +13,12 @@ export interface SettleOptions {
   /** Give up after this long; a value that never holds is a stuck test, not a slow one. */
   timeoutMs?: number;
   intervalMs?: number;
+  /**
+   * Re-issue the write after the value has read back wrong for this long.
+   * Must sit above the echo/heal delays (~300 ms measured, slower on CI) so a
+   * revert that is going to heal on its own is waited out, not fought.
+   */
+  rewriteAfterMs?: number;
 }
 
 const sleep = (ms: number) => new Promise<void>((r) => setTimeout(r, ms));
@@ -37,19 +43,39 @@ const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b)
  * makes "set a preference, then open a preview that reads it" a test and not a
  * race. Use it for the restore in a `finally` too: that write's echo is what
  * hits the next test.
+ *
+ * Waiting alone is not enough for one more case, seen on CI in Locate in Map's
+ * `after each`: a write issued LATE by the test itself (the panel saving its
+ * view as it disposes, after the tab was closed) lands after the restore's
+ * `update(key, undefined)`, and its echo carries the whole store as it was --
+ * the remembered-map bucket included. That echo is the last word, so nothing
+ * heals the value back; a passive poll times out with the bucket still there.
+ * When the wrong value persists past `rewriteAfterMs`, the write is therefore
+ * re-issued: by then the test's own writes are done, and the rewrite (and its
+ * echo) carries the intended value for good.
  */
 export async function updateAndSettle(memento: MementoLike, key: string, value: unknown, opts: SettleOptions = {}): Promise<void> {
-  const { stableMs = 500, timeoutMs = 10000, intervalMs = 20 } = opts;
+  const { stableMs = 500, timeoutMs = 10000, intervalMs = 20, rewriteAfterMs = 1500 } = opts;
   await memento.update(key, value);
   const start = Date.now();
   let stableSince: number | undefined;
+  let wrongSince: number | undefined;
   for (;;) {
     const now = Date.now();
     if (same(memento.get(key), value)) {
       stableSince ??= now;
+      wrongSince = undefined;
       if (now - stableSince >= stableMs) return;
     } else {
       stableSince = undefined;
+      wrongSince ??= now;
+      // A late competing write can put the old value back for good (see the
+      // doc comment). Past the grace period, waiting cannot recover: write
+      // again, and give that write its own grace period before the next one.
+      if (now - wrongSince >= rewriteAfterMs) {
+        await memento.update(key, value);
+        wrongSince = now;
+      }
     }
     if (now - start > timeoutMs) {
       throw new Error(

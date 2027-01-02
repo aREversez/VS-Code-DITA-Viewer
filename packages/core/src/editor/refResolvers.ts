@@ -9,6 +9,8 @@
 // expandDitamapRefs). renderContext, keySpace and ditaRenderUtils now all sit
 // ABOVE this module; nothing below reaches back up. Behaviour is unchanged --
 // this is a pure move of code lifted verbatim from ditaRenderUtils.ts.
+import { nodeText, KeyText } from '../render/cjkSpacing';
+import { titleChildOf } from '../parser/titleChild';
 import { excludesElement, pruneExcluded, type ProfileFilter } from '../profiling';
 import type { DitavalFilter } from '../analysis/ditaval';
 import { exists, readHead, stat } from '../runtime/fs';
@@ -17,7 +19,7 @@ import { isReadAllowed } from '../pathContainment';
 import { resolve, isAbsolute, extname, dirname, relative, normalize } from '../runtime/path';
 import { DitaNode } from '../parser/domTypes';
 import { parseDita, parseDitamap, preprocessEntities } from '../parser/ditaParser';
-import { extractText, getMapTitleText, isDitamapRef } from '../render/mapTypeMap';
+import { getMapTitleText, isDitamapRef } from '../render/mapTypeMap';
 import { DEFAULT_REF_ERROR_TEXTS, RefErrorTexts } from '../render/refErrorTexts';
 import { URL_SCHEME_RE, isNonDitaTarget } from '../render/refTargets';
 import { readSourceText } from './sourceText';
@@ -320,15 +322,13 @@ export function makeFileCache(docDir: string, filter?: ProfileFilter | DitavalFi
   function findTitleOfElement(
     root: DitaNode,
     elementId: string,
-    resolveKey?: (key: string) => string | undefined,
+    resolveKey?: KeyText,
   ): string | undefined {
     const el = findElementById(root, elementId);
     if (!el) return undefined;
-    const titleChild = (el.children || []).find(
-      (c) => c.type === 'element' && c.baseType === 'topic/title',
-    );
+    const titleChild = titleChildOf(el);
     if (!titleChild) return undefined;
-    return extractText(titleChild, resolveKey);
+    return nodeText(titleChild, resolveKey);
   }
 
   /**
@@ -401,6 +401,27 @@ export function makeConrefResolver(
   });
 }
 
+function findWithParent(node: DitaNode, targetId: string, parent?: DitaNode): { el: DitaNode; parent: DitaNode } | undefined {
+  if (node.attributes?.id === targetId && parent) return { el: node, parent };
+  for (const child of node.children || []) {
+    const found = findWithParent(child, targetId, node);
+    if (found) return found;
+  }
+  return undefined;
+}
+
+/** The sibling elements from `startId` through `endId`, both inclusive; undefined unless they share a parent. */
+export function siblingRun(startRoot: DitaNode, startId: string, endRoot: DitaNode, endId: string): DitaNode[] | undefined {
+  const start = findWithParent(startRoot, startId);
+  const end = findWithParent(endRoot, endId);
+  if (!start || !end || start.parent !== end.parent) return undefined;
+  // Element children only: the parser keeps the whitespace between siblings as text nodes.
+  const siblings = (start.parent.children || []).filter((c) => c.type === 'element');
+  const from = siblings.indexOf(start.el);
+  const to = siblings.indexOf(end.el);
+  return from < 0 || to < from ? undefined : siblings.slice(from, to + 1);
+}
+
 // conrefend extends a conref reference from a single element to a run of
 // elements: everything from the conref target through the conrefend target,
 // inclusive, in source-document order. Per the DITA spec this only applies
@@ -446,38 +467,14 @@ export function makeConrefRangeResolver(
     return root ? { root, id, file } : undefined;
   }
 
-  function findWithParent(node: DitaNode, targetId: string, parent: DitaNode | undefined): { el: DitaNode; parent: DitaNode } | undefined {
-    if (node.attributes?.id === targetId && parent) return { el: node, parent };
-    for (const child of node.children || []) {
-      const found = findWithParent(child, targetId, node);
-      if (found) return found;
-    }
-    return undefined;
-  }
-
   return bindRuntime((conref: string, conrefend: string, from?: DitaNode): DitaNode[] | undefined => {
     const origin = from ? cache.originOf(from) : undefined;
     const start = resolveRef(conref, origin);
     const end = resolveRef(conrefend, origin);
     if (!start || !end) return undefined;
 
-    const startFound = findWithParent(start.root, start.id, undefined);
-    const endFound = findWithParent(end.root, end.id, undefined);
-    if (!startFound || !endFound) return undefined;
-    if (startFound.parent !== endFound.parent) return undefined;
-
-    // Filter to element children before indexing: the parser preserves
-    // whitespace-only text nodes between sibling elements (parsed with
-    // trim:false), which would otherwise get swept into the slice and
-    // thrown into the returned range as extra, attribute-less entries.
-    // "Sibling" here means sibling *element*, matching what conref/
-    // conrefend actually identify (elements with ids), not raw text runs.
-    const siblings = (startFound.parent.children || []).filter((c) => c.type === 'element');
-    const startIdx = siblings.indexOf(startFound.el);
-    const endIdx = siblings.indexOf(endFound.el);
-    if (startIdx < 0 || endIdx < 0 || endIdx < startIdx) return undefined;
-
-    const run = siblings.slice(startIdx, endIdx + 1);
+    const run = siblingRun(start.root, start.id, end.root, end.id);
+    if (!run) return undefined;
     // Record where the run lives, so the preview can offer a jump to it. The
     // run sits under one parent (checked above), hence in one file.
     for (const el of run) cache.noteOrigin(el, { file: start.file, root: start.root });
@@ -563,7 +560,7 @@ export function makeRefErrorResolver(
 export function makeFileTitleResolver(
   docDir: string,
   sharedCache?: ReturnType<typeof makeFileCache>,
-  resolveKey?: (key: string) => string | undefined,
+  resolveKey?: KeyText,
 ): (href: string) => string | undefined {
   const cache = sharedCache ?? makeFileCache(docDir);
 
@@ -585,13 +582,11 @@ export function makeFileTitleResolver(
       const root = cache.loadFile(href);
       if (!root) return undefined;
       if (/\.ditamap$/i.test(href)) return getMapTitleText(root, resolveKey);
-      const titleChild = (root.children || []).find(
-        (c) => c.type === 'element' && c.baseType === 'topic/title',
-      );
-      // extractText rather than collectText: a title whose product name or
+      const titleChild = titleChildOf(root);
+      // nodeText rather than collectText: a title whose product name or
       // version number is a keyref (the software-manual pattern) must show
       // the key's value, not drop it.
-      return titleChild ? extractText(titleChild, resolveKey) : undefined;
+      return titleChild ? nodeText(titleChild, resolveKey) : undefined;
     }
     const filePath = href.substring(0, hashIdx);
     const idPart = href.substring(hashIdx + 1);

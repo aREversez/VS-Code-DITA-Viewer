@@ -1,0 +1,5 @@
+{
+  "comment": "u.dita is UTF-16LE with a byte order mark: it is decoded and checked (the broken xref is reported), and named as not UTF-8. No XML parse error.",
+  "maps": [{ "map": "g.ditamap" }],
+  "config": { "preset": "build" }
+}

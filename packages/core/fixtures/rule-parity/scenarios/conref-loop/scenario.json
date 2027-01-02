@@ -1,0 +1,5 @@
+{
+  "comment": "a pulls b's paragraph through a key and b pulls a's back. The loop closes only when the key map each product passes resolves the conkeyref, and reporting it needs the topic resolver: without either service the loop is not reported.",
+  "maps": [{ "map": "g.ditamap" }],
+  "config": { "preset": "build" }
+}

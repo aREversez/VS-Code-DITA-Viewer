@@ -1,0 +1,16 @@
+[
+  {
+    "file": "blocked.dita",
+    "line": 1,
+    "severity": "error",
+    "category": "validation",
+    "message": "File could not be read"
+  },
+  {
+    "file": "g.ditamap",
+    "line": 4,
+    "severity": "error",
+    "category": "folder-reference",
+    "message": "Reference points to a folder, not a file: blocked.dita"
+  }
+]

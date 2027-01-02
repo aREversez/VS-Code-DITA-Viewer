@@ -1,0 +1,44 @@
+[
+  {
+    "file": "a.dita",
+    "line": 4,
+    "severity": "error",
+    "category": "missing-reference",
+    "message": "Referenced topic not found: gone-a.dita"
+  },
+  {
+    "file": "a.dita",
+    "line": 4,
+    "severity": "warning",
+    "category": "unreferenced-link",
+    "message": "Link target is not referenced in any map: gone-a.dita"
+  },
+  {
+    "file": "b.dita",
+    "line": 4,
+    "severity": "error",
+    "category": "missing-reference",
+    "message": "Referenced topic not found: gone-b.dita"
+  },
+  {
+    "file": "b.dita",
+    "line": 4,
+    "severity": "warning",
+    "category": "unreferenced-link",
+    "message": "Link target is not referenced in any map: gone-b.dita"
+  },
+  {
+    "file": "common.dita",
+    "line": 4,
+    "severity": "error",
+    "category": "missing-reference",
+    "message": "Referenced topic not found: gone-common.dita"
+  },
+  {
+    "file": "common.dita",
+    "line": 4,
+    "severity": "warning",
+    "category": "unreferenced-link",
+    "message": "Link target is not referenced in any map: gone-common.dita"
+  }
+]

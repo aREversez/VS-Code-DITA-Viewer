@@ -1,0 +1,7 @@
+<!DOCTYPE map PUBLIC "-//OASIS//DTD DITA Map//EN" "map.dtd">
+<map id="g">
+  <title>Two DITAVAL files</title>
+  <topicref href="a.dita" audience="internal"/>
+  <topicref href="b.dita" audience="expert"/>
+  <topicref href="common.dita"/>
+</map>

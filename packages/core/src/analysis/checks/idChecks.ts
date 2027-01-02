@@ -219,9 +219,12 @@ export function idReferenceIssues(crawl: CrawlResult, norm: (p: string) => strin
     check(ref.file, ref.line, target, topicId, segs.slice(1).join('/'));
   }
   // `key/element` appends an element id to whatever topic the key resolves to.
+  // A key whose href names no topic id addresses the target's first topic, as for a conkeyref.
+  const files = idsByFile(crawl, norm);
   for (const k of crawl.keyElementPaths) {
     if (k.viaConkeyref) continue;
-    check(k.file, k.line, k.targetFile, k.topicId, k.elementPath);
+    const topicId = k.topicId ?? (k.targetFile ? files.get(norm(k.targetFile))?.topics[0]?.id : undefined);
+    check(k.file, k.line, k.targetFile, topicId, k.elementPath);
   }
   return out;
 }

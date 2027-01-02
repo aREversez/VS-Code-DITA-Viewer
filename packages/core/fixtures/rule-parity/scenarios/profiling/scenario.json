@@ -1,0 +1,9 @@
+{
+  "comment": "region is not a built-in profiling attribute: the preferences add it to the crawl's list. latam is not an allowed value, and region is single-value but one element carries two values.",
+  "maps": [{ "map": "g.ditamap" }],
+  "config": {
+    "preset": "build",
+    "checks": { "reportProfilingPreferences": true },
+    "profiling": { "attributes": { "region": ["emea"] }, "singleValue": ["region"] }
+  }
+}

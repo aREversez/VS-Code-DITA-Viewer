@@ -32,6 +32,7 @@ import {
   makeFileCache,
   makeConrefResolver,
   makeConrefRangeResolver,
+  siblingRun,
   makeFileTitleResolver,
   makeIsInCurrentBook,
   makeRefErrorResolver,
@@ -48,6 +49,8 @@ import { isReadAllowed } from '../pathContainment';
 import { DEFAULT_REF_ERROR_TEXTS, RefErrorTexts } from '../render/refErrorTexts';
 import { defaultTopicScopeChains, getKeyDefs, getKeyScopes, KeyDefLookup, KeyHrefDef, resolveKeyInScope } from './keySpace';
 import { diagnoseConkeyref, resolveConkeyref } from './conkeyref';
+import { glossaryText, GlossaryElement } from './glossaryText';
+import { isNonDitaTarget } from '../render/refTargets';
 
 export interface BuildRenderContextInput {
   /** Directory hrefs in this document resolve against (== RenderContext.documentDir). */
@@ -155,6 +158,22 @@ export type PlacedNode = DitaNode & {
   reusedAt?: DitaNode['sourceRange'];
 };
 
+/** `key/element` -> the key and the element it addresses inside the key's topic. A key name holds no slash. */
+function splitKeyref(keyref: string): { key: string; elementId?: string } {
+  const slash = keyref.indexOf('/');
+  return slash < 0 ? { key: keyref } : { key: keyref.slice(0, slash), elementId: keyref.slice(slash + 1) || undefined };
+}
+
+function firstTopicId(node: DitaNode | undefined): string | undefined {
+  if (!node) return undefined;
+  if (node.baseType === 'topic/topic') return node.attributes?.id;
+  for (const child of node.children || []) {
+    const id = firstTopicId(child);
+    if (id) return id;
+  }
+  return undefined;
+}
+
 /** A copy of a resolved target: at `range`, or (undefined) with each node's own range and `reusedAt` noted. */
 function place(
   node: DitaNode,
@@ -182,7 +201,10 @@ export function buildRenderContext(input: BuildRenderContextInput): BuiltRenderC
   const fileCache = makeFileCache(docDir, input.filter);
   const conrefResolver = makeConrefResolver(docDir, ownRoot, fileCache);
   const conrefRangeResolver = makeConrefRangeResolver(docDir, ownRoot, fileCache);
-  const fileTitleResolver = makeFileTitleResolver(docDir, fileCache);
+  // A title shows what the topic's own text would: key values, and for a glossary reference the entry's term.
+  const titleKeyText = (key: string, node?: DitaNode): string | undefined =>
+    (node && ctx.resolveGlossaryText?.(node)) ?? lookupKey(key);
+  const fileTitleResolver = makeFileTitleResolver(docDir, fileCache, titleKeyText);
 
   // The cache knows a placed copy's file only once told; undefined for the document's own elements.
   const placedOrigin = (from: DitaNode | undefined): DitaNode | undefined => {
@@ -200,15 +222,20 @@ export function buildRenderContext(input: BuildRenderContextInput): BuiltRenderC
   const keyChains = scopeIndex
     ? (input.keyScope ?? (input.docFile ? defaultTopicScopeChains(scopeIndex, input.docFile) : undefined))
     : undefined;
-  const lookupKey = (key: string): string | undefined =>
-    scopeIndex && keyChains ? resolveKeyInScope(key, keyChains, scopeIndex.values) : keyMap.get(key);
+  const lookupKey = (keyref: string): string | undefined => {
+    const { key } = splitKeyref(keyref);
+    return scopeIndex && keyChains ? resolveKeyInScope(key, keyChains, scopeIndex.values) : keyMap.get(key);
+  };
 
   const ctx: RenderContext = {
     headingLevel,
     asWebviewUri,
     documentDir: docDir,
     // Local id match first, then cross-file ("file.dita#topicId" or "file.dita").
-    resolveTitle: (id: string) => titleMap.get(id) || fileTitleResolver(id),
+    resolveTitle: (id: string) =>
+      titleMap.has(id)
+        ? fileCache.findTitleOfElement(ownRoot, id, titleKeyText) || titleMap.get(id)
+        : fileTitleResolver(id),
     resolveKey: lookupKey,
     resolveConref: (conref: string, from?: DitaNode) => conrefResolver(conref, placedOrigin(from)),
     resolveConrefRange: (conref: string, conrefend: string, from?: DitaNode) =>
@@ -314,11 +341,12 @@ export function buildRenderContext(input: BuildRenderContextInput): BuiltRenderC
     // relative to the DOCUMENT's folder -- so rebase here, preserving any
     // element-id fragment, and hand through the shapes that are not
     // filesystem paths (URL schemes, absolute paths) untouched.
-    ctx.resolveKeyText = (key: string): string | undefined => keyDefs.get(key)?.text;
-    ctx.resolveKeyHref = (key: string): string | undefined => {
+    ctx.resolveKeyText = (keyref: string): string | undefined => keyDefs.get(splitKeyref(keyref).key)?.text;
+    ctx.resolveKeyHref = (keyref: string): string | undefined => {
+      const { key, elementId } = splitKeyref(keyref);
       const def = keyDefs.get(key);
       if (!def?.href) return undefined;
-      const raw = def.href;
+      const raw = elementId ? elementHref(def.baseDir, def.href, elementId) : def.href;
       if (URL_SCHEME_RE.test(raw) || isAbsolute(raw)) return raw;
       const hashIdx = raw.indexOf('#');
       const pathPart = hashIdx >= 0 ? raw.slice(0, hashIdx) : raw;
@@ -327,12 +355,61 @@ export function buildRenderContext(input: BuildRenderContextInput): BuiltRenderC
       const abs = resolve(def.baseDir, decodeHrefPart(pathPart));
       return relative(docDir, abs).replace(/\\/g, '/') + fragment;
     };
+    // `key/element` stands for `file#topic/element`. A key whose href names no topic means the file's first
+    // topic; when that cannot be read, or the target is not a DITA file, the key's href is used as it is.
+    const elementHref = (baseDir: string, href: string, elementId: string): string => {
+      const [path, fragment = ''] = href.split('#');
+      if (URL_SCHEME_RE.test(path) || isNonDitaTarget(path)) return href;
+      const topicId = fragment.split('/')[0] || firstTopicId(loadTopic(baseDir, href));
+      return topicId ? `${path}#${topicId}/${elementId}` : href;
+    };
     const loadTopic = (baseDir: string, href: string): DitaNode | undefined => {
       const absPath = resolve(baseDir, decodeHrefPart(href.split('#')[0]));
       // A conkeyref target is a real dependency of the rendered HTML, exactly
       // like a conref target; record it when the caller tracks dependencies.
       input.collectDependencies?.add(absPath);
       return fileCache.loadAbsPath(absPath);
+    };
+    const glossaryElementName = (node: DitaNode): GlossaryElement | undefined =>
+      node.baseType === 'topic/abbreviated-form' ? 'abbreviated-form' : node.baseType === 'topic/term' ? 'term' : undefined;
+    // The entry a key names, read on its own; `seen` breaks a chain of entries that refers back to itself.
+    const resolveGlossaryEntry = (
+      name: GlossaryElement,
+      keyref: string,
+      seen: ReadonlySet<string>,
+    ): string | undefined => {
+      const { key, elementId } = splitKeyref(keyref);
+      const def = keyDefs.get(key);
+      // The key's own text wins; `key/element` addresses something inside the entry, not the entry's term.
+      if (elementId || !def?.href || def.text !== undefined) return undefined;
+      const [path, fragment = ''] = def.href.split('#');
+      if (URL_SCHEME_RE.test(path) || isNonDitaTarget(path)) return undefined;
+      const at = `${resolve(def.baseDir, decodeHrefPart(path))}#${fragment.split('/')[0] || ''}\n${name}`;
+      if (seen.has(at)) return undefined;
+      const root = loadTopic(def.baseDir, def.href);
+      if (!root) return undefined;
+      const next = new Set(seen);
+      next.add(at);
+      const entryFile = resolve(def.baseDir, decodeHrefPart(path));
+      const reuse = (node: DitaNode, parent: DitaNode | undefined): DitaNode => {
+        const { conref, conkeyref } = node.attributes ?? {};
+        // An element reached through a reference keeps the file noted for it; a child takes its parent's.
+        if (!fileCache.originOf(node)) {
+          fileCache.noteOrigin(node, (parent && fileCache.originOf(parent)) || { file: entryFile, root });
+        }
+        return conref || conkeyref ? (ctx.resolveChainHop!(node) ?? node) : node;
+      };
+      return glossaryText(root, fragment.split('/')[0] || undefined, name, reuse, (node, inner, chain) => {
+        const innerName = glossaryElementName(node);
+        const glossary = innerName ? resolveGlossaryEntry(innerName, inner, chain) : undefined;
+        return glossary ?? lookupKey(inner);
+      }, next);
+    };
+    ctx.resolveGlossaryText = (node: DitaNode): string | undefined => {
+      const name = glossaryElementName(node);
+      const keyref = node.attributes?.keyref;
+      if (!name || !keyref) return undefined;
+      return resolveGlossaryEntry(name, keyref, new Set());
     };
     ctx.resolveConkeyref = (conkeyref: string) => {
       const el = resolveConkeyref(conkeyref, keyDefs, (baseDir, href) => {
@@ -343,6 +420,19 @@ export function buildRenderContext(input: BuildRenderContextInput): BuiltRenderC
       });
       if (el && lastLoaded) fileCache.noteOrigin(el, lastLoaded);
       return el;
+    };
+    // DITA 1.3, @conrefend: the key's target replaces the file and topic part of @conrefend, whose element
+    // id alone says where the range stops.
+    ctx.resolveConkeyrefRange = (conkeyref: string, conrefend: string) => {
+      lastLoaded = undefined;
+      const start = ctx.resolveConkeyref!(conkeyref);
+      const loaded = lastLoaded as { file?: string; root: DitaNode } | undefined;
+      const endId = conrefend.split('#')[1]?.split('/').pop();
+      const startId = start?.attributes?.id;
+      if (!loaded || !startId || !endId) return undefined;
+      const run = siblingRun(loaded.root, startId, loaded.root, endId);
+      for (const element of run ?? []) fileCache.noteOrigin(element, loaded);
+      return run;
     };
     // Only with a key space (this block): a topic previewed with no map has
     // no keys at all, and "key is not defined" there would flag every

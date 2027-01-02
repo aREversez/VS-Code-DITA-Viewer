@@ -1,0 +1,8 @@
+{
+  "comment": "One run per DITAVAL: the internal filter drops a.dita, the expert filter drops b.dita. The broken xref in common.dita is reported by both runs and returned once.",
+  "maps": [
+    { "map": "g.ditamap", "ditaval": "one.ditaval" },
+    { "map": "g.ditamap", "ditaval": "two.ditaval" }
+  ],
+  "config": { "preset": "build" }
+}

@@ -2,6 +2,74 @@
 
 ## Unreleased
 
+## 1.1.0 (2027-01-02)
+
+### Features
+
+- **Check for Completeness runs the same check set as the `dita-check` CLI.** The editor now uses core's shared
+  configuration contract and check runner: the same switches, one crawl per DITAVAL, duplicate ids and keys kept only
+  within a publication, and one finding list de-duplicated by file, line, severity, category and message. For the same
+  map and DITAVAL the Problems panel and the CLI report the same findings; each run judges only its own DITAVAL file.
+  The rules' shared contract and the deliberate differences (baseline, orphans, terminology, the read boundary, MCP
+  paging, unsaved editor text, localized diagnostics) are documented in core's `CHECK-PARITY.md`.
+- **A project root for the completeness check.** A new setting `dita-viewer.completenessCheck.root` names the folder
+  below which file names are compared case-strictly; the default is the map's folder. It can be set per workspace
+  folder, so each folder of a multi-root workspace can name its own root. It only scopes the case comparison — the
+  check still reads references outside it, unlike the build tools' read boundary.
+- **Run dita-check from the editor.** **DITA: Run dita-check (the CI Check)** runs the installed `dita-check` and
+  lists its findings in the Problems panel at their lines, each labelled with the tool's version and the run time.
+  With maps listed in `dita-check.json` it makes the run CI makes (checks, DITAVALs, baseline); a map you choose
+  that is not listed is checked on its own. It reads saved files, uses the project's `node_modules` or a global
+  install (`dita-viewer.ditaCheck.path` names another), needs Node.js 20 or later and a trusted workspace, and
+  never downloads anything. `dita-check`'s messages are in English. A file's findings are removed when it changes.
+- **Check for Completeness follows `dita-check.json`.** A map listed there with a DITAVAL is filtered by it when you
+  choose no DITAVAL yourself, and the summary says so. With no map open, the listed maps are offered. A
+  `dita-check.json` whose `maps` or `root` cannot be read stops the check. The other keys are not applied: the checks
+  run are still the ones in the settings.
+- **dita-mcp for agents.** In a VS Code version with MCP support, an installed `dita-mcp` is offered as a server for
+  each workspace folder, read-only and limited to the project root (`dita-check.json`'s root, which may lie outside
+  the workspace folder, or the workspace folder), in trusted workspaces only.
+- **Node can be configured for dita-check and dita-mcp.** `dita-viewer.nodePath` names the Node.js 20+ executable
+  when GUI-launched VS Code does not inherit the shell's PATH.
+- **Check for Completeness can run unfiltered explicitly.** The new picker option and
+  `dita-viewer.completenessCheck.useConfigDitaval` setting let you turn off the `dita-check.json` DITAVAL fallback.
+
+### Fixes
+
+- **A file given as a map must be one.** A topic passes every check on its own, so the check now stops with an error
+  instead of reporting on it. A root is recognised as a map when it is `<map>`, `<bookmap>`, `<subjectScheme>`,
+  `<learningMap>`, `<learningBookmap>`, or its written `@class` contains `map/map`; any other root is refused. A
+  specialized root such as `<mymap>` that leaves `@class` to its own DTD is refused (the DTD is not read); earlier
+  releases reported a warning on it and went on checking.
+- **A failed check no longer leaves earlier findings listed.** When the check stopped with an error (a bad DITAVAL,
+  say), the Problems panel kept the previous run's findings, which read as the result of this one.
+- **An unreadable referenced file is reported.** A file the check cannot read (a directory where the reference names a
+  file, a permission error) was passed over in silence; it is now a `validation` error naming the file, as `dita-check`
+  reports it. A reference to a file that is simply absent keeps its existing missing-file finding.
+- **A UTF-16 file is decoded instead of reported as broken XML.** A topic saved as UTF-16 with a byte order mark was
+  read as UTF-8, so its content became replacement characters and the check reported XML parse errors on it. The bytes
+  are now decoded and the file is checked; a `non-utf8-file` warning names it, as in `dita-check`.
+- **A bad DITAVAL file stops the check with an error.** A DITAVAL that could not be read used to show a warning and
+  continue without that filter (and report nothing when every file failed); a malformed file was parsed tolerantly.
+  The check now fails with a message naming the file — unreadable, not well-formed, or a root element other than
+  `<val>` — and never reports unfiltered findings in its place.
+- **Wrong-case references are reported on Windows and macOS too.** File names were compared the way the file system
+  spells them, so a reference to `topic.dita` for a file named `Topic.dita` passed on Windows and macOS but failed on
+  Linux. Below the project root the comparison is now case-strict everywhere, matching Linux and `dita-check`.
+- **A glossary term follows a chain of content references.** A `glossterm` whose `conref` target itself carries a `conref` or `conkeyref` showed the target's own fallback content; the chain is now followed to its end, and a chain that loops back on itself stops.
+- **A glossary term that reuses content shows it.** A `glossterm` filled by `conref` or `conkeyref` showed the key's name.
+- **Cross-reference link text keeps the keys in the target's title.** They were left out, so a title such as `About <keyword keyref="product"/>` read `About`.
+- **A glossary entry is titled by its term.** A link to one showed the file path.
+- **A range pulled with `conkeyref` and `conrefend` shows every element.** Only the first one appeared, with no warning.
+- **A loop through a `conrefend` range is reported.** It repeated the range's first element instead.
+- **Terms that point at a glossary entry show the term.** An empty `<term keyref>` or `<abbreviated-form keyref>` whose key is a bare `<glossref>` showed the key's name in the preview. A term now shows the entry's `glossterm`; an abbreviated form shows its `glossAcronym`, or the `glossterm` when there is none. A key defined inside the entry's text is followed too, a `glossgroup` without a fragment reads its first entry, and a cycle stops at the key name.
+- **`keyref="key/elementid"` works in the preview.** The key was reported as undefined: its text was missing and a link led nowhere. **Check for Completeness** now also reports a missing element id when the key's `href` names no `#topic`.
+- **Run dita-check drops a stale run when `dita-check.json` changes.** The current run is cancelled and its report is
+  not published, instead of republishing findings computed from the old configuration. Its summary now counts info
+  findings, files refused outside the root, and DITAVAL-filtered runs.
+- **Path containment respects Windows drives.** A path on another drive is no longer treated as inside the root by
+  the `dita-check.json` root check and the dita-mcp root limit.
+
 ## 1.0.15 (2026-12-31)
 
 ### Fixes

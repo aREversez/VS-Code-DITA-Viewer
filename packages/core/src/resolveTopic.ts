@@ -9,7 +9,13 @@ import { dirname, resolve } from './runtime/path';
 import { buildRenderContext, PlacedNode } from './editor/renderContext';
 import { filterTree } from './editor/refResolvers';
 import type { DitavalFilter } from './analysis/ditaval';
-import { mergeRangeHead, RenderContext, resolveConrefForNode, resolveKeyrefForNode } from './render/renderer';
+import {
+  mergeRangeHead,
+  RenderContext,
+  resolveConrefForNode,
+  resolveKeyrefForNode,
+  resolveRangeForNode,
+} from './render/renderer';
 import { parseDita, preprocessEntities } from './parser/ditaParser';
 import { DitaNode, SourceRange } from './parser/domTypes';
 import type { Location } from './analysis/mapCrawlTypes';
@@ -145,7 +151,7 @@ export function resolveTopicPart(
   }
 
   /** The element with its keyref filled in, then its children. `chain` holds the references already followed. */
-  function finish(node: DitaNode, chain: ReadonlySet<string>): ResolvedNode {
+  function finish(node: DitaNode, chain: ReadonlySet<string>, path: readonly DitaNode[]): ResolvedNode {
     const keyref = node.attributes?.keyref;
     let effective = node;
     let fromKey: string | undefined;
@@ -171,18 +177,22 @@ export function resolveTopicPart(
         effective = resolveKeyrefForNode(node, ctx);
       } else if (ctx.resolveKey!(keyref) === undefined) {
         if (!keepsOwnHref) report(node, 'keyref', keyref, 'undefinedKey');
-      } else if (ctx.resolveKeyText && ctx.resolveKeyText(keyref) === undefined) {
+      } else if (
+        ctx.resolveKeyText &&
+        ctx.resolveKeyText(keyref) === undefined &&
+        ctx.resolveGlossaryText?.(node) === undefined
+      ) {
         // The renderer shows the key's name here; that is not something the author wrote.
         if (!LINK_BASETYPES.has(node.baseType ?? '')) report(node, 'keyref', keyref, 'noText');
       } else {
         effective = resolveKeyrefForNode(node, ctx);
-        if (effective.children !== node.children) fromKey = keyref;
+        if (effective.children !== node.children) fromKey = keyref.split('/')[0];
       }
     }
     const children = (effective.children || []).flatMap((child) =>
       fromKey !== undefined
         ? [output({ ...child, origin: (node as PlacedNode).origin, reusedAt: (node as PlacedNode).reusedAt } as PlacedNode, [], fromKey)]
-        : walk(child, chain),
+        : walk(child, chain, path),
     );
     // resolveKeyrefForNode sheds a placed node's origin when the key supplies the href (the path is
     // not written on the node): the tree keeps provenance by reading it off the element the
@@ -202,23 +212,22 @@ export function resolveTopicPart(
   }
 
   /** The nodes that stand where `node` is written: one, or the run a conrefend range brings in. */
-  function walk(node: DitaNode, chain: ReadonlySet<string>): ResolvedNode[] {
+  function walk(node: DitaNode, chain: ReadonlySet<string>, path: readonly DitaNode[] = []): ResolvedNode[] {
     if (node.type !== 'element') return [output(node, [])];
-    const context: RenderContext = { ...ctx, conrefChain: chain };
-    const { conref, conrefend, conkeyref } = node.attributes ?? {};
+    const context: RenderContext = { ...ctx, conrefChain: chain, rangePath: path };
+    const { conref, conkeyref } = node.attributes ?? {};
     const conrefKey = conref ? context.chainKey!(conref, node) : undefined;
 
-    if (conref && conrefend && !chain.has(conrefKey!)) {
-      const range = context.resolveConrefRange!(conref, conrefend, node);
-      if (range && range.length > 0) {
-        const inner = new Set([...chain, conrefKey!]);
-        return range.flatMap((member, i) => {
-          if (i > 0) return walk(context.adopt!(member, member, node), inner);
-          const head = mergeRangeHead(node, member, context);
-          reportStopped(head.stopped);
-          return [finish(head.node, inner)];
-        });
-      }
+    const run = resolveRangeForNode(node, context);
+    if (run) {
+      const inner = new Set([...chain, run.chainKey]);
+      return run.range.flatMap((member, i) => {
+        const within = [...path, member];
+        if (i > 0) return walk(context.adopt!(member, member, node), inner, within);
+        const head = mergeRangeHead(node, member, { ...context, rangePath: within });
+        reportStopped(head.stopped);
+        return [finish(head.node, inner, within)];
+      });
     }
 
     const resolved = resolveConrefForNode(node, context);
@@ -227,7 +236,7 @@ export function resolveTopicPart(
       if (conkeyref) report(node, 'conkeyref', conkeyref, chain.has(conkeyref) ? 'cycle' : 'notFound');
       else if (conref) report(node, 'conref', conref, chain.has(conrefKey!) ? 'cycle' : 'notFound');
     }
-    return [finish(resolved.node, resolved.chainKey === undefined ? chain : new Set([...chain, resolved.chainKey]))];
+    return [finish(resolved.node, resolved.chainKey === undefined ? chain : new Set([...chain, resolved.chainKey]), path)];
   }
 
   // A conref on the root element itself is not a range, so there is exactly one node.

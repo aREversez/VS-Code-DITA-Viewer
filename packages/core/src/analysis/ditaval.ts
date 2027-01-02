@@ -8,6 +8,7 @@
 // langRef/ditaval/ditaval-prop; ditavalProfileAttrs). DESIGN.md 4.10 has the history.
 
 import sax from 'sax';
+import { parseDita, preprocessEntities } from '../parser/ditaParser';
 import { ditavalProfileAttrs, isExcluded, parseDitaval, profileValuesOf } from '../profiling';
 
 /** A DITAVAL file reduced to the one question the crawl asks: is an element with these attributes filtered out? */
@@ -61,4 +62,25 @@ export function parseDitavalFilter(xml: string): DitavalFilter {
   const named = ditavalProfileAttrs(ditaval);
   const filter = { ditaval };
   return { excludes: (attrs) => isExcluded(profileValuesOf(attrs, named), filter) };
+}
+
+/**
+ * Read a DITAVAL file strictly, for a check run: the text must be well-formed XML and its root element must be
+ * `<val>`. Throws, naming the file by `label`, when it is not — a map named as a DITAVAL by mistake would
+ * otherwise filter nothing and the run would report "no problems" for a filtered project. A caller that gets
+ * this error must report it and stop; it must not fall back to an unfiltered run. Takes text, not a path, so
+ * the host's own reader (disk, editor overlay) supplies it.
+ */
+export function parseCheckDitaval(text: string, label: string): DitavalFilter {
+  const parsed = parseDitaval(text);
+  if (parsed.error) throw new Error(`${label}: ${parsed.error}`);
+  // parseDitaval reads any well-formed XML as "no rules", so a map named here by mistake would filter nothing.
+  let rootName: string | undefined;
+  try {
+    rootName = parseDita(preprocessEntities(text)).root.tagName;
+  } catch (err) {
+    throw new Error(`${label}: ${err instanceof Error ? err.message : String(err)}`);
+  }
+  if (rootName !== 'val') throw new Error(`${label}: not a DITAVAL file (its root element is <${rootName}>)`);
+  return parseDitavalFilter(text);
 }

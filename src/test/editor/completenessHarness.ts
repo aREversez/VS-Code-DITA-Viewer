@@ -10,16 +10,19 @@
 
 import { nodePlatform } from '@dita-viewer/core/node';
 import { isUtf8 } from 'node:buffer';
+import { readFileSync } from 'fs';
 import { access, readFile, readdir, stat } from 'fs/promises';
-import { basename, relative, resolve, sep } from 'path';
-import { DitavalFilter } from '@dita-viewer/core';
-import { AnalysisHost, buildKeyMapFromMap, crawlMaps, parseDitavalFilter, resolveTopicXml } from '@dita-viewer/core';
+import { basename, join, relative, resolve, sep } from 'path';
+import { AnalysisHost, CHECK_IDS } from '@dita-viewer/core';
 import {
+  CheckConfig,
+  CheckFlag,
+  CheckSetMap,
   CompletenessOptions,
   Issue,
   ProfilingPreferences,
-  runChecks,
 } from '@dita-viewer/core';
+import { runCompletenessMaps, runCompletenessSet } from '../../editor/completenessRunner';
 
 /** Every check enabled; remote probing off so the harness never touches the network. */
 export const CORPUS_OPTIONS: CompletenessOptions = {
@@ -44,12 +47,6 @@ export const CORPUS_PREFERENCES: ProfilingPreferences = {
   attributes: { audience: ['novice', 'expert'] },
   singleValue: [],
 };
-
-/** Profiling attributes the crawl knows without the preferences; the UI adds the rest per corpus.
- *  Mirrors mapCrawl.ts's PROFILING_ATTRS and completenessCheckUi.ts's filter list. */
-const BUILT_IN_PROFILING_ATTRIBUTES = [
-  'audience', 'platform', 'product', 'otherprops', 'deliveryTarget', 'props', 'rev',
-] as const;
 
 export const CORPUS_ROOT_MAP = 'corpus.ditamap';
 
@@ -191,6 +188,13 @@ function makeDiskHost(): AnalysisHost {
         return undefined;
       }
     },
+    readBytes: async (p: string) => {
+      try {
+        return await readFile(p);
+      } catch {
+        return undefined;
+      }
+    },
   };
 }
 
@@ -228,53 +232,53 @@ export async function collectExtensionFindings(
 ): Promise<NormalizedFinding[]> {
   const absCorpus = resolve(corpusDir);
   const rootMap = resolve(absCorpus, over.rootMap ?? CORPUS_ROOT_MAP);
-  const host = makeDiskHost();
   const settings = over.settings ?? CORPUS_SETTINGS[basename(absCorpus)] ?? {};
   const preferences = settings.preferences ?? CORPUS_PREFERENCES;
   const ditavalFiles = (settings.ditavalFiles ?? []).map((f) => resolve(absCorpus, f));
   const options: CompletenessOptions = { ...(settings.options ?? CORPUS_OPTIONS), ditavalFiles };
 
-  // Mirror the UI: no filter means one unfiltered run; each DITAVAL file adds a
-  // separate whole-map run, and the findings of all runs are de-duplicated.
-  const filters: Array<DitavalFilter | undefined> = [];
-  if (ditavalFiles.length === 0) filters.push(undefined);
-  for (const file of ditavalFiles) {
-    try {
-      filters.push(parseDitavalFilter(await readFile(file, 'utf8')));
-    } catch {
-      // An unreadable DITAVAL is skipped, not fatal, as in the UI.
-    }
-  }
-
-  // The UI also profiles attributes that exist only in the preferences (deliveryTarget).
-  const extraProfilingAttributes = Object.keys(preferences.attributes).filter(
-    (a) => !(BUILT_IN_PROFILING_ATTRIBUTES as readonly string[]).includes(a),
-  );
-
-  const issues: Issue[] = [];
-  const seen = new Set<string>();
-  for (const filter of filters) {
-    const crawl = await crawlMaps([rootMap], host, { filter, extraProfilingAttributes });
-    const found = await runChecks(crawl, options, {
-      host,
-      preferences,
-      conrefCycles: {
-        filter,
-        buildKeyMap: (map, f) => buildKeyMapFromMap(map, { filter: f }),
-        resolveTopic: (input) => resolveTopicXml(input),
-      },
-    });
-    for (const i of found) {
-      const key = `${i.category}\u0000${i.file}\u0000${i.line}\u0000${i.message}`;
-      if (!seen.has(key)) {
-        seen.add(key);
-        issues.push(i);
-      }
-    }
-  }
+  // The production runner (src/editor/completenessRunner.ts), the same path the command UI calls: core's
+  // runCheckSet with the editor's host shape. The options object maps one-to-one onto the shared switches.
+  const checks: Partial<Record<CheckFlag, boolean>> = {};
+  for (const id of CHECK_IDS) if (id !== 'useDitaval') checks[id] = options[id];
+  const issues = await runCompletenessSet({
+    map: rootMap,
+    config: { preset: 'oxygen', checks, profiling: preferences },
+    ditavalFiles,
+    host: makeDiskHost(),
+    root: absCorpus,
+  });
   return issues
     .map((i) => normalizeFinding(absCorpus, i))
     .sort((a, b) => compareKeys(findingKey(a), findingKey(b)));
+}
+
+/** One rule-parity scenario: the maps with their DITAVAL bindings, and the shared configuration. */
+export interface ScenarioSpec {
+  maps: Array<{ map: string; ditaval?: string }>;
+  config: CheckConfig;
+}
+
+/**
+ * The findings of a rule-parity scenario (core/fixtures/rule-parity/scenarios/<name>), through the production
+ * runner. A scenario of one map goes in as the command does, with its DITAVAL files and the default root; one
+ * of several maps, which the command cannot express, goes in one step below.
+ */
+export async function collectScenarioFindings(scenarioDir: string): Promise<NormalizedFinding[]> {
+  const abs = resolve(scenarioDir);
+  const scenario = JSON.parse(readFileSync(join(abs, 'scenario.json'), 'utf8')) as ScenarioSpec;
+  const maps: CheckSetMap[] = scenario.maps.map((m) => ({
+    map: resolve(abs, m.map),
+    ...(m.ditaval === undefined ? {} : { ditaval: resolve(abs, m.ditaval) }),
+  }));
+  if (maps.length === 0) throw new Error(`${abs}: scenario.json names no maps`);
+  const ditavalFiles = maps.flatMap((m) => (m.ditaval === undefined ? [] : [m.ditaval]));
+  const oneMap = maps.every((m) => m.map === maps[0].map) && (ditavalFiles.length === maps.length || maps.length === 1);
+  const common = { config: scenario.config, host: makeDiskHost() };
+  const issues = oneMap
+    ? await runCompletenessSet({ ...common, map: maps[0].map, ditavalFiles })
+    : await runCompletenessMaps({ ...common, maps, root: abs });
+  return issues.map((i) => normalizeFinding(abs, i)).sort((a, b) => compareKeys(findingKey(a), findingKey(b)));
 }
 
 export interface FindingsDiff {

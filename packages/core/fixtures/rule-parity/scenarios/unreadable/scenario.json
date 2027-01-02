@@ -1,0 +1,5 @@
+{
+  "comment": "blocked.dita is a folder: it is there and cannot be read. Both products report the folder reference and the unreadable-file error; nothing inside it was checked.",
+  "maps": [{ "map": "g.ditamap" }],
+  "config": { "preset": "build" }
+}

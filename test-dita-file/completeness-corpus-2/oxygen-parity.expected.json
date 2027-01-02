@@ -73,6 +73,10 @@
   ],
   "extensionOnly": [
     "maps/a-absolute-posix.ditamap  reference-syntax",
+    "topics/a-case-edge.dita  missing-reference",
+    "topics/a-case-edge.dita  unreferenced-link",
+    "topics/a-case-pos.dita  missing-reference",
+    "topics/a-case-pos.dita  unreferenced-link",
     "topics/c-no-format-nondita-edge.dita  format-missing",
     "topics/c-res-as-dita-edge.html  validation",
     "topics/c-res-as-dita-pos.txt  validation",

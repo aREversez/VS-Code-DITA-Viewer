@@ -1,0 +1,5 @@
+{
+  "comment": "Duplicate ids and keys are judged per publication: en and zh are separate publications and may share the id and the key; both.ditamap reaches both topics and defines the key twice in one scope, so it reports them.",
+  "maps": [{ "map": "en.ditamap" }, { "map": "zh.ditamap" }, { "map": "both.ditamap" }],
+  "config": { "preset": "build" }
+}

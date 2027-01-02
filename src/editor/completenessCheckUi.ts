@@ -10,17 +10,14 @@
 // (analysis/mapCrawl.ts / analysis/checks/), reached through the AnalysisHost.
 
 import * as vscode from 'vscode';
-import { promises as fsp } from 'fs';
 import { basename, dirname } from 'path';
-import { buildKeyMapFromMap, crawlMaps, parseDitavalFilter, resolveTopicXml } from '@dita-viewer/core';
-import { DitavalFilter } from '@dita-viewer/core';
 import {
-  CompletenessOptions,
+  CHECK_IDS,
+  CheckConfig,
+  CheckFlag,
   Issue,
   IssueCategory,
   ProfilingPreferences,
-  optionsFromSettings,
-  runChecks,
 } from '@dita-viewer/core';
 import {
   CheckId,
@@ -31,6 +28,8 @@ import {
 } from '@dita-viewer/core/internal';
 import { nodePlatform } from '@dita-viewer/core/node';
 import { Msg, MsgCode, formatMessage } from '@dita-viewer/core';
+import { resolveCheckRoot, runCompletenessSet } from './completenessRunner';
+import { DitaCheckConfig, ditavalForMap, findConfigFile, loadConfig } from './ditaCheckConfig';
 import {
   MapCheckDeps,
   activeMapPath,
@@ -254,45 +253,20 @@ function publishDiagnostics(issues: Issue[]): void {
   for (const [file, list] of byFile) diagnostics.set(vscode.Uri.file(file), list);
 }
 
-export async function runCompleteness(map: string, options: CompletenessOptions, token?: vscode.CancellationToken): Promise<Issue[]> {
-  const host = makeHost(token);
-  const filters: Array<DitavalFilter | undefined> = [];
-  if (options.ditavalFiles.length === 0) filters.push(undefined);
-  for (const f of options.ditavalFiles) {
-    try {
-      filters.push(parseDitavalFilter(await fsp.readFile(f, 'utf8')));
-    } catch {
-      vscode.window.showWarningMessage(vscode.l10n.t('DITAVAL file could not be read: {0}', f));
-    }
-  }
-  const all: Issue[] = [];
-  const seen = new Set<string>();
-  const prefs = readProfilingPreferences();
-  // Must match the crawl's own built-in list (mapCrawl.ts PROFILING_ATTRS):
-  // anything here counts as known even when the preferences never name it.
-  const extra = Object.keys(prefs.attributes).filter((a) => !['audience', 'platform', 'product', 'otherprops', 'deliveryTarget', 'props', 'rev'].includes(a));
-  for (const filter of filters) {
-    if (token?.isCancellationRequested) break;
-    const crawl = await crawlMaps([map], host, { filter, extraProfilingAttributes: extra });
-    const issues = await runChecks(crawl, options, {
-      host,
-      checkRemote: options.includeRemote ? checkRemote : undefined,
-      preferences: prefs,
-      conrefCycles: {
-        filter,
-        buildKeyMap: (map, f) => buildKeyMapFromMap(map, { filter: f }),
-        resolveTopic: (input) => resolveTopicXml(input),
-      },
-    });
-    for (const i of issues) {
-      const key = `${i.category}\u0000${i.file}\u0000${i.line}\u0000${i.message}`;
-      if (!seen.has(key)) {
-        seen.add(key);
-        all.push(i);
-      }
-    }
-  }
-  return all;
+export async function runCompleteness(
+  map: string,
+  config: CheckConfig,
+  ditavalFiles: readonly string[],
+  token?: vscode.CancellationToken,
+): Promise<Issue[]> {
+  return runCompletenessSet({
+    map,
+    config,
+    ditavalFiles,
+    host: makeHost(token),
+    root: readRoot(map),
+    checkRemote,
+  });
 }
 
 
@@ -308,14 +282,62 @@ function readDitavalFiles(mapDir: string): string[] {
   return (Array.isArray(v) ? v : []).map((s) => resolveStoredPath(nodePlatform.path, mapDir, s));
 }
 
-// -- The check picker ---------------------------------------------------------
-
-interface CheckItem extends vscode.QuickPickItem {
-  id?: CheckId;
+function readUseConfigDitaval(): boolean {
+  return vscode.workspace.getConfiguration(SETTINGS).get<boolean>('useConfigDitaval') !== false;
 }
 
-function checkItems(picked: Set<string>): CheckItem[] {
-  const it = (id: CheckId, label: string, description?: string): CheckItem => ({ id, label, description, picked: picked.has(id) });
+/**
+ * The explicit project root for the case comparison, when the setting names one; else undefined and the
+ * runner uses the map's folder. The editor does not refuse reads outside the root — that boundary is the
+ * build tools' policy (CHECK-PARITY.md).
+ */
+function readRoot(map: string): string | undefined {
+  // Resource-scoped: in a multi-root workspace each folder names its own root.
+  return resolveCheckRoot(map, vscode.workspace.getConfiguration(SETTINGS, vscode.Uri.file(map)).get<string>('root'));
+}
+
+/** The dita-check.json that covers `dir`, not looking above its workspace folder. Throws when it is malformed. */
+function projectConfig(dir: string): DitaCheckConfig | undefined {
+  const file = findConfigFile(dir, vscode.workspace.getWorkspaceFolder(vscode.Uri.file(dir))?.uri.fsPath);
+  return file === undefined ? undefined : loadConfig(file);
+}
+
+/**
+ * The DITAVAL CI applies to this map, when no files were chosen in the editor. A config that is there and
+ * cannot be read fails the run: an unfiltered result in its place would not be the project's.
+ */
+function configDitaval(map: string): string | undefined {
+  const config = projectConfig(dirname(map));
+  return config && ditavalForMap(config, map, nodePlatform.path.caseSensitive);
+}
+
+/** With no map in hand, the maps the project's dita-check.json lists. */
+async function pickConfiguredMap(): Promise<string | undefined> {
+  const maps = (vscode.workspace.workspaceFolders ?? []).flatMap((f) => projectConfig(f.uri.fsPath)?.maps ?? []);
+  const unique = [...new Set(maps.map((m) => m.map))];
+  if (unique.length <= 1) return unique[0];
+  const pick = await vscode.window.showQuickPick(
+    unique.map((map) => ({ label: basename(map), description: dirname(map), map })),
+    { placeHolder: vscode.l10n.t('Choose a map listed in dita-check.json') },
+  );
+  return pick?.map;
+}
+
+// -- The check picker ---------------------------------------------------------
+
+type CheckItemId = CheckId | 'useConfigDitaval';
+
+interface CheckItem extends vscode.QuickPickItem {
+  id?: CheckItemId;
+}
+
+function checkItems(picked: Set<string>, useConfigDitaval: boolean): CheckItem[] {
+  const it = (id: CheckItemId, label: string, description?: string): CheckItem => ({
+    id,
+    label,
+    description,
+    picked: id === 'useConfigDitaval' ? useConfigDitaval : picked.has(id),
+  });
   const sep = (label: string): CheckItem => ({ label, kind: vscode.QuickPickItemKind.Separator });
   return [
     sep(vscode.l10n.t('Files and resources')),
@@ -323,6 +345,7 @@ function checkItems(picked: Set<string>): CheckItem[] {
     it('checkNonDita', vscode.l10n.t('Check references and linked files'), vscode.l10n.t('existence, spelling, @format and @scope')),
     it('includeRemote', vscode.l10n.t('Also check remote (http/https) resources'), vscode.l10n.t('needs the check above')),
     it('useDitaval', vscode.l10n.t('Filter with DITAVAL files'), vscode.l10n.t('choose files after accepting')),
+    it('useConfigDitaval', vscode.l10n.t('Use dita-check.json\'s DITAVAL when no files are chosen'), vscode.l10n.t('off: run unfiltered')),
     sep(vscode.l10n.t('References')),
     it('reportOutsideMapFolder', vscode.l10n.t('References to resources outside the map folder')),
     it('reportUnreferencedLinks', vscode.l10n.t('Links to topics not referenced in any map')),
@@ -339,7 +362,7 @@ function checkItems(picked: Set<string>): CheckItem[] {
   ];
 }
 
-type PickResult = { picked: CheckId[]; map: string } | undefined;
+type PickResult = { picked: CheckItemId[]; map: string } | undefined;
 
 function pickChecks(map: string): Promise<PickResult> {
   return new Promise((resolve) => {
@@ -351,7 +374,7 @@ function pickChecks(map: string): Promise<PickResult> {
     const setTitle = () => (qp.title = vscode.l10n.t('Validate and Check for Completeness — {0}', basename(currentMap)));
     setTitle();
     qp.placeholder = vscode.l10n.t('Choose the checks to run, then press Enter');
-    const items = checkItems(new Set(readEnabled()));
+    const items = checkItems(new Set(readEnabled()), readUseConfigDitaval());
     qp.items = items;
     qp.selectedItems = items.filter((i) => i.picked);
     const btn = (icon: string, tooltip: string): vscode.QuickInputButton => ({ iconPath: new vscode.ThemeIcon(icon), tooltip });
@@ -376,7 +399,7 @@ function pickChecks(map: string): Promise<PickResult> {
         void vscode.commands.executeCommand('workbench.action.openSettings', SETTINGS);
       }
     });
-    qp.onDidAccept(() => finish({ picked: qp.selectedItems.map((i) => i.id).filter((x): x is CheckId => !!x), map: currentMap }));
+    qp.onDidAccept(() => finish({ picked: qp.selectedItems.map((i) => i.id).filter((x): x is CheckItemId => !!x), map: currentMap }));
     qp.onDidHide(() => finish(undefined));
     qp.show();
   });
@@ -393,32 +416,44 @@ export function clearCompletenessResults(): void {
 
 async function run(map: string): Promise<void> {
   lastMap = map;
-  const options = optionsFromSettings(readEnabled(), readDitavalFiles(dirname(map)));
+  const on = new Set(readEnabled());
+  const checks: Partial<Record<CheckFlag, boolean>> = {};
+  for (const id of CHECK_IDS) if (id !== 'useDitaval') checks[id] = on.has(id);
+  const config: CheckConfig = { preset: 'oxygen', checks, profiling: readProfilingPreferences() };
+  const ditavalFiles = on.has('useDitaval') ? readDitavalFiles(dirname(map)) : [];
   await vscode.window.withProgress(
     { location: vscode.ProgressLocation.Notification, title: vscode.l10n.t('Checking {0}…', basename(map)), cancellable: true },
     async (_progress, token) => {
+      let issues: Issue[];
+      let fromConfig: string | undefined;
       try {
-        const issues = await runCompleteness(map, options, token);
-        if (token.isCancellationRequested) return;
-        publishDiagnostics(issues);
-        await announce(map, issues);
+        if (ditavalFiles.length === 0 && readUseConfigDitaval()) fromConfig = configDitaval(map);
+        issues = await runCompleteness(map, config, fromConfig === undefined ? ditavalFiles : [fromConfig], token);
       } catch (err) {
+        // The findings of an earlier run would read as this one's: a failed check has none.
+        diagnostics?.clear();
         void vscode.window.showErrorMessage(vscode.l10n.t('Check failed: {0}', err instanceof Error ? err.message : String(err)));
+        return;
       }
+      if (token.isCancellationRequested) return;
+      publishDiagnostics(issues);
+      await announce(map, issues, fromConfig);
     },
   );
 }
 
 /** One-line summary with a button to the Problems panel, where the findings are. */
-async function announce(map: string, issues: Issue[]): Promise<void> {
+async function announce(map: string, issues: Issue[], fromConfig: string | undefined): Promise<void> {
+  // A filter nobody chose in this run has to be said, or "no problems" reads as the unfiltered map's.
+  const name = fromConfig === undefined ? basename(map) : vscode.l10n.t('{0} (filtered by {1}, from dita-check.json)', basename(map), basename(fromConfig));
   if (issues.length === 0) {
-    void vscode.window.showInformationMessage(vscode.l10n.t('{0}: no problems found.', basename(map)));
+    void vscode.window.showInformationMessage(vscode.l10n.t('{0}: no problems found.', name));
     return;
   }
   const errors = issues.filter((i) => i.severity === 'error').length;
   const warnings = issues.filter((i) => i.severity === 'warning').length;
   const show = vscode.l10n.t('Show Problems');
-  const text = vscode.l10n.t('{0}: {1} error(s), {2} warning(s) — listed in the Problems panel.', basename(map), String(errors), String(warnings));
+  const text = vscode.l10n.t('{0}: {1} error(s), {2} warning(s) — listed in the Problems panel.', name, String(errors), String(warnings));
   const pick = await (errors > 0 ? vscode.window.showErrorMessage(text, show) : vscode.window.showWarningMessage(text, show));
   if (pick === show) await vscode.commands.executeCommand('workbench.actions.view.problems');
 }
@@ -434,6 +469,7 @@ async function chooseAndRun(map: string): Promise<void> {
   const res = await pickChecks(map);
   if (!res) return;
   const picked = normalizeEnabled(res.picked);
+  const useConfigDitaval = res.picked.includes('useConfigDitaval');
   const mapDir = dirname(res.map);
   if (picked.includes('useDitaval')) {
     const previous = readDitavalFiles(mapDir)[0];
@@ -441,6 +477,7 @@ async function chooseAndRun(map: string): Promise<void> {
     if (files.length === 0) return; // dialog dismissed: cancel the run rather than silently run unfiltered
     await updateSetting(SETTINGS, 'ditavalFiles', files.map((f) => toStoredPath(nodePlatform.path, mapDir, f)));
   }
+  await updateSetting(SETTINGS, 'useConfigDitaval', useConfigDitaval);
   await updateSetting(SETTINGS, 'enabledChecks', picked);
   await run(res.map);
 }
@@ -448,7 +485,15 @@ async function chooseAndRun(map: string): Promise<void> {
 export function registerCompletenessCommand(context: vscode.ExtensionContext, deps: MapCheckDeps): void {
   context.subscriptions.push(
     vscode.commands.registerCommand(VALIDATE_CMD, async (arg?: unknown) => {
-      const map = mapFromArg(arg) ?? activeMapPath(deps) ?? lastMap;
+      let map = mapFromArg(arg) ?? activeMapPath(deps) ?? lastMap;
+      if (!map) {
+        try {
+          map = await pickConfiguredMap();
+        } catch (err) {
+          void vscode.window.showErrorMessage(vscode.l10n.t('Check failed: {0}', err instanceof Error ? err.message : String(err)));
+          return;
+        }
+      }
       if (!map) {
         void vscode.window.showErrorMessage(vscode.l10n.t('Please open a .ditamap file first.'));
         return;

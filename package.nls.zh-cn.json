@@ -1,7 +1,7 @@
 {
   "extension.description": "VS Code 的 DITA 阅读视图 — 将 .dita 文件渲染为格式化的只读预览",
   "capabilities.virtualWorkspaces.description": "DITA Viewer 通过本地文件系统读取 map、topic 和媒体文件，预览与检查功能不支持虚拟工作区。",
-  "capabilities.untrustedWorkspaces.description": "阅读视图、Map 导航器和各项检查在不受信任的工作区中照常可用；会启动外部程序的命令（DITA-OT 转换、在 Oxygen 中打开、与 Git 版本对比）需要受信任的工作区。",
+  "capabilities.untrustedWorkspaces.description": "阅读视图、Map 导航器和各项检查在不受信任的工作区中照常可用；会启动外部程序的命令（DITA-OT 转换、在 Oxygen 中打开、与 Git 版本对比、运行 dita-check）以及 dita-mcp 服务器需要受信任的工作区。",
   "command.showRendered.title": "打开 DITA 阅读视图",
   "command.showSource.title": "返回 DITA 源码",
   "command.showMapRendered.title": "打开 DITA Map 阅读视图",
@@ -53,9 +53,15 @@
   "config.unrefExcludeFolders.description": "查找未引用资源时要跳过的文件夹名称，其下的所有内容一并跳过（以逗号分隔）。",
   "config.completenessEnabledChecks.description": "“验证并检查完整性”要运行的检查项。在检查项选择器中确认后会自动更新；也可以在此编辑，以便与团队共享。",
   "config.completenessDitavalFiles.description": "完整性检查使用的 DITAVAL 文件（相对于 Map 所在文件夹的路径，或绝对路径）。每次勾选 \"useDitaval\" 时都会弹出文件选择框（默认定位到上次的选择），选择结果保存于此；每个文件各运行一次检查。",
+  "config.completenessRoot.description": "完整性检查进行文件名大小写比较时使用的项目根（相对于 Map 所在文件夹的路径，或绝对路径）。在该根之下，大小写拼错的引用会像在 Linux 上一样被报为缺失。留空：使用 Map 所在文件夹。根外的读取不会被拒绝；读边界是 CLI 的策略。",
+  "config.completenessUseConfigDitaval.description": "完整性检查自身没有选择 DITAVAL 文件时，使用 dita-check.json 为 Map 指定的 DITAVAL。关闭后，这种情况下将不过滤。",
+  "config.nodePath.description": "用于运行 dita-check 和 dita-mcp 的 Node.js 可执行文件（20 或更高版本）的绝对路径。留空：从 PATH 中查找。",
   "command.clearMapCheckResults.title": "DITA：清除 Map 检查结果",
     "command.fixBrokenReferences.title": "DITA：修复失效引用…",
   "config.updateReferencesOnRename.description": "控制在重命名或移动 DITA 文件时是否自动更新 href 和 conref 引用。",
   "config.updateReferencesOnRename.always": "始终自动更新引用",
-  "config.updateReferencesOnRename.never": "从不更新引用"
+  "config.updateReferencesOnRename.never": "从不更新引用",
+  "command.runDitaCheck.title": "DITA：运行 dita-check（CI 检查）",
+  "config.ditaCheckPath.description": "要运行的已安装 dita-check：其包文件夹、脚本或命令的绝对路径。留空：先找项目的 node_modules，再找 PATH。不会下载任何内容。",
+  "config.ditaMcpPath.description": "提供给智能体的已安装 dita-mcp：其包文件夹、脚本或命令的绝对路径。留空：先找工作区文件夹的 node_modules，再找 PATH。需要支持 MCP 的 VS Code 版本；不会下载任何内容。"
 }

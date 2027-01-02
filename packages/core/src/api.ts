@@ -62,7 +62,7 @@ export type { AnalysisWarning, WarningSink } from './warnings';
 export { MESSAGE_TEMPLATES, formatMessage } from './analysis/mapCheckMessages';
 export type { Msg, MsgCode } from './analysis/mapCheckMessages';
 export type { ClassSide, ClassSyntaxProblem } from './analysis/ditaClass';
-export { parseDitavalFilter } from './analysis/ditaval';
+export { parseDitavalFilter, parseCheckDitaval } from './analysis/ditaval';
 export type { DitavalFilter } from './analysis/ditaval';
 
 // The reference crawler and the host it reads through (DESIGN.md 4.4, step 4).
@@ -87,8 +87,15 @@ export { runChecks } from './analysis/checks/mapChecks';
 export { conrefCycleIssues } from './analysis/checks/conrefCycles';
 export type { ConrefCycleServices } from './analysis/checks/conrefCycles';
 export { issueToDiagnostic } from './analysis/checks/issueToDiagnostic';
-export { CHECK_IDS, DEFAULT_COMPLETENESS_OPTIONS, ISSUE_CATEGORIES, optionsFromSettings } from './analysis/checks/checkTypes';
-export type { CheckEnv, CompletenessOptions, Issue, IssueCategory, ProfilingPreferences } from './analysis/checks/checkTypes';
+export { CHECK_IDS, CHECK_PRESETS, DEFAULT_COMPLETENESS_OPTIONS, ISSUE_CATEGORIES, optionsFromSettings, resolveCheckOptions } from './analysis/checks/checkTypes';
+export type { CheckConfig, CheckEnv, CheckFlag, CheckPreset, CompletenessOptions, Issue, IssueCategory, ProfilingPreferences } from './analysis/checks/checkTypes';
+
+// The shared check run (one crawl per DITAVAL group, publication-scoped duplicates, one de-duplicated finding
+// list) that the editor and the build tools orchestrate through, so the same configuration gives the same
+// findings. The host wrappers it uses (exactCase, notingReader, utf16Reader) and the publication duplicate
+// filter are internal; a host reaches them through the internal entry when it composes its own run.
+export { runCheckSet } from './analysis/checkSet';
+export type { CheckSetEnv, CheckSetMap, CheckSetRequest, CheckSetResult, CheckSetRun } from './analysis/checkSet';
 
 // Broken-reference finding and fixing, reference-update edits for a rename, and the href
 // matching behind "find maps referencing this file" (DESIGN.md 4.2, step 6a). Each takes

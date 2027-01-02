@@ -1,0 +1,16 @@
+[
+  {
+    "file": "a.dita",
+    "line": 5,
+    "severity": "error",
+    "category": "conref-cycle",
+    "message": "Content reference closes a cycle: bk/pb"
+  },
+  {
+    "file": "b.dita",
+    "line": 5,
+    "severity": "error",
+    "category": "conref-cycle",
+    "message": "Content reference closes a cycle: a.dita#a/pa"
+  }
+]

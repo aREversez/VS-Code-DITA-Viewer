@@ -1,0 +1,9 @@
+<!DOCTYPE topic PUBLIC "-//OASIS//DTD DITA Topic//EN" "topic.dtd">
+<topic id="a">
+  <title>Profiling preferences</title>
+  <body>
+    <p region="emea">Allowed value.</p>
+    <p region="latam">Value the preferences do not allow.</p>
+    <p region="emea apac">Two values on a single-value attribute.</p>
+  </body>
+</topic>

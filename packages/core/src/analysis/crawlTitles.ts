@@ -9,7 +9,7 @@ import { resolveTopicPart } from '../resolveTopic';
 import { filterTree } from '../editor/refResolvers';
 import { readSourceText } from '../editor/sourceText';
 import { parseDitamap, preprocessEntities } from '../parser/ditaParser';
-import type { DitaNode } from '../parser/domTypes';
+import { titleChildOf } from '../parser/titleChild';
 import { extractText, getMapTitleText } from '../render/mapTypeMap';
 import { isReadAllowed } from '../pathContainment';
 import { bindRuntime } from '../runtime';
@@ -100,9 +100,7 @@ export function makeCrawlTitleResolver(crawl: CrawlResult): (absPath: string) =>
         const root = filterTree(parseDitamap(preprocessEntities(xml)).root, filter);
         text = root && getMapTitleText(root, (k) => keyMap.get(k));
       } else {
-        const titleOf = (root: DitaNode): DitaNode | undefined =>
-          root.children?.find((c) => c.type === 'element' && c.baseType === 'topic/title');
-        const title = resolveTopicPart({ xml, docFile: file, keyMap }, filter, titleOf).root;
+        const title = resolveTopicPart({ xml, docFile: file, keyMap }, filter, titleChildOf).root;
         text = title && extractText(title);
       }
       text = text?.replace(/\s+/g, ' ').trim();

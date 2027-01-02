@@ -47,12 +47,15 @@ export function isSpacingSuppressed(parentBaseType: string | undefined, node: Di
   return (node.attributes?.outputclass || '').split(/\s+/).includes(NO_SPACING_CLASS);
 }
 
+/** The text a key reference shows; `node` is the element that makes it. */
+export type KeyText = (key: string, node?: DitaNode) => string | undefined;
+
 /** Text a node contributes, substituting key values for empty keyref elements. */
-export function nodeText(node: DitaNode, resolveKey?: (key: string) => string | undefined): string {
+export function nodeText(node: DitaNode, resolveKey?: KeyText): string {
   if (node.type === 'text') return node.text || '';
   const own = (node.children || []).map((c) => nodeText(c, resolveKey)).join('');
   if (own === '' && resolveKey && node.attributes?.keyref) {
-    return resolveKey(node.attributes.keyref) || '';
+    return resolveKey(node.attributes.keyref, node) || '';
   }
   return own;
 }
@@ -71,7 +74,7 @@ export function isEmptyKeyref(node: DitaNode): boolean {
 export function computeKeyrefSpacing(
   children: DitaNode[],
   parentBaseType: string | undefined,
-  resolveKey?: (key: string) => string | undefined,
+  resolveKey?: KeyText,
 ): { before: boolean; after: boolean }[] {
   const texts = children.map((c) => nodeText(c, resolveKey));
   const result = children.map(() => ({ before: false, after: false }));
