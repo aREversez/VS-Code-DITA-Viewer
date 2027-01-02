@@ -494,5 +494,7 @@
   "Export without a filter": "不过滤，直接导出",
   "Use the Filter panel's file: {0}": "使用“筛选”面板中的文件：{0}",
   "Filter the export with a DITAVAL file?": "是否使用 DITAVAL 文件过滤导出内容？",
-  "The DITAVAL file excludes this whole topic.": "DITAVAL 文件排除了整个主题。"
+  "The DITAVAL file excludes this whole topic.": "DITAVAL 文件排除了整个主题。",
+  "Choose a map listed in dita-check.json": "选择 dita-check.json 中列出的 Map",
+  "{0} (filtered by {1}, from dita-check.json)": "{0}（按 dita-check.json 中的 {1} 过滤）"
 }

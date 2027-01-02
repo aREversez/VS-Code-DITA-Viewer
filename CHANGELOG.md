@@ -1,5 +1,14 @@
 # Changelog
 
+## Unreleased
+
+### Features
+
+- **Check for Completeness follows `dita-check.json`.** A map listed there with a DITAVAL is filtered by it when you
+  choose no DITAVAL yourself, and the summary says so. With no map open, the listed maps are offered. A
+  `dita-check.json` whose `maps` or `root` cannot be read stops the check. The other keys are not applied: the checks
+  run are still the ones in the settings.
+
 ## 1.1.0 (2027-01-01)
 
 ### Features

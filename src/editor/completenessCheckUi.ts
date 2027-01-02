@@ -29,6 +29,7 @@ import {
 import { nodePlatform } from '@dita-viewer/core/node';
 import { Msg, MsgCode, formatMessage } from '@dita-viewer/core';
 import { resolveCheckRoot, runCompletenessSet } from './completenessRunner';
+import { DitaCheckConfig, ditavalForMap, findConfigFile, loadConfig } from './ditaCheckConfig';
 import {
   MapCheckDeps,
   activeMapPath,
@@ -291,6 +292,33 @@ function readRoot(map: string): string | undefined {
   return resolveCheckRoot(map, vscode.workspace.getConfiguration(SETTINGS, vscode.Uri.file(map)).get<string>('root'));
 }
 
+/** The dita-check.json that covers `dir`, not looking above its workspace folder. Throws when it is malformed. */
+function projectConfig(dir: string): DitaCheckConfig | undefined {
+  const file = findConfigFile(dir, vscode.workspace.getWorkspaceFolder(vscode.Uri.file(dir))?.uri.fsPath);
+  return file === undefined ? undefined : loadConfig(file);
+}
+
+/**
+ * The DITAVAL CI applies to this map, when no files were chosen in the editor. A config that is there and
+ * cannot be read fails the run: an unfiltered result in its place would not be the project's.
+ */
+function configDitaval(map: string): string | undefined {
+  const config = projectConfig(dirname(map));
+  return config && ditavalForMap(config, map, nodePlatform.path.caseSensitive);
+}
+
+/** With no map in hand, the maps the project's dita-check.json lists. */
+async function pickConfiguredMap(): Promise<string | undefined> {
+  const maps = (vscode.workspace.workspaceFolders ?? []).flatMap((f) => projectConfig(f.uri.fsPath)?.maps ?? []);
+  const unique = [...new Set(maps.map((m) => m.map))];
+  if (unique.length <= 1) return unique[0];
+  const pick = await vscode.window.showQuickPick(
+    unique.map((map) => ({ label: basename(map), description: dirname(map), map })),
+    { placeHolder: vscode.l10n.t('Choose a map listed in dita-check.json') },
+  );
+  return pick?.map;
+}
+
 // -- The check picker ---------------------------------------------------------
 
 interface CheckItem extends vscode.QuickPickItem {
@@ -385,8 +413,10 @@ async function run(map: string): Promise<void> {
     { location: vscode.ProgressLocation.Notification, title: vscode.l10n.t('Checking {0}…', basename(map)), cancellable: true },
     async (_progress, token) => {
       let issues: Issue[];
+      let fromConfig: string | undefined;
       try {
-        issues = await runCompleteness(map, config, ditavalFiles, token);
+        if (ditavalFiles.length === 0) fromConfig = configDitaval(map);
+        issues = await runCompleteness(map, config, fromConfig === undefined ? ditavalFiles : [fromConfig], token);
       } catch (err) {
         // The findings of an earlier run would read as this one's: a failed check has none.
         diagnostics?.clear();
@@ -395,21 +425,23 @@ async function run(map: string): Promise<void> {
       }
       if (token.isCancellationRequested) return;
       publishDiagnostics(issues);
-      await announce(map, issues);
+      await announce(map, issues, fromConfig);
     },
   );
 }
 
 /** One-line summary with a button to the Problems panel, where the findings are. */
-async function announce(map: string, issues: Issue[]): Promise<void> {
+async function announce(map: string, issues: Issue[], fromConfig: string | undefined): Promise<void> {
+  // A filter nobody chose in this run has to be said, or "no problems" reads as the unfiltered map's.
+  const name = fromConfig === undefined ? basename(map) : vscode.l10n.t('{0} (filtered by {1}, from dita-check.json)', basename(map), basename(fromConfig));
   if (issues.length === 0) {
-    void vscode.window.showInformationMessage(vscode.l10n.t('{0}: no problems found.', basename(map)));
+    void vscode.window.showInformationMessage(vscode.l10n.t('{0}: no problems found.', name));
     return;
   }
   const errors = issues.filter((i) => i.severity === 'error').length;
   const warnings = issues.filter((i) => i.severity === 'warning').length;
   const show = vscode.l10n.t('Show Problems');
-  const text = vscode.l10n.t('{0}: {1} error(s), {2} warning(s) — listed in the Problems panel.', basename(map), String(errors), String(warnings));
+  const text = vscode.l10n.t('{0}: {1} error(s), {2} warning(s) — listed in the Problems panel.', name, String(errors), String(warnings));
   const pick = await (errors > 0 ? vscode.window.showErrorMessage(text, show) : vscode.window.showWarningMessage(text, show));
   if (pick === show) await vscode.commands.executeCommand('workbench.actions.view.problems');
 }
@@ -439,7 +471,15 @@ async function chooseAndRun(map: string): Promise<void> {
 export function registerCompletenessCommand(context: vscode.ExtensionContext, deps: MapCheckDeps): void {
   context.subscriptions.push(
     vscode.commands.registerCommand(VALIDATE_CMD, async (arg?: unknown) => {
-      const map = mapFromArg(arg) ?? activeMapPath(deps) ?? lastMap;
+      let map = mapFromArg(arg) ?? activeMapPath(deps) ?? lastMap;
+      if (!map) {
+        try {
+          map = await pickConfiguredMap();
+        } catch (err) {
+          void vscode.window.showErrorMessage(vscode.l10n.t('Check failed: {0}', err instanceof Error ? err.message : String(err)));
+          return;
+        }
+      }
       if (!map) {
         void vscode.window.showErrorMessage(vscode.l10n.t('Please open a .ditamap file first.'));
         return;
