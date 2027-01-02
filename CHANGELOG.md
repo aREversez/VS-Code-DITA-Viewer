@@ -17,8 +17,8 @@
 ### Fixes
 
 - **A file given as a map must be one.** A topic passes every check on its own, so the check now stops with an error
-  instead of reporting on it. The same applies to any other root that is not recognised as a map: `<map>`, `<bookmap>`,
-  `<subjectScheme>`, `<learningMap>`, `<learningBookmap>`, or a root whose written `@class` contains `map/map`. A
+  instead of reporting on it. A root is recognised as a map when it is `<map>`, `<bookmap>`, `<subjectScheme>`,
+  `<learningMap>`, `<learningBookmap>`, or its written `@class` contains `map/map`; any other root is refused. A
   specialized root such as `<mymap>` that leaves `@class` to its own DTD is refused (the DTD is not read); earlier
   releases reported a warning on it and went on checking.
 - **A failed check no longer leaves earlier findings listed.** When the check stopped with an error (a bad DITAVAL,
