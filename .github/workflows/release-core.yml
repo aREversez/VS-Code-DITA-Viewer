@@ -7,6 +7,10 @@
 # anywhere. The package must already exist on npm and carry a trusted publisher
 # for aREversez/VS-Code-DITA-Viewer + release-core.yml (see
 # packages/core/README.md). The extension itself is released separately.
+#
+# The parity job calls the reusable parity-cross-repo.yml first, packing this
+# tag's core into a dita-tools checkout and diffing both adapters over the
+# shared fixture, so a core that drifts from the CLI adapter is not published.
 
 name: Release core
 
@@ -22,7 +26,11 @@ permissions:
   id-token: write
 
 jobs:
+  parity:
+    uses: ./.github/workflows/parity-cross-repo.yml
+
   publish:
+    needs: parity
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4

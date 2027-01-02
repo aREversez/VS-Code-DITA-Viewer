@@ -1,0 +1,56 @@
+# Cross-repository rule parity, called by the release workflows (release-extension.yml and release-core.yml)
+# before they publish. A push here does not trigger dita-tools' own parity job, so the release gate used to be
+# a manual step; this makes the release run it against the exact commit being shipped.
+#
+# It mirrors .github/workflows/parity.yml in aREversez/dita-tools: both adapters run over core's shared
+# rule-parity fixture with ONE core build -- this checkout's workspace core, packed and put in place of
+# dita-tools' exact pins -- so adapter drift or a core the tools were not built against fails the release.
+# Keep the steps in sync when either side changes.
+
+name: Cross-repo parity
+
+on:
+  workflow_call:
+    inputs:
+      dita-tools-ref:
+        description: The dita-tools branch, tag or SHA to compare against
+        required: false
+        default: dev
+        type: string
+
+jobs:
+  parity:
+    name: parity (ubuntu-24.04, Node 22)
+    runs-on: ubuntu-24.04
+    steps:
+      # The caller's commit (a release tag): the extension side is what is about to be published.
+      - uses: actions/checkout@v4
+        with:
+          path: extension
+      - uses: actions/checkout@v4
+        with:
+          repository: aREversez/dita-tools
+          ref: ${{ inputs.dita-tools-ref }}
+          path: dita-tools
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Build the extension's core and its vscode-free test harness
+        working-directory: extension
+        run: |
+          npm ci
+          npx tsc -p tsconfig.test.json
+      - name: Pack the extension's workspace core
+        working-directory: extension
+        run: |
+          npm pack -w @dita-viewer/core --pack-destination "$GITHUB_WORKSPACE"
+          mv "$GITHUB_WORKSPACE"/dita-viewer-core-*.tgz "$GITHUB_WORKSPACE/core-parity.tgz"
+      - name: Install dita-tools with the extension's core in place of the exact pins
+        working-directory: dita-tools
+        run: |
+          node scripts/pin-local-core.mjs "$GITHUB_WORKSPACE/core-parity.tgz"
+          npm install --no-package-lock --ignore-scripts
+          npm run build
+      - name: Diff the two adapters over the shared fixture
+        working-directory: dita-tools
+        run: node scripts/parity-cross-repo.mjs --extension "$GITHUB_WORKSPACE/extension"

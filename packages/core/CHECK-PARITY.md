@@ -73,6 +73,9 @@ expectations from `runCheckSet`; read the diff, and commit it with the CHANGELOG
 2. **Cross-repository job (`dita-tools` CI):** checks out both repositories, builds and packs the extension's
    workspace core, points every exact pin at that tarball, and diffs the normalized output of the extension runner against
    `dita-check` on the same fixture. This catches adapter/default drift that single-repository tests miss.
-3. **Release gate:** a `dita-tools` PR that raises the core pin must pass the cross-repository job. No
-   workflow in the extension repository runs it: before an extension or core release, run it by hand
-   (`scripts/parity-cross-repo.mjs` in `dita-tools`), because a push here does not trigger the `dita-tools` job.
+3. **Release gate:** a `dita-tools` PR that raises the core pin must pass the cross-repository job. Both release
+   workflows in the extension repository (`release-extension.yml` and `release-core.yml`) also call the reusable
+   `.github/workflows/parity-cross-repo.yml` before publishing, because a push here does not trigger the
+   `dita-tools` job: it checks out `dita-tools` (branch `dev`, or the `dita-tools-ref` input), packs this commit's
+   workspace core into it and runs `scripts/parity-cross-repo.mjs` against the extension harness. Running the
+   script by hand is no longer required before a release.

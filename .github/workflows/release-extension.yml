@@ -17,6 +17,12 @@
 # release note and the changelog cannot drift apart. Editing the body in the
 # GitHub UI works until the same tag is re-run, which rewrites it from the
 # CHANGELOG again — the CHANGELOG is the source of the notes.
+#
+# Before anything is published, the parity job calls the reusable
+# parity-cross-repo.yml: it compares this tagged commit's completeness runner
+# with dita-tools' CLI adapter over core's shared fixture, so a release cannot
+# ship while the two products disagree (a push here does not trigger
+# dita-tools' own parity workflow).
 
 name: Release extension
 
@@ -31,7 +37,11 @@ permissions:
   id-token: write # request the OIDC token Trusted Publishing exchanges
 
 jobs:
+  parity:
+    uses: ./.github/workflows/parity-cross-repo.yml
+
   release:
+    needs: parity
     # Pinned while the ubuntu-latest (26.04) image can boot with an empty Ubuntu apt source, which fails
     # `playwright install --with-deps` (actions/runner-images#15501). Back to ubuntu-latest once that is fixed.
     runs-on: ubuntu-24.04
