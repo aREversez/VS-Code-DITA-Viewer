@@ -86,7 +86,7 @@ export function findNode(env: Record<string, string | undefined> = process.env, 
  * The setting when there is one (and nothing else: a wrong setting is not papered over by another copy), else
  * the project's `node_modules`, else a global install on PATH.
  */
-export function locateTool(name: 'dita-check', options: LocateOptions): InstalledTool | undefined {
+export function locateTool(name: 'dita-check' | 'dita-mcp', options: LocateOptions): InstalledTool | undefined {
   const { startDir, stopDir, explicit, env = process.env, platform = process.platform } = options;
   if (explicit !== undefined && explicit.trim() !== '') {
     const given = explicit.trim();

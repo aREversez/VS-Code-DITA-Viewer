@@ -1,4 +1,4 @@
-// Editor integration with the command-line tools: dita-check.json, the installed tool, its report.
+// Editor integration with the command-line tools: dita-check.json, the installed tool, its report, dita-mcp.
 
 import * as assert from 'assert';
 import { chmodSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, symlinkSync, writeFileSync } from 'fs';
@@ -6,6 +6,7 @@ import { tmpdir } from 'os';
 import { delimiter, dirname, join, relative } from 'path';
 import { ditavalForMap, findConfigFile, parseConfig } from '../../editor/ditaCheckConfig';
 import { checkInvocation, parseReport, runCheck } from '../../editor/ditaCheckRun';
+import { mcpServerSpec } from '../../editor/ditaMcpServer';
 import { locateTool } from '../../editor/ditaToolLocator';
 import { isExecutionCommandAllowed } from '../../editor/workspaceTrust';
 
@@ -21,6 +22,7 @@ const install = (modules: string, name: string, script = ''): string => {
   write(join(modules, name, 'package.json'), JSON.stringify({ name, version: '9.8.7', bin: { [name]: './dist/cli.js' } }));
   return write(join(modules, name, 'dist', 'cli.js'), script);
 };
+const nodeEnv = { PATH: dirname(process.execPath) };
 
 beforeEach(() => {
   tmp = realpathSync(mkdtempSync(join(tmpdir(), 'dita-integration-')));
@@ -162,5 +164,30 @@ describe('dita-check command wiring', () => {
     const ui = source('completenessCheckUi.ts');
     assert.ok(ui.includes('if (ditavalFiles.length === 0) fromConfig = configDitaval(map);'));
     assert.ok(ui.includes('announce(map, issues, fromConfig)') && ui.includes('from dita-check.json'));
+  });
+});
+
+describe('dita-mcp for the editor agents', () => {
+  it('starts read-only, held to the folder or the root its config names', () => {
+    const script = install('ws/node_modules', 'dita-mcp');
+    const folder = join(tmp, 'ws');
+    const spec = mcpServerSpec(folder, undefined, nodeEnv);
+    assert.deepStrictEqual(spec?.args, [script, '--root', folder]);
+    assert.strictEqual(spec?.cwd, folder);
+    const config = write('ws/dita-check.json', '{"root":".."}');
+    assert.deepStrictEqual(mcpServerSpec(folder, undefined, nodeEnv)?.args, [script, '--root', tmp, '--config', config]);
+  });
+
+  it('offers nothing when it is not installed', () => {
+    assert.strictEqual(mcpServerSpec(tmp, undefined, nodeEnv), undefined);
+  });
+
+  it('is declared in the manifest under the id the code registers', () => {
+    const repo = join(__dirname, '..', '..', '..');
+    const pkg = JSON.parse(readFileSync(join(repo, 'package.json'), 'utf8'));
+    const source = readFileSync(join(repo, 'src', 'editor', 'ditaMcpRegistration.ts'), 'utf8');
+    const id = pkg.contributes.mcpServerDefinitionProviders[0].id;
+    assert.ok(source.includes(`'${id}'`));
+    assert.ok(!readFileSync(join(repo, 'src', 'editor', 'ditaMcpServer.ts'), 'utf8').includes("'--allow-write'"));
   });
 });

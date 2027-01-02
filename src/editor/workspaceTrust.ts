@@ -14,6 +14,7 @@
  *   so gating it gates both entry points.
  * - compareWithGit runs `git` through execFile -- see ditaGitUtils.ts.
  * - runDitaCheck runs an installed dita-check with node -- see ditaCheckUi.ts.
+ *   dita-mcp is offered to agents under the same condition (ditaMcpRegistration.ts).
  *
  * Export, previews, the Map Navigator and the checks only read files and
  * stay available; cssDirectory / templatesDirectory / customCss point at

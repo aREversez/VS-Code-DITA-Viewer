@@ -21,6 +21,7 @@ import { registerMapMembershipIndex } from './editor/mapMembershipHost';
 import { registerUnreferencedResourcesCommand } from './editor/unreferencedResourcesUi';
 import { registerCompletenessCommand } from './editor/completenessCheckUi';
 import { registerDitaCheckCommand } from './editor/ditaCheckUi';
+import { registerDitaMcpServer } from './editor/ditaMcpRegistration';
 import { registerRefRenameParticipant, computeRenameEditsForTesting } from './editor/refRenameParticipant';
 import { registerFixBrokenRefsCommand, fixBrokenRefsForTesting } from './editor/fixBrokenRefsCommand';
 import { registerBrokenRefCodeActions } from './editor/brokenRefCodeAction';
@@ -68,8 +69,9 @@ export function activate(context: vscode.ExtensionContext) {
   // "Validate and Check for Completeness…" (Oxygen DITA Map Completeness Check style)
   registerCompletenessCommand(context, { currentTreeMap: () => mapTree.currentMapPath() });
 
-  // The project's own CI check from the editor
+  // The project's own CI check from the editor, and dita-mcp for its agents
   registerDitaCheckCommand(context, { currentTreeMap: () => mapTree.currentMapPath() });
+  registerDitaMcpServer(context);
 
   // "Export as HTML" command (self-contained file, no DITA-OT needed)
   registerExportHtmlCommand(context);

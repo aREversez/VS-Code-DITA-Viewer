@@ -51,6 +51,12 @@
   "main": "./dist/extension.js",
   "l10n": "./l10n",
   "contributes": {
+    "mcpServerDefinitionProviders": [
+      {
+        "id": "ditaViewer.ditaMcp",
+        "label": "dita-mcp"
+      }
+    ],
     "languages": [
       {
         "id": "dita",
@@ -841,6 +847,12 @@
           "default": "",
           "scope": "machine",
           "description": "%config.ditaCheckPath.description%"
+        },
+        "dita-viewer.ditaMcp.path": {
+          "type": "string",
+          "default": "",
+          "scope": "machine",
+          "description": "%config.ditaMcpPath.description%"
         },
         "dita-viewer.updateReferencesOnRename": {
           "type": "string",
