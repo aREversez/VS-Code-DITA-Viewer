@@ -74,8 +74,16 @@ function pathDirs(env: Record<string, string | undefined>): string[] {
   return value.split(delimiter).filter((d) => d !== '' && isAbsolute(d));
 }
 
-/** The node executable on PATH. */
-export function findNode(env: Record<string, string | undefined> = process.env, platform: NodeJS.Platform = process.platform): string | undefined {
+/** The configured node executable, else the one on PATH. */
+export function findNode(
+  env: Record<string, string | undefined> = process.env,
+  platform: NodeJS.Platform = process.platform,
+  explicit = '',
+): string | undefined {
+  if (explicit.trim() !== '') {
+    const given = explicit.trim();
+    return isAbsolute(given) && isFile(given) ? given : undefined;
+  }
   const file = platform === 'win32' ? 'node.exe' : 'node';
   return pathDirs(env)
     .map((dir) => join(dir, file))

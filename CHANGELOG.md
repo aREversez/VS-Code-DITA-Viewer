@@ -15,7 +15,19 @@
   `dita-check.json` whose `maps` or `root` cannot be read stops the check. The other keys are not applied: the checks
   run are still the ones in the settings.
 - **dita-mcp for agents.** In a VS Code version with MCP support, an installed `dita-mcp` is offered as a server for
-  each workspace folder, read-only and limited to the project, in trusted workspaces only.
+  each workspace folder, read-only and limited to the project root (`dita-check.json`'s root, which may lie outside
+  the workspace folder, or the workspace folder), in trusted workspaces only.
+
+### Fixes
+
+- **Run dita-check drops a stale run when `dita-check.json` changes.** The current run is cancelled and its report is
+  not published, instead of republishing findings computed from the old configuration. Its summary now counts info
+  findings, files refused outside the root, and DITAVAL-filtered runs.
+- **Node can be configured for dita-check and dita-mcp.** `dita-viewer.nodePath` names the Node.js 20+ executable
+  when GUI-launched VS Code does not inherit the shell's PATH.
+- **Check for Completeness can run unfiltered explicitly.** The new picker option and
+  `dita-viewer.completenessCheck.useConfigDitaval` setting let you turn off the `dita-check.json` DITAVAL fallback.
+- **Path containment respects Windows drives.** `isWithin` no longer treats a path on another drive as inside.
 
 ## 1.1.0 (2027-01-01)
 

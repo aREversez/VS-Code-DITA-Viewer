@@ -39,7 +39,7 @@ export function registerDitaMcpServer(context: vscode.ExtensionContext): void {
     vscode.workspace.onDidChangeWorkspaceFolders(refresh),
     vscode.workspace.onDidGrantWorkspaceTrust(refresh),
     vscode.workspace.onDidChangeConfiguration((e) => {
-      if (e.affectsConfiguration('dita-viewer.ditaMcp.path')) refresh();
+      if (e.affectsConfiguration('dita-viewer.ditaMcp.path') || e.affectsConfiguration('dita-viewer.nodePath')) refresh();
     }),
     api.lm.registerMcpServerDefinitionProvider(PROVIDER_ID, {
       onDidChangeMcpServerDefinitions: changed.event,
@@ -47,9 +47,10 @@ export function registerDitaMcpServer(context: vscode.ExtensionContext): void {
         // The server is a program from the workspace or the machine: only in a trusted workspace.
         if (!vscode.workspace.isTrusted) return [];
         const explicit = vscode.workspace.getConfiguration('dita-viewer.ditaMcp').get<string>('path');
+        const nodeExplicit = vscode.workspace.getConfiguration('dita-viewer').get<string>('nodePath');
         const folders = vscode.workspace.workspaceFolders ?? [];
         return folders.flatMap((folder) => {
-          const spec = mcpServerSpec(folder.uri.fsPath, explicit);
+          const spec = mcpServerSpec(folder.uri.fsPath, explicit, process.env, nodeExplicit);
           if (!spec) return [];
           const label = folders.length === 1 ? 'dita-mcp' : `dita-mcp (${basename(spec.cwd)})`;
           const definition = new Definition(label, spec.command, spec.args, {}, spec.version);

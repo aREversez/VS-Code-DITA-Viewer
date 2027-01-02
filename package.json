@@ -842,6 +842,17 @@
           "scope": "resource",
           "description": "%config.completenessRoot.description%"
         },
+        "dita-viewer.completenessCheck.useConfigDitaval": {
+          "type": "boolean",
+          "default": true,
+          "description": "%config.completenessUseConfigDitaval.description%"
+        },
+        "dita-viewer.nodePath": {
+          "type": "string",
+          "default": "",
+          "scope": "machine",
+          "description": "%config.nodePath.description%"
+        },
         "dita-viewer.ditaCheck.path": {
           "type": "string",
           "default": "",

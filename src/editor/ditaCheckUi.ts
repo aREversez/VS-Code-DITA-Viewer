@@ -7,7 +7,7 @@ import * as vscode from 'vscode';
 import { basename, dirname } from 'path';
 import { nodePlatform } from '@dita-viewer/core/node';
 import { CONFIG_FILE_NAME, DitaCheckConfig, findConfigFile, loadConfig } from './ditaCheckConfig';
-import { CheckFinding, checkInvocation, runCheck } from './ditaCheckRun';
+import { CheckFinding, CheckReport, checkInvocation, runCheck } from './ditaCheckRun';
 import { findNode, locateTool } from './ditaToolLocator';
 import { MapCheckDeps, activeMapPath, mapFromArg } from './mapCheckShared';
 import { ensureCommandAllowed } from './workspaceTrustGate';
@@ -18,6 +18,8 @@ let diagnostics: vscode.DiagnosticCollection | undefined;
 let cancelRunning: (() => void) | undefined;
 /** Files changed since the current run started; their findings are stale on arrival. */
 let changedDuringRun: Set<string> | undefined;
+/** Bumped when dita-check.json changes, so a run that read the old one is discarded. */
+let configVersion = 0;
 
 export function clearDitaCheckResults(): void {
   diagnostics?.clear();
@@ -48,10 +50,15 @@ function publish(findings: CheckFinding[], source: string, stale: Set<string>): 
 
 function fileChanged(uri: vscode.Uri): void {
   if (uri.scheme !== 'file') return;
+  // A change of the config changes what is checked, so none of the findings stands and a run reading it is stale.
+  if (basename(uri.fsPath) === CONFIG_FILE_NAME) {
+    configVersion++;
+    cancelRunning?.();
+    diagnostics?.clear();
+    return;
+  }
   changedDuringRun?.add(uri.fsPath);
-  // A change of the config changes what is checked, so none of the findings stands.
-  if (basename(uri.fsPath) === CONFIG_FILE_NAME) diagnostics?.clear();
-  else diagnostics?.delete(uri);
+  diagnostics?.delete(uri);
 }
 
 interface Target {
@@ -84,7 +91,9 @@ async function findTarget(map: string | undefined): Promise<Target | undefined> 
 
 /** `inHand` is a map the user chose or is editing; `shown` is the navigator's, used when the config names none. */
 async function runDitaCheck(inHand: string | undefined, shown: string | undefined): Promise<void> {
+  const startConfigVersion = configVersion;
   const target = await findTarget(inHand ?? shown);
+  if (startConfigVersion !== configVersion) return;
   if (!target) {
     if (!(vscode.workspace.workspaceFolders ?? []).some((f) => findConfigFile(f.uri.fsPath, f.uri.fsPath))) {
       void vscode.window.showErrorMessage(vscode.l10n.t('Open a .ditamap file, or add a dita-check.json to the workspace folder.'));
@@ -109,9 +118,10 @@ async function runDitaCheck(inHand: string | undefined, shown: string | undefine
     );
     return;
   }
-  const node = findNode();
+  const explicitNode = vscode.workspace.getConfiguration('dita-viewer').get<string>('nodePath');
+  const node = findNode(process.env, process.platform, explicitNode);
   if (!node) {
-    void vscode.window.showErrorMessage(vscode.l10n.t('Node.js was not found on the PATH. dita-check needs Node.js 20 or later.'));
+    void vscode.window.showErrorMessage(vscode.l10n.t('Node.js was not found. Install Node.js 20 or later, or set dita-viewer.nodePath.'));
     return;
   }
 
@@ -132,12 +142,12 @@ async function runDitaCheck(inHand: string | undefined, shown: string | undefine
       const subscription = token.onCancellationRequested(cancel);
       try {
         const report = await run.result;
-        if (superseded) return;
+        if (superseded || startConfigVersion !== configVersion) return;
         const time = new Date().toLocaleTimeString(vscode.env.language, { hour: '2-digit', minute: '2-digit' });
         publish(report.findings, `dita-check ${tool.version}, ${time}`, changed);
-        void announce(report.findings, report.known, tool.version);
+        void announce(report, tool.version);
       } catch (err) {
-        if (superseded) return;
+        if (superseded || startConfigVersion !== configVersion) return;
         // The findings of an earlier run would read as this one's.
         diagnostics?.clear();
         void vscode.window.showErrorMessage(vscode.l10n.t('dita-check failed: {0}', err instanceof Error ? err.message : String(err)));
@@ -152,13 +162,32 @@ async function runDitaCheck(inHand: string | undefined, shown: string | undefine
   );
 }
 
-async function announce(findings: CheckFinding[], known: number, version: string): Promise<void> {
+async function announce(report: CheckReport, version: string): Promise<void> {
+  const findings = report.findings;
   const errors = findings.filter((f) => f.severity === 'error').length;
   const warnings = findings.filter((f) => f.severity === 'warning').length;
-  const text = vscode.l10n.t('dita-check {0}: {1} error(s), {2} warning(s), {3} in the baseline.', version, String(errors), String(warnings), String(known));
+  const info = findings.filter((f) => f.severity === 'info').length;
+  let text = vscode.l10n.t(
+    'dita-check {0}: {1} error(s), {2} warning(s), {3} info, {4} in the baseline.',
+    version,
+    String(errors),
+    String(warnings),
+    String(info),
+    String(report.known),
+  );
+  if (report.refused.length > 0) {
+    text = vscode.l10n.t('{0} {1} file(s) were not checked because they lie outside the root.', text, String(report.refused.length));
+  }
+  if (report.scope?.filtered === true) {
+    text = vscode.l10n.t('{0} (filtered by DITAVAL)', text);
+  }
   const show = vscode.l10n.t('Show Problems');
   const message =
-    errors > 0 ? vscode.window.showErrorMessage : warnings > 0 ? vscode.window.showWarningMessage : vscode.window.showInformationMessage;
+    errors > 0
+      ? vscode.window.showErrorMessage
+      : warnings > 0 || report.refused.length > 0
+        ? vscode.window.showWarningMessage
+        : vscode.window.showInformationMessage;
   if ((await message(text, show)) === show) await vscode.commands.executeCommand('workbench.actions.view.problems');
 }
 

@@ -377,6 +377,8 @@
   "needs the check above": "needs the check above",
   "Filter with DITAVAL files": "Filter with DITAVAL files",
   "choose files after accepting": "choose files after accepting",
+  "Use dita-check.json's DITAVAL when no files are chosen": "Use dita-check.json's DITAVAL when no files are chosen",
+  "off: run unfiltered": "off: run unfiltered",
   "References": "References",
   "References to resources outside the map folder": "References to resources outside the map folder",
   "Links to topics not referenced in any map": "Links to topics not referenced in any map",
@@ -501,8 +503,10 @@
   "Open a .ditamap file, or add a dita-check.json to the workspace folder.": "Open a .ditamap file, or add a dita-check.json to the workspace folder.",
   "dita-check.json lists no maps. Open the .ditamap file to check.": "dita-check.json lists no maps. Open the .ditamap file to check.",
   "dita-check is not installed. Add it to the project (npm install --save-dev dita-check), install it globally, or set dita-viewer.ditaCheck.path.": "dita-check is not installed. Add it to the project (npm install --save-dev dita-check), install it globally, or set dita-viewer.ditaCheck.path.",
-  "Node.js was not found on the PATH. dita-check needs Node.js 20 or later.": "Node.js was not found on the PATH. dita-check needs Node.js 20 or later.",
+  "Node.js was not found. Install Node.js 20 or later, or set dita-viewer.nodePath.": "Node.js was not found. Install Node.js 20 or later, or set dita-viewer.nodePath.",
   "Running dita-check {0}…": "Running dita-check {0}…",
   "dita-check failed: {0}": "dita-check failed: {0}",
-  "dita-check {0}: {1} error(s), {2} warning(s), {3} in the baseline.": "dita-check {0}: {1} error(s), {2} warning(s), {3} in the baseline."
+  "dita-check {0}: {1} error(s), {2} warning(s), {3} info, {4} in the baseline.": "dita-check {0}: {1} error(s), {2} warning(s), {3} info, {4} in the baseline.",
+  "{0} {1} file(s) were not checked because they lie outside the root.": "{0} {1} file(s) were not checked because they lie outside the root.",
+  "{0} (filtered by DITAVAL)": "{0} (filtered by DITAVAL)"
 }

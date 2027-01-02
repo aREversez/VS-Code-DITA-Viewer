@@ -54,6 +54,8 @@
   "config.completenessEnabledChecks.description": "Checks that \"Validate and Check for Completeness\" runs. Updated when you accept the check picker; edit here to share the choice with a team.",
   "config.completenessDitavalFiles.description": "DITAVAL files for the completeness check (paths relative to the map's folder, or absolute). Set by the file dialog that opens each time \"useDitaval\" is checked (it starts at the previous choice); the check runs once per file.",
   "config.completenessRoot.description": "Project root for the completeness check's file-name case comparison (a path relative to the map's folder, or absolute). Below it, a reference written in another case is reported as missing, as on Linux. Empty: the map's folder. Reads outside the root are not refused; that boundary is the CLI's policy.",
+  "config.completenessUseConfigDitaval.description": "Use the DITAVAL dita-check.json gives a map when the completeness check chooses no DITAVAL files itself. Turn off to run unfiltered in that case.",
+  "config.nodePath.description": "The Node.js executable (20 or later) used to run dita-check and dita-mcp, as an absolute path. Empty: look on PATH.",
   "command.clearMapCheckResults.title": "DITA: Clear Map Check Results",
     "command.fixBrokenReferences.title": "DITA: Fix Broken References…",
   "config.updateReferencesOnRename.description": "Control whether href and conref references are automatically updated when DITA files are renamed or moved.",

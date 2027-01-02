@@ -20,6 +20,10 @@ export interface CheckReport {
   findings: CheckFinding[];
   /** Findings the project's baseline covers, which the report leaves out. */
   known: number;
+  /** Root-relative paths the tool refused to read because they lie outside the root. */
+  refused: string[];
+  /** How far the run looked (files, filtered, orphans, terms). */
+  scope?: Record<string, unknown>;
 }
 
 /** The folder above `map` holding a `.git`, else the map's folder: dita-check's default root. */
@@ -70,7 +74,12 @@ const SEVERITIES = new Set(['error', 'warning', 'info']);
 
 /** Throws when the text is not a report of the shape `dita-check --json` documents. */
 export function parseReport(stdout: string, root: string): CheckReport {
-  const data = JSON.parse(stdout) as { findings?: unknown; baseline?: { known?: unknown } };
+  const data = JSON.parse(stdout) as {
+    findings?: unknown;
+    baseline?: { known?: unknown };
+    refused?: unknown;
+    scope?: unknown;
+  };
   if (!Array.isArray(data.findings)) throw new Error('the report has no "findings" list');
   const findings = data.findings.map((f: Record<string, unknown>): CheckFinding => {
     if (typeof f?.file !== 'string' || typeof f.line !== 'number' || typeof f.message !== 'string' || !SEVERITIES.has(f.severity as string)) {
@@ -84,7 +93,17 @@ export function parseReport(stdout: string, root: string): CheckReport {
       message: f.message,
     };
   });
-  return { findings, known: typeof data.baseline?.known === 'number' ? data.baseline.known : 0 };
+  const refused = Array.isArray(data.refused) ? data.refused.filter((p): p is string => typeof p === 'string') : [];
+  const scope =
+    typeof data.scope === 'object' && data.scope !== null && !Array.isArray(data.scope)
+      ? (data.scope as Record<string, unknown>)
+      : undefined;
+  return {
+    findings,
+    known: typeof data.baseline?.known === 'number' ? data.baseline.known : 0,
+    refused,
+    ...(scope === undefined ? {} : { scope }),
+  };
 }
 
 export interface RunHandle {

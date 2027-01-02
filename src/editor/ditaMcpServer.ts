@@ -13,11 +13,17 @@ export interface McpServerSpec {
 
 /**
  * `--root` keeps the agent's reads inside the project: the root the folder's dita-check.json names, else the
- * folder. A config that cannot be read is still passed, so that the server says what is wrong with it.
+ * folder. That config root is passed as written and may name a folder outside the workspace folder. A config
+ * that cannot be read is still passed, so that the server says what is wrong with it.
  */
-export function mcpServerSpec(folder: string, explicit: string | undefined, env: Record<string, string | undefined> = process.env): McpServerSpec | undefined {
+export function mcpServerSpec(
+  folder: string,
+  explicit: string | undefined,
+  env: Record<string, string | undefined> = process.env,
+  nodeExplicit = '',
+): McpServerSpec | undefined {
   const tool = locateTool('dita-mcp', { startDir: folder, stopDir: folder, explicit, env });
-  const node = findNode(env);
+  const node = findNode(env, process.platform, nodeExplicit);
   if (!tool || !node) return undefined;
   const config = findConfigFile(folder, folder);
   let root = folder;

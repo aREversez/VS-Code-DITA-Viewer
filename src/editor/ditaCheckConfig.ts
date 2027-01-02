@@ -5,7 +5,7 @@
 // dita-check with more keys does not break the editor. Pure module: no vscode import.
 
 import { existsSync, readFileSync } from 'fs';
-import { dirname, join, relative, resolve, sep } from 'path';
+import { dirname, isAbsolute, join, relative, resolve, sep } from 'path';
 
 export const CONFIG_FILE_NAME = 'dita-check.json';
 
@@ -28,7 +28,7 @@ export interface DitaCheckConfig {
 /** Whether `child` is `parent` or lies below it. */
 export function isWithin(parent: string, child: string): boolean {
   const rel = relative(parent, child);
-  return rel === '' || (rel !== '..' && !rel.startsWith(`..${sep}`) && resolve(parent, rel) === resolve(child));
+  return rel === '' || (rel !== '..' && !rel.startsWith(`..${sep}`) && !isAbsolute(rel));
 }
 
 /**
