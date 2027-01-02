@@ -3,7 +3,7 @@
 import * as assert from 'assert';
 import { chmodSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, symlinkSync, writeFileSync } from 'fs';
 import { tmpdir } from 'os';
-import { delimiter, dirname, join, relative } from 'path';
+import { delimiter, dirname, join } from 'path';
 import { ditavalForMap, findConfigFile, isWithin, parseConfig } from '../../editor/ditaCheckConfig';
 import { checkInvocation, parseReport, runCheck } from '../../editor/ditaCheckRun';
 import { mcpServerSpec } from '../../editor/ditaMcpServer';
@@ -120,8 +120,16 @@ describe('finding an installed tool', () => {
     } catch {
       this.skip(); // no symlink permission (Windows without developer mode)
     }
-    const env = { PATH: [relative(process.cwd(), join(tmp, 'global', 'bin')), ''].join(delimiter) };
-    assert.strictEqual(locateTool('dita-check', { startDir: tmp, env, platform: 'linux' }), undefined);
+    // Read the entry from the temp folder itself: Windows has no relative path across drives, and a temp folder
+    // may sit on another drive than the repository.
+    const cwd = process.cwd();
+    process.chdir(tmp);
+    try {
+      const env = { PATH: ['global/bin', ''].join(delimiter) };
+      assert.strictEqual(locateTool('dita-check', { startDir: tmp, env, platform: 'linux' }), undefined);
+    } finally {
+      process.chdir(cwd);
+    }
   });
 
   it('finds Node on PATH, or at the configured path', () => {
